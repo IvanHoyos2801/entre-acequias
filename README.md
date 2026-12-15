@@ -1,0 +1,46 @@
+# Entre Acequias
+
+![Portada de Entre Acequias](godot_project/portada.png)
+
+**Entre Acequias** es un videojuego rural argentino de gestión agropecuaria en pixel art isométrico (`2:1`), ambientado en **La Vuelta** (Alto Valle de Río Negro) y expandido hacia las seis regiones productivas de Argentina. Desarrollado en **Godot 4.7.2** (GDScript) + **Python 3** estándar (simulaciones económicas, verificación automatizada y servidor D2 aislado).
+
+## Características principales (v1.5.0)
+
+- **Chacra en tiempo real con progreso offline exacto** (`EA-001` a `EA-021`):
+  - Grilla isométrica `12×12`, cámara con zoom entero (`1×/2×/3×`), protagonista con navegación BFS cruzando la acequia por el puente y caminata multi-cuadro en 4 direcciones.
+  - Dos/tres parcelas bajo un reloj único en segundos enteros, riego compartido con prioridad, galpón con reservas y venta parcial, 4 cultivos con rotación (`+1`) y trigo de recuperación gratis.
+  - Molino compartido (harina y aceite), horno de barro (pan), gallinero `2×2` con postura, delegación en Luz Ferreyra, colas de espera, cría, maquinaria con CV y mantenimiento, energía/investigación y automatización con reservas mínimas.
+  - **Franja lateral de escritorio** (`720×120`) con botón **Fijar** (`always_on_top`).
+- **6 Regiones Productivas de Argentina y 4 Estaciones Australes**:
+  - Valle de los Sauces, Pampa húmeda (Tambo Holando en Colonia La Espiga), Patagonia (Puesto La Jarilla), Cuyo (Vista del Parral), Litoral (Puerto Lapacho) y Noroeste (Quebrada del Molle).
+  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con álamos columnares, partículas climáticas y **9+ pistas WAV** de guitarra criolla y acequia (`11` audios WAV totales).
+- **Eventos del Valle, Clima Dinámico y Cuaderno de Logros**:
+  - **Fiesta de la Acequia** (`7 días`, 3 hitos únicos y medalla del valle), **Copa Nacional de Productores** (`24 h` con récord), selector de clima (`Despejado`, `Brisa`, `Lluvia mansa`, `Helada suave`) y **10 Logros del Valle**.
+  - **Guía Interactiva 1/5..5/5**, persistencia independiente de ajustes (`100%/125%/150%`, `movimiento_reducido`, volumen), **restauración segura de respaldo `.bak`** y registrador local offline del Hito 6.
+- **Economía Conectada D2 (100% aislada del saldo local · `EA-022` a `EA-026`)**:
+  - Bolsa con comisión `divmod/20`, fletes offline, cooperativas por mayores restos, visitas de solo lectura y feria aislada.
+  - Servidor Python puro [server/servidor_d2.py](server/servidor_d2.py) con **SQLite**, registro/login **PBKDF2-SHA256**, `GET /salud`, soporte **TLS/HTTPS** (`--cert`/`--key`) y [server/Dockerfile](server/Dockerfile).
+
+## Verificación automatizada
+
+```bash
+python3 tests/verify.py
+```
+
+Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + Auth PBKDF2`) y las **20 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
+
+## Servidor D2 y Empaquetado Release
+
+```bash
+# Levantar servidor D2 local con SQLite
+python3 server/servidor_d2.py --host 127.0.0.1 --port 8765 --db server/servidor_d2.sqlite
+
+# Empaquetar release Windows reproducible + checksum SHA-256
+python3 tools/empaquetar_release.py --version 1.5.0
+```
+
+## Documentación clave
+
+- [START_HERE.md](START_HERE.md) · [PROJECT_STATUS.md](PROJECT_STATUS.md) · [CHANGELOG.md](CHANGELOG.md) · [TESTING.md](TESTING.md)
+- [GDD](documentation/01-GDD.md) · [Arte](documentation/02-Arte.md) · [TDD](documentation/03-TDD.md) · [Economía](documentation/04-Economia.md) · [Roadmap](documentation/05-Roadmap.md) · [Guía Hito 6](documentation/06-Guia-Prueba-Jugadores.md)
+- [Despliegue Servidor D2](server/README_DEPLOY.md)

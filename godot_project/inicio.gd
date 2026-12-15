@@ -543,10 +543,10 @@ func _construir_interfaz() -> void:
 	panel_ayuda.anchor_top = 0.5
 	panel_ayuda.anchor_right = 0.5
 	panel_ayuda.anchor_bottom = 0.5
-	panel_ayuda.offset_left = -380.0
-	panel_ayuda.offset_top = -220.0
-	panel_ayuda.offset_right = 380.0
-	panel_ayuda.offset_bottom = 100.0
+	panel_ayuda.offset_left = -410.0
+	panel_ayuda.offset_top = -238.0
+	panel_ayuda.offset_right = 410.0
+	panel_ayuda.offset_bottom = 114.0
 	panel_ayuda.visible = false
 	panel_ayuda.cerrar_solicitado.connect(func() -> void: alternar_panel_ayuda(false))
 	panel_ayuda.exportar_hito6_solicitado.connect(func() -> void:
@@ -862,8 +862,12 @@ func alternar_panel_taller(mostrar: bool) -> void:
 			panel_mapa.visible = false
 		if panel_eventos:
 			panel_eventos.visible = false
+		if panel_ayuda:
+			panel_ayuda.visible = false
+	panel_taller.visible = mostrar
 	if mostrar:
 		panel_taller.refrescar(modelo, parcela_activa_idx)
+	_actualizar_visibilidad_guia()
 
 
 func alternar_panel_mapa(mostrar: bool) -> void:
@@ -877,10 +881,13 @@ func alternar_panel_mapa(mostrar: bool) -> void:
 			panel_conectado.visible = false
 		if panel_eventos:
 			panel_eventos.visible = false
+		if panel_ayuda:
+			panel_ayuda.visible = false
 	panel_mapa.visible = mostrar
 	if mostrar:
 		registro_hito6.marcar("mapa")
 		panel_mapa.refrescar(modelo)
+	_actualizar_visibilidad_guia()
 
 
 func alternar_panel_eventos(mostrar: bool) -> void:
@@ -898,6 +905,7 @@ func alternar_panel_eventos(mostrar: bool) -> void:
 	if mostrar:
 		registro_hito6.marcar("eventos")
 		panel_eventos.refrescar(modelo)
+	_actualizar_visibilidad_guia()
 
 
 func alternar_panel_conectado(mostrar: bool) -> void:
@@ -915,6 +923,7 @@ func alternar_panel_conectado(mostrar: bool) -> void:
 	if mostrar:
 		registro_hito6.marcar("bolsa_d2")
 		panel_conectado.refrescar()
+	_actualizar_visibilidad_guia()
 
 
 func alternar_panel_ayuda(mostrar: bool) -> void:
@@ -932,7 +941,26 @@ func alternar_panel_ayuda(mostrar: bool) -> void:
 			panel_conectado.visible = false
 	panel_ayuda.visible = mostrar
 	if mostrar:
-		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto())
+		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d))
+	_actualizar_visibilidad_guia()
+
+
+func _actualizar_visibilidad_guia() -> void:
+	if not panel_guia or not lbl_guia:
+		return
+	var algun_modal: bool = (
+		construyendo
+		or en_modo_franja
+		or (panel_taller and panel_taller.visible)
+		or (panel_mapa and panel_mapa.visible)
+		or (panel_eventos and panel_eventos.visible)
+		or (panel_conectado and panel_conectado.visible)
+		or (panel_ayuda and panel_ayuda.visible)
+	)
+	var txt_g: String = "" if algun_modal else texto_guia_interactiva()
+	panel_guia.visible = not txt_g.is_empty()
+	if panel_guia.visible:
+		lbl_guia.text = txt_g
 
 
 func registrar_diario(evento_txt: String) -> void:
@@ -940,7 +968,7 @@ func registrar_diario(evento_txt: String) -> void:
 	if diario_actividad.size() > 8:
 		diario_actividad.resize(8)
 	if panel_ayuda and panel_ayuda.visible:
-		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto())
+		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d))
 
 
 func procesar_atajo_tecla(keycode: int) -> bool:
@@ -1564,22 +1592,9 @@ func actualizar() -> void:
 		panel_eventos.refrescar(modelo)
 
 	if panel_ayuda and panel_ayuda.visible:
-		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto())
+		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d))
 
-	if panel_guia and lbl_guia:
-		var algun_modal: bool = (
-			construyendo
-			or en_modo_franja
-			or (panel_taller and panel_taller.visible)
-			or (panel_mapa and panel_mapa.visible)
-			or (panel_eventos and panel_eventos.visible)
-			or (panel_conectado and panel_conectado.visible)
-			or (panel_ayuda and panel_ayuda.visible)
-		)
-		var txt_g: String = "" if algun_modal else texto_guia_interactiva()
-		panel_guia.visible = not txt_g.is_empty()
-		if panel_guia.visible:
-			lbl_guia.text = txt_g
+	_actualizar_visibilidad_guia()
 
 	if en_modo_franja:
 		_sincronizar_franja()

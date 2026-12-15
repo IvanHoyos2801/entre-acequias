@@ -12,6 +12,7 @@ const COLOR_SELECCION: Color = Color("006b60")
 const COLOR_RESALTADO: Color = Color("f6b94b")
 
 var _lbl_diario: Label
+var _lbl_logros: Label
 var _lbl_hito6: Label
 var _btn_exportar_h6: Button
 
@@ -28,7 +29,7 @@ func _ready() -> void:
 	raiz.add_child(cab)
 
 	var tit := Label.new()
-	tit.text = "ATAJOS DE TECLADO Y DIARIO DE LA CHACRA"
+	tit.text = "ATAJOS, LOGROS DEL VALLE Y DIARIO DE LA CHACRA"
 	tit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tit.add_theme_font_size_override("font_size", 14)
 	tit.add_theme_color_override("font_color", COLOR_RESALTADO)
@@ -67,6 +68,15 @@ func _ready() -> void:
 
 	raiz.add_child(HSeparator.new())
 
+	_lbl_logros = Label.new()
+	_lbl_logros.text = "LOGROS DEL VALLE (0/10)"
+	_lbl_logros.add_theme_font_size_override("font_size", 12)
+	_lbl_logros.add_theme_color_override("font_color", COLOR_CREMA)
+	_lbl_logros.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	raiz.add_child(_lbl_logros)
+
+	raiz.add_child(HSeparator.new())
+
 	var fila_h6 := HBoxContainer.new()
 	fila_h6.add_theme_constant_override("separation", 8)
 	raiz.add_child(fila_h6)
@@ -84,13 +94,16 @@ func _ready() -> void:
 	fila_h6.add_child(_btn_exportar_h6)
 
 
-func refrescar(entradas: Array[String], resumen_h6: String = "") -> void:
+func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros: String = "") -> void:
 	if _lbl_diario == null:
 		return
 	if entradas.is_empty():
 		_lbl_diario.text = "Todavía no registraste acciones en esta sesión. Sembrá en P1 o explorá el Mapa regional."
 	else:
-		_lbl_diario.text = "\n".join(entradas)
+		var ultimas: Array[String] = entradas.slice(0, mini(3, entradas.size()))
+		_lbl_diario.text = "\n".join(ultimas)
+	if _lbl_logros != null and not resumen_logros.is_empty():
+		_lbl_logros.text = resumen_logros
 	if _lbl_hito6 != null and not resumen_h6.is_empty():
 		_lbl_hito6.text = resumen_h6
 
