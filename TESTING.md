@@ -9,3 +9,4 @@ Usá `python3 tests/verify.py` desde la raíz. Requiere Python 3.10 o posterior 
 - **PRODUCCION OK .. CONECTADO OK** (EA-006 a EA-026): producción local completa, franja lateral, 48 h offline, cría, maquinaria, energía/investigación, automatización y economía conectada D2 aislada.
 - **VISUAL_MENU OK .. GUIA_RESPALDO_V14 OK**: 39 sprites artesanales, 11 pistas WAV, 6 regiones, eventos y clima, login HTTP, ajustes persistentes, atajos, CI/Docker, registrador Hito 6, guía `1/5..5/5` y restauración `.bak`.
 - **LOGROS_RELEASE_V15 OK** (v1.5.0): evaluación determinística de los 10 Logros del Valle (`0/10 → 1/10 → 10/10`), visualización en `PanelAyudaDiario`, y presencia de `README.md` y `tools/empaquetar_release.py`.
+- **AMBIENTE_TOAST_V16 OK** (v1.6.0): ciclo de iluminación del día con tecla `L` (`mediodia → atardecer → noche → manana`), toast no intrusivo (`MOUSE_FILTER_IGNORE`), anuncio automático al desbloquear *Primera Espiga* y expiración por delta.

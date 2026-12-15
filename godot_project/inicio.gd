@@ -42,6 +42,10 @@ var diario_actividad: Array[String] = []
 var guia_oculta: bool = false
 var panel_guia: PanelContainer
 var lbl_guia: Label
+var panel_toast: PanelContainer
+var lbl_toast: Label
+var toast_restante: float = 0.0
+var _logros_previos: Dictionary = {}
 var contenedor_hud_principal: Control
 var escala_ui_actual: float = 1.0
 var movimiento_reducido_actual: bool = false
@@ -96,6 +100,7 @@ func _ready() -> void:
 	if menu_inicio:
 		menu_inicio.sincronizar_ajustes(float(aj["escala_ui"]), bool(aj["movimiento_reducido"]), int(aj["volumen_pct"]))
 	aplicar_ajustes(float(aj["escala_ui"]), bool(aj["movimiento_reducido"]), int(aj["volumen_pct"]), false)
+	_logros_previos = SistemaLogros.evaluar(modelo.d)["cumplidos"].duplicate(true)
 	actualizar()
 	if OS.get_environment("EA_PRUEBA") != "1":
 		mostrar_menu_inicio()
@@ -532,7 +537,9 @@ func _construir_interfaz() -> void:
 	panel_eventos.clima_cambiado.connect(func(cl: String) -> void:
 		if mundo:
 			mundo.configurar_clima(cl)
+		mostrar_toast("Clima: %s" % str(SistemaEventos.NOMBRES_CLIMA.get(cl, cl)))
 	)
+	panel_eventos.luz_ciclar_solicitada.connect(ciclar_luz_dia)
 	panel_eventos.cerrar_solicitado.connect(func() -> void: alternar_panel_eventos(false))
 	hud.add_child(panel_eventos)
 
@@ -619,6 +626,30 @@ func _construir_interfaz() -> void:
 		actualizar()
 	)
 	hb_guia.add_child(btn_cerrar_guia)
+
+	# Notificación flotante Toast no intrusiva (arriba a la derecha · v1.6.0)
+	panel_toast = PanelContainer.new()
+	panel_toast.name = "PanelToastValle"
+	panel_toast.anchor_left = 1.0
+	panel_toast.anchor_top = 0.0
+	panel_toast.anchor_right = 1.0
+	panel_toast.anchor_bottom = 0.0
+	panel_toast.offset_left = -410.0
+	panel_toast.offset_top = 112.0
+	panel_toast.offset_right = -14.0
+	panel_toast.offset_bottom = 146.0
+	panel_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	panel_toast.visible = false
+	panel_toast.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.94), COLOR_RESALTADO, 8))
+	hud.add_child(panel_toast)
+
+	lbl_toast = Label.new()
+	lbl_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl_toast.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_toast.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl_toast.add_theme_font_size_override("font_size", 13)
+	lbl_toast.add_theme_color_override("font_color", COLOR_RESALTADO)
+	panel_toast.add_child(lbl_toast)
 
 
 func _crear_boton(nombre: String, texto: String, ancho_min: float, alto_min: float) -> Button:
@@ -788,6 +819,7 @@ func _iniciar_nueva_partida_desde_menu() -> void:
 	modelo = preload("res://chacra.gd").new()
 	aviso_guardado = ""
 	guia_oculta = false
+	_logros_previos = SistemaLogros.evaluar(modelo.d)["cumplidos"].duplicate(true)
 	error = not guardar()
 	ocultar_menu_inicio()
 
@@ -904,7 +936,8 @@ func alternar_panel_eventos(mostrar: bool) -> void:
 	panel_eventos.visible = mostrar
 	if mostrar:
 		registro_hito6.marcar("eventos")
-		panel_eventos.refrescar(modelo)
+		var nom_luz: String = str(Terreno.NOMBRES_FRANJA.get(mundo.franja_horaria, "Mediodía")) if mundo else "Mediodía"
+		panel_eventos.refrescar(modelo, nom_luz)
 	_actualizar_visibilidad_guia()
 
 
@@ -971,6 +1004,38 @@ func registrar_diario(evento_txt: String) -> void:
 		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d))
 
 
+func mostrar_toast(texto: String, duracion: float = 3.5) -> void:
+	if panel_toast == null or lbl_toast == null or texto.is_empty():
+		return
+	lbl_toast.text = texto
+	toast_restante = duracion
+	panel_toast.visible = true
+
+
+func ciclar_luz_dia() -> String:
+	if mundo == null:
+		return "mediodia"
+	var nueva: String = mundo.ciclar_franja_horaria()
+	var nom: String = str(Terreno.NOMBRES_FRANJA.get(nueva, nueva))
+	mostrar_toast("Luz del día: %s" % nom)
+	if panel_eventos and panel_eventos.visible:
+		panel_eventos.refrescar(modelo, nom)
+	return nueva
+
+
+func _verificar_logros_nuevos() -> void:
+	var actual: Dictionary = SistemaLogros.evaluar(modelo.d)["cumplidos"]
+	for def_l in SistemaLogros.DEFINICIONES:
+		var lid: String = str(def_l["id"])
+		if bool(actual.get(lid, false)) and not bool(_logros_previos.get(lid, false)):
+			var tit: String = str(def_l["titulo"])
+			mostrar_toast("★ Logro desbloqueado: %s" % tit, 4.5)
+			registrar_diario("★ Logro desbloqueado: %s." % tit)
+			if audio_valle:
+				audio_valle.reproducir_sfx("exito")
+	_logros_previos = actual.duplicate(true)
+
+
 func procesar_atajo_tecla(keycode: int) -> bool:
 	var foco := get_viewport().gui_get_focus_owner() if get_viewport() else null
 	if foco is LineEdit or foco is TextEdit:
@@ -1015,6 +1080,9 @@ func procesar_atajo_tecla(keycode: int) -> bool:
 			return true
 		KEY_E:
 			alternar_panel_eventos(not panel_eventos.visible)
+			return true
+		KEY_L:
+			ciclar_luz_dia()
 			return true
 		KEY_B:
 			alternar_panel_conectado(not panel_conectado.visible)
@@ -1274,7 +1342,11 @@ func _pulsar_vender_uno() -> void:
 	actualizar()
 
 
-func _process(_delta: float) -> void:
+func _process(delta: float) -> void:
+	if toast_restante > 0.0:
+		toast_restante -= delta
+		if toast_restante <= 0.0 and panel_toast:
+			panel_toast.visible = false
 	if int(Time.get_unix_time_from_system()) != reloj:
 		actualizar()
 
@@ -1589,11 +1661,13 @@ func actualizar() -> void:
 	if panel_mapa and panel_mapa.visible:
 		panel_mapa.refrescar(modelo)
 	if panel_eventos and panel_eventos.visible:
-		panel_eventos.refrescar(modelo)
+		var nom_luz2: String = str(Terreno.NOMBRES_FRANJA.get(mundo.franja_horaria, "Mediodía")) if mundo else "Mediodía"
+		panel_eventos.refrescar(modelo, nom_luz2)
 
 	if panel_ayuda and panel_ayuda.visible:
 		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d))
 
+	_verificar_logros_nuevos()
 	_actualizar_visibilidad_guia()
 
 	if en_modo_franja:

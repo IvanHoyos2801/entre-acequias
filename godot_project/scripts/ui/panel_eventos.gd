@@ -6,6 +6,7 @@ extends PanelContainer
 
 signal comando_ejecutado()
 signal clima_cambiado(nuevo_clima: String)
+signal luz_ciclar_solicitada()
 signal cerrar_solicitado()
 
 const COLOR_CARBON: Color = Color("242426")
@@ -15,6 +16,7 @@ const COLOR_RESALTADO: Color = Color("f6b94b")
 
 var modelo
 var _btn_clima: Button
+var _btn_luz: Button
 var _lbl_acequia: Label
 var _btn_iniciar_acequia: Button
 var _btn_h_harina: Button
@@ -47,10 +49,15 @@ func _ready() -> void:
 	tit.add_theme_color_override("font_color", COLOR_RESALTADO)
 	cab.add_child(tit)
 
-	_btn_clima = _boton("Clima: Despejado", 168.0)
+	_btn_clima = _boton("Clima: Despejado", 148.0)
 	_btn_clima.size_flags_horizontal = 0
 	_btn_clima.pressed.connect(_ciclar_clima)
 	cab.add_child(_btn_clima)
+
+	_btn_luz = _boton("Luz: Mediodía", 128.0)
+	_btn_luz.size_flags_horizontal = 0
+	_btn_luz.pressed.connect(func() -> void: luz_ciclar_solicitada.emit())
+	cab.add_child(_btn_luz)
 
 	var btn_cerrar := _boton("Cerrar", 80.0)
 	btn_cerrar.size_flags_horizontal = 0
@@ -140,13 +147,15 @@ func _ciclar_clima() -> void:
 	refrescar(modelo)
 
 
-func refrescar(mod) -> void:
+func refrescar(mod, nombre_luz: String = "") -> void:
 	modelo = mod
 	if modelo == null:
 		return
 	var ev: Dictionary = modelo.d["eventos"]
 	var cl: String = str(ev["clima"])
 	_btn_clima.text = "Clima: %s" % str(SistemaEventos.NOMBRES_CLIMA.get(cl, cl))
+	if _btn_luz and not nombre_luz.is_empty():
+		_btn_luz.text = "Luz: %s" % nombre_luz
 
 	var ac_act: bool = bool(ev["acequia_activa"])
 	var hitos: Dictionary = ev["acequia_hitos"]

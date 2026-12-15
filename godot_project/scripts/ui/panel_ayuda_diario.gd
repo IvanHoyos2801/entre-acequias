@@ -43,7 +43,7 @@ func _ready() -> void:
 	var lbl_atajos := Label.new()
 	lbl_atajos.text = (
 		"Atajos rápidos:  [1 / 2] Cambiar parcela activa   ·   [M] Mapa regional   ·   [T] Taller\n"
-		+ "[E] Eventos y clima   ·   [B] Bolsa D2   ·   [F] Franja lateral   ·   [R] Rotar obra\n"
+		+ "[E] Eventos y clima   ·   [L] Luz del día   ·   [B] Bolsa D2   ·   [F] Franja lateral   ·   [R] Rotar\n"
 		+ "[Espacio] Centrar cámara   ·   [F1] Esta ayuda   ·   [Esc] Cerrar modal o abrir Menú"
 	)
 	lbl_atajos.add_theme_font_size_override("font_size", 13)

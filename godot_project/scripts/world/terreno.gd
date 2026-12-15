@@ -49,6 +49,13 @@ const COLOR_CARBON: Color = Color("242426")
 @onready var protagonista: Protagonista = $Protagonista
 
 const ESTACIONES_VALIDAS: Array[String] = ["primavera", "verano", "otono", "invierno"]
+const FRANJAS_HORARIAS: Array[String] = ["mediodia", "atardecer", "noche", "manana"]
+const NOMBRES_FRANJA: Dictionary = {
+	"mediodia": "Mediodía",
+	"atardecer": "Atardecer",
+	"noche": "Noche",
+	"manana": "Mañana",
+}
 const FONDOS_ESTACION: Dictionary = {
 	"primavera": Color("5c8d36"),
 	"verano": Color("659633"),
@@ -66,6 +73,7 @@ var anim_tiempo: float = 0.0
 var angulo_aspas: float = 0.0
 var estacion_actual: String = "primavera"
 var clima_actual: String = "despejado"
+var franja_horaria: String = "mediodia"
 var movimiento_reducido: bool = false
 var modo_construccion: bool = false
 var preview_construccion: Dictionary = {}
@@ -306,6 +314,19 @@ func configurar_clima(clima: String) -> void:
 		queue_redraw()
 
 
+func configurar_franja_horaria(franja: String) -> void:
+	if FRANJAS_HORARIAS.has(franja):
+		franja_horaria = franja
+		queue_redraw()
+
+
+func ciclar_franja_horaria() -> String:
+	var idx: int = FRANJAS_HORARIAS.find(franja_horaria)
+	franja_horaria = FRANJAS_HORARIAS[(idx + 1) % FRANJAS_HORARIAS.size()] if idx >= 0 else "mediodia"
+	queue_redraw()
+	return franja_horaria
+
+
 func _draw() -> void:
 	_dibujar_fondo_valle()
 	_dibujar_grilla()
@@ -318,6 +339,31 @@ func _draw() -> void:
 	_dibujar_preview_construccion()
 	_dibujar_hover_y_seleccion()
 	_dibujar_clima_estacional()
+	_dibujar_iluminacion_dia()
+
+
+func _dibujar_iluminacion_dia() -> void:
+	match franja_horaria:
+		"manana":
+			draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 3200.0), Color(1.0, 0.90, 0.78, 0.08), true)
+		"atardecer":
+			draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 3200.0), Color(0.95, 0.48, 0.14, 0.19), true)
+		"noche":
+			draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 3200.0), Color(0.05, 0.09, 0.22, 0.42), true)
+			# Luces cálidas encendidas en la casa y farol junto al puente de la acequia
+			var c_casa: Vector2 = Grilla.celda_a_mundo(Vector2i(2, 1), ORIGEN_GRILLA)
+			var c_puente: Vector2 = Grilla.celda_a_mundo(PUENTE_CELDA, ORIGEN_GRILLA)
+			var pulso: float = 1.0 if movimiento_reducido else (0.90 + 0.10 * sin(anim_tiempo * 3.5))
+			draw_circle(c_casa + Vector2(-28.0, -24.0), 22.0 * pulso, Color(1.0, 0.80, 0.35, 0.28))
+			draw_circle(c_casa + Vector2(-28.0, -24.0), 7.0, Color(1.0, 0.90, 0.55, 0.85))
+			draw_circle(c_casa + Vector2(22.0, -12.0), 20.0 * pulso, Color(1.0, 0.78, 0.32, 0.24))
+			draw_circle(c_puente + Vector2(-10.0, -14.0), 24.0 * pulso, Color(1.0, 0.84, 0.42, 0.26))
+			draw_circle(c_puente + Vector2(-10.0, -14.0), 4.5, Color(1.0, 0.95, 0.70, 0.92))
+			if not movimiento_reducido:
+				for li in range(8):
+					var lx: float = c_puente.x + sin(anim_tiempo * (0.9 + float(li) * 0.2) + float(li) * 1.7) * 90.0
+					var ly: float = c_puente.y - 20.0 + cos(anim_tiempo * 1.3 + float(li) * 2.1) * 55.0
+					draw_circle(Vector2(lx, ly), 2.0, Color(0.95, 1.0, 0.55, 0.65))
 
 
 func _dibujar_clima_estacional() -> void:

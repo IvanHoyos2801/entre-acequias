@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 1.5.0 (Cuaderno de 10 Logros del Valle + README GitHub + Empaquetador Reproducible SHA-256 + Repositorio Git)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 1.6.0 (Ciclo Día/Atardecer/Noche + Notificaciones Toast de Logros + GitHub Releases Automáticos)**.
 
 ## Alcance completado en v1.5.0
 
