@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "ponedora",
+      "name": "Gallina de campo",
+      "group_size": 3,
+      "recipe": "huevo"
+    },
+    {
+      "id": "holando",
+      "name": "Holando Argentino",
+      "group_size": 2,
+      "recipe": "leche"
+    },
+    {
+      "id": "merino",
+      "name": "Oveja Merino",
+      "group_size": 3,
+      "recipe": null
+    },
+    {
+      "id": "cabra",
+      "name": "Cabra criolla",
+      "group_size": 2,
+      "recipe": null
+    }
+  ]
+}

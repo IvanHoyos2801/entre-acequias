@@ -1,0 +1,50 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "riego",
+      "name": "Riego por sectores",
+      "inputs": {
+        "arveja": 4
+      },
+      "cost": 30,
+      "seconds": 3600
+    },
+    {
+      "id": "forraje",
+      "name": "Reserva de forraje",
+      "inputs": {
+        "trigo": 6
+      },
+      "cost": 30,
+      "seconds": 3600
+    },
+    {
+      "id": "empaque",
+      "name": "Empaque por calibre",
+      "inputs": {
+        "pera": 8
+      },
+      "cost": 50,
+      "seconds": 7200
+    },
+    {
+      "id": "remito",
+      "name": "Remito conjunto",
+      "inputs": {
+        "harina": 4
+      },
+      "cost": 40,
+      "seconds": 7200
+    },
+    {
+      "id": "tablero",
+      "name": "Tablero de órdenes",
+      "inputs": {
+        "harina": 2
+      },
+      "cost": 40,
+      "seconds": 7200
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "semilla",
+      "name": "Semilla",
+      "cash": 20,
+      "seeds": 4,
+      "water_max": 12,
+      "refill_seconds": 300,
+      "capacity": 40,
+      "first_wheat_seconds": 30
+    }
+  ]
+}

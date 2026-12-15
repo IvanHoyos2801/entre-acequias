@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "surco",
+      "name": "Surco 65",
+      "power_cv": 65,
+      "fuel": 2,
+      "wage": 4,
+      "capacity": null
+    },
+    {
+      "id": "barda",
+      "name": "Barda 95",
+      "power_cv": 95,
+      "fuel": 3,
+      "wage": 5,
+      "capacity": null
+    },
+    {
+      "id": "vuelta",
+      "name": "Vuelta 4×2",
+      "power_cv": 110,
+      "fuel": 2,
+      "wage": 3,
+      "capacity": 8
+    }
+  ]
+}

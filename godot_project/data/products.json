@@ -1,0 +1,90 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "trigo",
+      "name": "Trigo",
+      "price": 2
+    },
+    {
+      "id": "arveja",
+      "name": "Arveja",
+      "price": 6
+    },
+    {
+      "id": "girasol",
+      "name": "Girasol",
+      "price": 8
+    },
+    {
+      "id": "anco",
+      "name": "Zapallo anco",
+      "price": 14
+    },
+    {
+      "id": "harina",
+      "name": "Harina",
+      "price": 10
+    },
+    {
+      "id": "aceite",
+      "name": "Aceite",
+      "price": 38
+    },
+    {
+      "id": "pan",
+      "name": "Pan",
+      "price": 9
+    },
+    {
+      "id": "huevo",
+      "name": "Huevo",
+      "price": 3
+    },
+    {
+      "id": "sem_trigo",
+      "name": "Semilla de trigo",
+      "price": null
+    },
+    {
+      "id": "sem_arveja",
+      "name": "Semilla de arveja",
+      "price": null
+    },
+    {
+      "id": "sem_girasol",
+      "name": "Semilla de girasol",
+      "price": null
+    },
+    {
+      "id": "sem_anco",
+      "name": "Semilla de anco",
+      "price": null
+    },
+    {
+      "id": "fardo",
+      "name": "Fardo",
+      "price": null
+    },
+    {
+      "id": "leche",
+      "name": "Leche",
+      "price": null
+    },
+    {
+      "id": "azucar",
+      "name": "Azúcar",
+      "price": null
+    },
+    {
+      "id": "pera",
+      "name": "Pera",
+      "price": null
+    },
+    {
+      "id": "tabla",
+      "name": "Tabla",
+      "price": null
+    }
+  ]
+}

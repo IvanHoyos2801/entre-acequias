@@ -1,0 +1,61 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "casa",
+      "name": "Casa",
+      "width": 3,
+      "height": 2,
+      "cost": null
+    },
+    {
+      "id": "parcela",
+      "name": "Parcela",
+      "width": 3,
+      "height": 3,
+      "cost": 180
+    },
+    {
+      "id": "molino",
+      "name": "Molino",
+      "width": 2,
+      "height": 2,
+      "cost": null
+    },
+    {
+      "id": "galpon",
+      "name": "Galpón",
+      "width": 3,
+      "height": 2,
+      "cost": null
+    },
+    {
+      "id": "cisterna",
+      "name": "Cisterna",
+      "width": 2,
+      "height": 2,
+      "cost": null
+    },
+    {
+      "id": "horno",
+      "name": "Horno",
+      "width": 2,
+      "height": 2,
+      "cost": 90
+    },
+    {
+      "id": "gallinero",
+      "name": "Gallinero",
+      "width": 2,
+      "height": 2,
+      "cost": 70
+    },
+    {
+      "id": "tambo",
+      "name": "Tambo",
+      "width": null,
+      "height": null,
+      "cost": null
+    }
+  ]
+}

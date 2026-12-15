@@ -1,0 +1,9 @@
+.godot/
+__pycache__/
+*.pyc
+*.dat
+*.bak
+*.tmp
+server/*.sqlite
+server/*.sqlite-journal
+builds/

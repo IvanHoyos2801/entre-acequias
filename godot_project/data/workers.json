@@ -1,0 +1,29 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "luz",
+      "name": "Luz Ferreyra",
+      "job": "Molinera",
+      "wage": 3
+    },
+    {
+      "id": "ines",
+      "name": "Inés Martínez",
+      "job": "Viverista",
+      "wage": null
+    },
+    {
+      "id": "mora",
+      "name": "Mora Quiroga",
+      "job": "Fletera",
+      "wage": null
+    },
+    {
+      "id": "teo",
+      "name": "Teo Funes",
+      "job": "Molinero",
+      "wage": null
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "valle",
+      "name": "Valle de los Sauces",
+      "town": "Colonia Paso del Molino"
+    },
+    {
+      "id": "patagonia",
+      "name": "Patagonia",
+      "town": "Puesto La Jarilla"
+    },
+    {
+      "id": "pampa",
+      "name": "Pampa húmeda",
+      "town": "Colonia La Espiga"
+    },
+    {
+      "id": "cuyo",
+      "name": "Cuyo",
+      "town": "Vista del Parral"
+    },
+    {
+      "id": "litoral",
+      "name": "Litoral",
+      "town": "Puerto Lapacho"
+    },
+    {
+      "id": "noa",
+      "name": "Noroeste",
+      "town": "Quebrada del Molle"
+    }
+  ]
+}

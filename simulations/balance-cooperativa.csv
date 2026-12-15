@@ -1,0 +1,5 @@
+﻿Caso,Socio A,Socio B,Socio C,Devuelto al comprador,Flete pagado,Caja final,Cajones devueltos
+Entrega completa,51,30,20,0,12,18,0
+Pedido incompleto con viaje realizado,0,0,0,101,12,18,8
+"Cancelación antes de salir, sin entrega",0,0,0,101,0,30,0
+Entrega por medios propios,51,30,20,0,0,30,0

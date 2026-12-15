@@ -1,0 +1,746 @@
+class_name Terreno
+extends Node2D
+
+## Vista isométrica del terreno de La Vuelta (grilla 12 x 12, baldosas 64 x 32).
+## Presenta ambas parcelas activas (4,5) y (7,5), cultivos, molino compartido,
+## cisterna, acequia con puente y protagonista. Nunca muta economía ni inventario.
+
+signal parcela_seleccionada(celda: Vector2i, activa: bool)
+signal parcela_elegida(indice: int, celda: Vector2i)
+signal celda_pulsada(celda: Vector2i)
+signal seleccion_limpiada()
+signal construccion_celda_cambiada(celda: Vector2i)
+signal construccion_rotar_solicitada()
+
+const ORIGEN_GRILLA: Vector2 = Vector2(640.0, 128.0)
+const PARCELA_ACTIVA: Vector2i = Vector2i(4, 5)
+const PARCELA_FUTURA: Vector2i = Vector2i(7, 5)
+const PARCELA_1: Vector2i = Vector2i(4, 5)
+const PARCELA_2: Vector2i = Vector2i(7, 5)
+const PARCELAS_CELDAS: Array[Vector2i] = [Vector2i(4, 5), Vector2i(7, 5)]
+const ACEQUIA_COLUMNA: int = 9
+const PUENTE_CELDA: Vector2i = Vector2i(9, 5)
+const CELDA_INICIAL_PROTAGONISTA: Vector2i = Vector2i(3, 6)
+
+const EDIFICIOS: Array[Dictionary] = [
+	{"id": "casa", "nombre": "Casa", "inicio": Vector2i(1, 0), "tam": Vector2i(3, 2)},
+	{"id": "galpon", "nombre": "Galpón", "inicio": Vector2i(4, 0), "tam": Vector2i(3, 2)},
+	{"id": "molino", "nombre": "Molino", "inicio": Vector2i(7, 0), "tam": Vector2i(2, 2)},
+	{"id": "cisterna", "nombre": "Cisterna", "inicio": Vector2i(7, 2), "tam": Vector2i(2, 2)},
+]
+
+# Paleta oficial de La Vuelta en primavera (documentation/02-Arte.md)
+const COLOR_FONDO: Color = Color("5c8d36")
+const COLOR_PASTO_A: Color = Color("7cb342")
+const COLOR_PASTO_B: Color = Color("73aa3c")
+const COLOR_BORDE_GRILLA: Color = Color(0.24, 0.38, 0.14, 0.35)
+const COLOR_ACEQUIA: Color = Color("24a8c8")
+const COLOR_ACEQUIA_BRILLO: Color = Color("76e0f5")
+const COLOR_ORILLA: Color = Color("8c7b65")
+const COLOR_PUENTE: Color = Color("a67444")
+const COLOR_TIERRA_SECA: Color = Color("8b5e3c")
+const COLOR_TIERRA_HUMEDA: Color = Color("5e3c23")
+const COLOR_SELECCION: Color = Color("006b60")
+const COLOR_RESALTADO: Color = Color("f6b94b")
+const COLOR_CREMA: Color = Color("fff1d2")
+const COLOR_CARBON: Color = Color("242426")
+
+@onready var camara: CamaraChacra = $Camara
+@onready var protagonista: Protagonista = $Protagonista
+
+const ESTACIONES_VALIDAS: Array[String] = ["primavera", "verano", "otono", "invierno"]
+const FONDOS_ESTACION: Dictionary = {
+	"primavera": Color("5c8d36"),
+	"verano": Color("659633"),
+	"otono": Color("7d7835"),
+	"invierno": Color("586e63"),
+}
+const ALAMOS_BORDE: Array[Vector2i] = [
+	Vector2i(0, 0), Vector2i(0, 2), Vector2i(0, 4),
+	Vector2i(10, 0), Vector2i(11, 1), Vector2i(11, 10),
+]
+
+var celda_hover: Vector2i = Grilla.CELDA_INVALIDA
+var celda_seleccionada: Vector2i = Grilla.CELDA_INVALIDA
+var anim_tiempo: float = 0.0
+var angulo_aspas: float = 0.0
+var estacion_actual: String = "primavera"
+var clima_actual: String = "despejado"
+var movimiento_reducido: bool = false
+var modo_construccion: bool = false
+var preview_construccion: Dictionary = {}
+var _sprites: Dictionary = {}
+
+var estado_vista: Dictionary = {
+	"cosecha_activa": false,
+	"cosecha_progreso": 0.0,
+	"cosecha_texto": "libre",
+	"parcelas": [
+		{"estado": "libre", "cultivo": "", "nombre": "", "progreso": 0.0, "texto": "libre", "familia_previa": ""},
+		{"estado": "libre", "cultivo": "", "nombre": "", "progreso": 0.0, "texto": "libre", "familia_previa": ""},
+	],
+	"edificios_extra": [],
+	"gallinero_activo": false,
+	"gallinero_texto": "libre",
+	"horno_activo": false,
+	"horno_texto": "libre",
+	"espacio_usado": 4,
+	"espacio_max": 40,
+	"trigo_en_galpon": 0,
+	"harina_en_galpon": 0,
+	"molino_activo": false,
+	"molino_nombre": "",
+	"molino_texto": "libre",
+	"luz_activa": false,
+	"luz_parcela": -1,
+	"luz_estado": "libre",
+	"agua": 12,
+	"agua_max": 12,
+}
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	_cargar_sprites()
+	if protagonista:
+		protagonista.configurar(CELDA_INICIAL_PROTAGONISTA, ORIGEN_GRILLA)
+		protagonista.paso_a_celda.connect(func(_c: Vector2i) -> void: queue_redraw())
+		protagonista.llego_a_destino.connect(func(_c: Vector2i) -> void: queue_redraw())
+	queue_redraw()
+
+
+func _cargar_sprites() -> void:
+	var nombres: Array[String] = [
+		"terrain_grass", "terrain_grass_verano", "terrain_grass_otono", "terrain_grass_invierno",
+		"terrain_soil", "terrain_soil_wet", "terrain_water", "terrain_bridge",
+		"crop_wheat_1", "crop_wheat_2", "crop_wheat_3", "crop_pea", "crop_sunflower", "crop_pumpkin",
+		"house_base", "house_roof", "shed", "cistern", "coop_hens", "oven_idle", "oven_lit", "worker_luz",
+		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno",
+	]
+	for n in nombres:
+		var ruta: String = "res://assets/sprites/%s.png" % n
+		if ResourceLoader.exists(ruta):
+			_sprites[n] = load(ruta)
+
+
+func _spr(nombre: String) -> Texture2D:
+	return _sprites.get(nombre, null)
+
+
+func techo_casa_atenuado() -> bool:
+	# Atenuar el techo de la casa cuando el protagonista o una selección se sitúa detrás de ella (02-Arte.md).
+	var cel_av: Vector2i = protagonista.celda_actual if protagonista else Grilla.CELDA_INVALIDA
+	for c in [cel_av, celda_seleccionada]:
+		if c.x >= 0 and c.x <= 3 and c.y >= 0 and c.y <= 2:
+			return true
+	return false
+
+
+func _process(delta: float) -> void:
+	anim_tiempo += delta
+	var necesita_redibujo: bool = false
+	if estado_vista.get("molino_activo", false):
+		angulo_aspas = fmod(angulo_aspas + delta * 1.9, TAU)
+		necesita_redibujo = true
+	if estado_vista.get("cosecha_activa", false) or estado_vista.get("luz_activa", false):
+		necesita_redibujo = true
+	if protagonista and protagonista.esta_caminando():
+		necesita_redibujo = true
+	if not movimiento_reducido:
+		necesita_redibujo = true
+	if necesita_redibujo:
+		queue_redraw()
+
+
+func actualizar_estado(nuevo_estado: Dictionary) -> void:
+	estado_vista = nuevo_estado.duplicate(true)
+	queue_redraw()
+
+
+func configurar_preview_construccion(activo: bool, datos: Dictionary = {}) -> void:
+	modo_construccion = activo
+	preview_construccion = datos.duplicate(true) if activo else {}
+	queue_redraw()
+
+
+func obtener_celda_en_pantalla(pos_pantalla: Vector2) -> Vector2i:
+	if camara:
+		var punto_mundo: Vector2 = camara.pantalla_a_mundo(pos_pantalla)
+		return Grilla.mundo_a_celda(punto_mundo, ORIGEN_GRILLA)
+	var inv_transform: Transform2D = get_global_transform_with_canvas().affine_inverse()
+	return Grilla.pantalla_a_celda(pos_pantalla, inv_transform, ORIGEN_GRILLA)
+
+
+func obtener_pantalla_de_celda(celda: Vector2i) -> Vector2:
+	var punto_mundo: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA)
+	if camara:
+		return camara.mundo_a_pantalla(punto_mundo)
+	return get_global_transform_with_canvas() * punto_mundo
+
+
+func mover_protagonista_a(destino: Vector2i) -> bool:
+	if not protagonista:
+		return false
+	var ok: bool = protagonista.ir_a(destino, es_celda_transitable)
+	if ok:
+		queue_redraw()
+	return ok
+
+
+func es_acequia(celda: Vector2i) -> bool:
+	return celda.x == ACEQUIA_COLUMNA and celda != PUENTE_CELDA
+
+
+func es_puente(celda: Vector2i) -> bool:
+	return celda == PUENTE_CELDA
+
+
+func indice_parcela_en_celda(celda: Vector2i) -> int:
+	var lista: Array = estado_vista.get("parcelas", [])
+	for i in range(lista.size()):
+		var p: Dictionary = lista[i]
+		var cx: int = int(p.get("celda_x", PARCELAS_CELDAS[i].x if i < PARCELAS_CELDAS.size() else -1))
+		var cy: int = int(p.get("celda_y", PARCELAS_CELDAS[i].y if i < PARCELAS_CELDAS.size() else -1))
+		if celda.x == cx and celda.y == cy:
+			return i
+	for i in range(PARCELAS_CELDAS.size()):
+		if PARCELAS_CELDAS[i] == celda:
+			return i
+	return -1
+
+
+func edificio_en_celda(celda: Vector2i) -> String:
+	for ed in EDIFICIOS:
+		var ini: Vector2i = ed["inicio"]
+		var tam: Vector2i = ed["tam"]
+		if celda.x >= ini.x and celda.x < ini.x + tam.x and celda.y >= ini.y and celda.y < ini.y + tam.y:
+			return ed["id"]
+	for ext in estado_vista.get("edificios_extra", []):
+		var ex: int = int(ext["x"])
+		var ey: int = int(ext["y"])
+		var ew: int = int(ext["ancho"])
+		var eh: int = int(ext["alto"])
+		if celda.x >= ex and celda.x < ex + ew and celda.y >= ey and celda.y < ey + eh:
+			return str(ext["id"])
+	return ""
+
+
+func es_celda_transitable(celda: Vector2i) -> bool:
+	if not Grilla.en_limites(celda):
+		return false
+	if es_acequia(celda):
+		return false
+	if edificio_en_celda(celda) != "":
+		return false
+	return true
+
+
+func seleccionar_celda(celda: Vector2i) -> String:
+	if not Grilla.en_limites(celda):
+		celda_seleccionada = Grilla.CELDA_INVALIDA
+		seleccion_limpiada.emit()
+		queue_redraw()
+		return "fuera"
+
+	celda_seleccionada = celda
+	celda_pulsada.emit(celda)
+
+	var idx_parcela: int = indice_parcela_en_celda(celda)
+	if idx_parcela >= 0:
+		parcela_seleccionada.emit(celda, idx_parcela == 0)
+		parcela_elegida.emit(idx_parcela, celda)
+		queue_redraw()
+		return "parcela_activa" if idx_parcela == 0 else "parcela_2"
+
+	var ed: String = edificio_en_celda(celda)
+	if ed == "" and not es_acequia(celda):
+		mover_protagonista_a(celda)
+	queue_redraw()
+	return "edificio" if ed != "" else ("acequia" if es_acequia(celda) else "suelo")
+
+
+func procesar_clic_pantalla(pos_pantalla: Vector2) -> Vector2i:
+	var celda: Vector2i = obtener_celda_en_pantalla(pos_pantalla)
+	seleccionar_celda(celda)
+	return celda
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if modo_construccion and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
+		construccion_rotar_solicitada.emit()
+		return
+	if event is InputEventMouseMotion:
+		var vp := get_viewport()
+		if vp and vp.gui_get_hovered_control() != null:
+			if celda_hover != Grilla.CELDA_INVALIDA:
+				celda_hover = Grilla.CELDA_INVALIDA
+				queue_redraw()
+			return
+		var nueva_hover: Vector2i = obtener_celda_en_pantalla(event.position)
+		if nueva_hover != celda_hover:
+			celda_hover = nueva_hover
+			if modo_construccion and Grilla.en_limites(celda_hover):
+				construccion_celda_cambiada.emit(celda_hover)
+			queue_redraw()
+	elif event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var vp := get_viewport()
+		if vp and vp.gui_get_hovered_control() != null:
+			return
+		if modo_construccion:
+			var celda_c: Vector2i = obtener_celda_en_pantalla(event.position)
+			if Grilla.en_limites(celda_c):
+				construccion_celda_cambiada.emit(celda_c)
+			return
+		procesar_clic_pantalla(event.position)
+
+
+func configurar_estacion(estacion: String) -> void:
+	if ESTACIONES_VALIDAS.has(estacion):
+		estacion_actual = estacion
+		queue_redraw()
+
+
+func configurar_clima(clima: String) -> void:
+	if SistemaEventos.CLIMAS_VALIDOS.has(clima):
+		clima_actual = clima
+		queue_redraw()
+
+
+func _draw() -> void:
+	_dibujar_fondo_valle()
+	_dibujar_grilla()
+	_dibujar_alamos_estacionales()
+	_dibujar_ruta_protagonista()
+	_dibujar_edificios()
+	_dibujar_edificios_extra()
+	_dibujar_parcelas()
+	_dibujar_vinculo_luz()
+	_dibujar_preview_construccion()
+	_dibujar_hover_y_seleccion()
+	_dibujar_clima_estacional()
+
+
+func _dibujar_clima_estacional() -> void:
+	# Partículas climáticas sutiles sobre el valle (congeladas y atenuadas con movimiento_reducido).
+	var t_ef: float = 0.0 if movimiento_reducido else anim_tiempo
+	var alfa_base: float = 0.35 if movimiento_reducido else 0.72
+	for i in range(24):
+		var seed_x: float = fmod(float(i * 97 + 41) * 11.3, 820.0) - 410.0
+		var seed_y: float = fmod(float(i * 53 + 19) * 7.1, 420.0) - 40.0
+		var vel_y: float = 14.0 if estacion_actual == "invierno" else (22.0 if estacion_actual == "otono" else 8.0)
+		var vel_x: float = 16.0 if estacion_actual == "otono" else (6.0 if estacion_actual == "invierno" else 10.0)
+		var px: float = ORIGEN_GRILLA.x + fmod(seed_x + t_ef * vel_x + sin(t_ef * 1.4 + float(i)) * 12.0 + 410.0, 820.0) - 410.0
+		var py: float = ORIGEN_GRILLA.y + fmod(seed_y + t_ef * vel_y + 40.0, 420.0) - 40.0
+		match estacion_actual:
+			"primavera":
+				draw_circle(Vector2(px, py), 1.8, Color(1.0, 0.96, 0.84, alfa_base * 0.75))
+			"verano":
+				draw_circle(Vector2(px, py), 1.5, Color(1.0, 0.90, 0.45, alfa_base * 0.55))
+			"otono":
+				var col_h: Color = Color(0.95, 0.68, 0.20, alfa_base) if (i % 2 == 0) else Color(0.84, 0.44, 0.16, alfa_base)
+				draw_rect(Rect2(px, py, 4.0, 2.5), col_h, true)
+			"invierno":
+				draw_circle(Vector2(px, py), 2.0, Color(0.90, 0.95, 1.0, alfa_base * 0.85))
+	# Efecto climático adicional del día (lluvia mansa / brisa / helada)
+	if clima_actual == "lluvia":
+		for r in range(28):
+			var rx: float = ORIGEN_GRILLA.x + fmod(float(r * 73) * 13.7 + t_ef * 45.0, 860.0) - 430.0
+			var ry: float = ORIGEN_GRILLA.y + fmod(float(r * 41) * 9.3 + t_ef * 150.0, 440.0) - 40.0
+			draw_line(Vector2(rx, ry), Vector2(rx - 4.0, ry + 11.0), Color(0.72, 0.90, 1.0, alfa_base * 0.72), 1.4)
+	elif clima_actual == "brisa":
+		for b in range(10):
+			var bx: float = ORIGEN_GRILLA.x + fmod(float(b * 113) + t_ef * 95.0, 840.0) - 420.0
+			var by: float = ORIGEN_GRILLA.y + float(b * 38) - 20.0
+			draw_line(Vector2(bx, by), Vector2(bx + 26.0, by - 3.0), Color(1.0, 0.98, 0.90, alfa_base * 0.32), 1.2)
+	elif clima_actual == "helada":
+		draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 3200.0), Color(0.76, 0.90, 1.0, 0.10), true)
+
+
+func _dibujar_alamos_estacionales() -> void:
+	var tex_arbol := _spr("tree_" + estacion_actual)
+	if not tex_arbol:
+		return
+	for cel in ALAMOS_BORDE:
+		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
+			continue
+		var c: Vector2 = Grilla.celda_a_mundo(cel, ORIGEN_GRILLA)
+		draw_texture(tex_arbol, c - Vector2(16.0, 56.0))
+
+
+func _dibujar_ruta_protagonista() -> void:
+	if not protagonista or not protagonista.esta_caminando():
+		return
+	var previo: Vector2 = protagonista.position
+	for paso in protagonista.ruta:
+		var punto: Vector2 = Grilla.celda_a_mundo(paso, ORIGEN_GRILLA)
+		draw_dashed_line(previo, punto, Color(1.0, 0.95, 0.82, 0.72), 2.0, 5.0)
+		draw_circle(punto, 3.0, COLOR_CREMA)
+		previo = punto
+
+
+func _dibujar_fondo_valle() -> void:
+	var col_fondo: Color = FONDOS_ESTACION.get(estacion_actual, COLOR_FONDO)
+	draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 3200.0), col_fondo, true)
+	var contorno: PackedVector2Array = Grilla.rombo_rectangulo(Vector2i(0, 0), Grilla.ANCHO, Grilla.ALTO, ORIGEN_GRILLA)
+	var sombra := PackedVector2Array()
+	for p in contorno:
+		sombra.append(p + Vector2(0.0, 8.0))
+	draw_colored_polygon(sombra, Color(0.18, 0.28, 0.10, 0.45))
+	draw_polyline(_cerrar_poligono(contorno), Color("3c5e22"), 2.0)
+
+
+func _dibujar_grilla() -> void:
+	var clave_pasto: String = "terrain_grass" if estacion_actual == "primavera" else ("terrain_grass_" + estacion_actual)
+	var tex_pasto := _spr(clave_pasto)
+	if tex_pasto == null:
+		tex_pasto = _spr("terrain_grass")
+	for y in range(Grilla.ALTO):
+		for x in range(Grilla.ANCHO):
+			var celda := Vector2i(x, y)
+			var poly: PackedVector2Array = Grilla.rombo_celda(celda, ORIGEN_GRILLA)
+			if es_acequia(celda):
+				_dibujar_baldosa_acequia(celda, poly)
+			elif es_puente(celda):
+				_dibujar_baldosa_acequia(celda, poly)
+				_dibujar_puente(celda)
+			else:
+				if tex_pasto:
+					var c: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA)
+					var tinte: Color = Color.WHITE if ((x + y) % 2 == 0) else Color(0.95, 0.97, 0.95, 1.0)
+					draw_texture(tex_pasto, c - Vector2(32.0, 16.0), tinte)
+				else:
+					var tono: Color = COLOR_PASTO_A if ((x + y) % 2 == 0) else COLOR_PASTO_B
+					draw_colored_polygon(poly, tono)
+				draw_polyline(_cerrar_poligono(poly), COLOR_BORDE_GRILLA, 1.0)
+				_dibujar_detalle_pasto(celda)
+
+
+func _dibujar_baldosa_acequia(celda: Vector2i, poly: PackedVector2Array) -> void:
+	var c: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA)
+	var tex_agua := _spr("terrain_water")
+	if tex_agua:
+		draw_texture(tex_agua, c - Vector2(32.0, 16.0))
+	else:
+		draw_colored_polygon(poly, COLOR_ORILLA)
+		var agua := PackedVector2Array([
+			c + Vector2(0.0, -12.0),
+			c + Vector2(24.0, 0.0),
+			c + Vector2(0.0, 12.0),
+			c + Vector2(-24.0, 0.0),
+		])
+		draw_colored_polygon(agua, COLOR_ACEQUIA)
+	var fase: float = 0.0 if movimiento_reducido else fmod(anim_tiempo * 12.0 + float(celda.y) * 5.0, 16.0)
+	draw_line(
+		c + Vector2(-6.0 + fase * 0.4, -4.0 + fase * 0.2),
+		c + Vector2(6.0 + fase * 0.4, 2.0 + fase * 0.2),
+		COLOR_ACEQUIA_BRILLO,
+		1.5
+	)
+
+
+func _dibujar_puente(celda: Vector2i) -> void:
+	var c: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA)
+	var tex_puente := _spr("terrain_bridge")
+	if tex_puente:
+		draw_texture(tex_puente, c - Vector2(32.0, 16.0))
+		return
+	var tabla := PackedVector2Array([
+		c + Vector2(-14.0, -7.0),
+		c + Vector2(14.0, 7.0),
+		c + Vector2(4.0, 12.0),
+		c + Vector2(-24.0, -2.0),
+	])
+	draw_colored_polygon(tabla, COLOR_PUENTE)
+	draw_polyline(_cerrar_poligono(tabla), Color("5b3b1e"), 1.5)
+
+
+func _dibujar_detalle_pasto(celda: Vector2i) -> void:
+	if indice_parcela_en_celda(celda) >= 0 or edificio_en_celda(celda) != "":
+		return
+	var hash_v: int = (celda.x * 37 + celda.y * 17) % 11
+	var c: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA)
+	if hash_v == 0:
+		draw_circle(c + Vector2(-6.0, -2.0), 1.8, Color("fff6cc"))
+		draw_circle(c + Vector2(-2.0, 3.0), 1.5, Color("f6b94b"))
+	elif hash_v == 4:
+		draw_circle(c + Vector2(5.0, -1.0), 1.6, Color("b58de0"))
+
+
+func _dibujar_edificios() -> void:
+	for ed in EDIFICIOS:
+		var ini: Vector2i = ed["inicio"]
+		var tam: Vector2i = ed["tam"]
+		var base: PackedVector2Array = Grilla.rombo_rectangulo(ini, tam.x, tam.y, ORIGEN_GRILLA)
+		var centro: Vector2 = (base[0] + base[2]) * 0.5
+		match ed["id"]:
+			"casa":
+				var tex_base := _spr("house_base")
+				var tex_techo := _spr("house_roof")
+				if tex_base and tex_techo:
+					var pos_c := centro - Vector2(96.0, 72.0)
+					draw_texture(tex_base, pos_c)
+					var alfa_techo: float = 0.45 if techo_casa_atenuado() else 1.0
+					draw_texture(tex_techo, pos_c, Color(1.0, 1.0, 1.0, alfa_techo))
+				else:
+					_dibujar_bloque_iso(base, 26.0, Color("efe3c8"), Color("d7c7a7"), Color("c84b31"), Color("8f2d1b"))
+				_dibujar_etiqueta_mundo(centro + Vector2(0.0, -56.0), "Casa", COLOR_CREMA)
+			"galpon":
+				var tex_galp := _spr("shed")
+				if tex_galp:
+					draw_texture(tex_galp, centro - Vector2(96.0, 68.0))
+				else:
+					_dibujar_bloque_iso(base, 22.0, Color("8a6544"), Color("6c4d32"), Color("737e86"), Color("495259"))
+				var usado: int = int(estado_vista.get("espacio_usado", 0))
+				var cap: int = int(estado_vista.get("espacio_max", 40))
+				_dibujar_etiqueta_mundo(centro + Vector2(-12.0, -48.0), "Galpón %d/%d" % [usado, cap], COLOR_CREMA)
+			"molino":
+				_dibujar_molino(base, centro)
+			"cisterna":
+				_dibujar_cisterna(base, centro)
+
+
+func _dibujar_bloque_iso(
+	base: PackedVector2Array,
+	altura: float,
+	pared_izq: Color,
+	pared_der: Color,
+	techo: Color,
+	borde: Color
+) -> void:
+	var techo_poly := PackedVector2Array([
+		base[0] + Vector2(0.0, -altura),
+		base[1] + Vector2(0.0, -altura),
+		base[2] + Vector2(0.0, -altura),
+		base[3] + Vector2(0.0, -altura),
+	])
+	var cara_izq := PackedVector2Array([base[3], base[2], techo_poly[2], techo_poly[3]])
+	var cara_der := PackedVector2Array([base[2], base[1], techo_poly[1], techo_poly[2]])
+	draw_colored_polygon(cara_izq, pared_izq)
+	draw_colored_polygon(cara_der, pared_der)
+	draw_colored_polygon(techo_poly, techo)
+	draw_polyline(_cerrar_poligono(cara_izq), borde, 1.2)
+	draw_polyline(_cerrar_poligono(cara_der), borde, 1.2)
+	draw_polyline(_cerrar_poligono(techo_poly), borde, 1.5)
+
+
+func _dibujar_molino(base: PackedVector2Array, centro: Vector2) -> void:
+	draw_colored_polygon(base, Color("688f38"))
+	draw_polyline(_cerrar_poligono(base), Color("486924"), 1.2)
+	var pie_izq := centro + Vector2(-14.0, 6.0)
+	var pie_der := centro + Vector2(14.0, 6.0)
+	var cima := centro + Vector2(0.0, -44.0)
+	draw_line(pie_izq, cima, Color("5a4e44"), 3.0)
+	draw_line(pie_der, cima, Color("5a4e44"), 3.0)
+	draw_line(centro + Vector2(-8.0, -10.0), centro + Vector2(8.0, -10.0), Color("5a4e44"), 2.0)
+	draw_line(centro + Vector2(-5.0, -24.0), centro + Vector2(5.0, -24.0), Color("5a4e44"), 2.0)
+	var activo: bool = bool(estado_vista.get("molino_activo", false))
+	var color_aspa: Color = COLOR_RESALTADO if activo else Color("c9b99b")
+	for i in range(4):
+		var ang: float = angulo_aspas + float(i) * (PI * 0.5)
+		var punta: Vector2 = cima + Vector2(cos(ang) * 18.0, sin(ang) * 18.0)
+		draw_line(cima, punta, color_aspa, 3.0)
+	draw_circle(cima, 4.0, Color("3c332c"))
+	var nombre_m: String = str(estado_vista.get("molino_nombre", ""))
+	var texto_m: String = "Molino · %s %s" % [nombre_m, str(estado_vista.get("molino_texto", ""))] if activo else "Molino · libre"
+	_dibujar_etiqueta_mundo(cima + Vector2(18.0, -20.0), texto_m.strip_edges(), COLOR_RESALTADO if activo else COLOR_CREMA)
+
+
+func _dibujar_cisterna(base: PackedVector2Array, centro: Vector2) -> void:
+	draw_colored_polygon(base, Color("688f38"))
+	draw_polyline(_cerrar_poligono(base), Color("486924"), 1.2)
+	var tex_cis := _spr("cistern")
+	if tex_cis:
+		draw_texture(tex_cis, centro - Vector2(64.0, 74.0))
+	else:
+		draw_line(centro + Vector2(-12.0, 6.0), centro + Vector2(-9.0, -14.0), Color("704c2e"), 2.5)
+		draw_line(centro + Vector2(12.0, 6.0), centro + Vector2(9.0, -14.0), Color("704c2e"), 2.5)
+	var agua_actual: int = int(estado_vista.get("agua", 12))
+	var agua_max: int = maxi(1, int(estado_vista.get("agua_max", 12)))
+	var ratio: float = clampf(float(agua_actual) / float(agua_max), 0.0, 1.0)
+	var alto_nivel: float = 20.0 * ratio
+	draw_rect(Rect2(centro.x - 16.0, centro.y - 26.0 - alto_nivel, 32.0, alto_nivel), Color(COLOR_ACEQUIA.r, COLOR_ACEQUIA.g, COLOR_ACEQUIA.b, 0.85), true)
+	_dibujar_etiqueta_mundo(centro + Vector2(0.0, -56.0), "Agua %d/%d" % [agua_actual, agua_max], COLOR_CREMA)
+
+
+func _dibujar_parcelas() -> void:
+	var lista: Array = estado_vista.get("parcelas", [])
+	var total: int = maxi(PARCELAS_CELDAS.size(), lista.size())
+	for idx in range(total):
+		var info: Dictionary = lista[idx] if idx < lista.size() else {"estado": "libre", "cultivo": "", "nombre": "", "progreso": 0.0, "texto": "libre"}
+		var celda: Vector2i = Vector2i(
+			int(info.get("celda_x", PARCELAS_CELDAS[idx].x if idx < PARCELAS_CELDAS.size() else 4)),
+			int(info.get("celda_y", PARCELAS_CELDAS[idx].y if idx < PARCELAS_CELDAS.size() else 8))
+		)
+		_dibujar_parcela_individual(idx, celda, info)
+
+
+func _dibujar_parcela_individual(idx: int, celda: Vector2i, info: Dictionary) -> void:
+	var poly: PackedVector2Array = Grilla.rombo_celda(celda, ORIGEN_GRILLA)
+	var c: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA)
+	var est: String = str(info.get("estado", "libre"))
+	var cultivo: String = str(info.get("cultivo", ""))
+	var nombre: String = str(info.get("nombre", cultivo.capitalize()))
+	var progreso: float = clampf(float(info.get("progreso", 0.0)), 0.0, 1.0)
+	var texto: String = str(info.get("texto", "libre"))
+
+	var tex_tierra := _spr("terrain_soil_wet" if est == "activa" else "terrain_soil")
+	if tex_tierra:
+		draw_texture(tex_tierra, c - Vector2(32.0, 16.0))
+	else:
+		draw_colored_polygon(poly, COLOR_TIERRA_HUMEDA if est == "activa" else COLOR_TIERRA_SECA)
+		draw_polyline(_cerrar_poligono(poly), Color("3f2614"), 2.0)
+
+	if est == "activa":
+		_dibujar_cultivo_parcela(c, cultivo, progreso)
+		var barra_pos := c + Vector2(-24.0, -26.0)
+		draw_rect(Rect2(barra_pos, Vector2(48.0, 6.0)), COLOR_CARBON, true)
+		draw_rect(Rect2(barra_pos + Vector2(1.0, 1.0), Vector2(46.0 * progreso, 4.0)), COLOR_RESALTADO, true)
+		_dibujar_etiqueta_mundo(c + Vector2(0.0, -34.0), "P%d · %s %s" % [idx + 1, nombre, texto], COLOR_RESALTADO)
+	elif est == "esperando_agua":
+		for i in range(4):
+			draw_dashed_line(poly[i], poly[(i + 1) % 4], COLOR_ACEQUIA_BRILLO, 2.0, 4.0)
+		_dibujar_etiqueta_mundo(c + Vector2(0.0, -24.0), "P%d · Espera agua (%s)" % [idx + 1, texto], COLOR_ACEQUIA_BRILLO)
+	else:
+		var fam: String = str(info.get("familia_previa", ""))
+		var sufijo := ""
+		if fam == "cereal":
+			sufijo = " · +1 arveja"
+		elif fam == "legumbre":
+			sufijo = " · +1 trigo"
+		_dibujar_etiqueta_mundo(c + Vector2(0.0, -24.0), "Parcela %d · Libre%s" % [idx + 1, sufijo], COLOR_CREMA)
+
+
+func _dibujar_cultivo_parcela(c: Vector2, cultivo: String, progreso: float) -> void:
+	var clave := "crop_wheat_1"
+	match cultivo:
+		"arveja":
+			clave = "crop_pea"
+		"girasol":
+			clave = "crop_sunflower"
+		"anco":
+			clave = "crop_pumpkin"
+		_:
+			clave = "crop_wheat_1" if progreso < 0.33 else ("crop_wheat_2" if progreso < 0.85 else "crop_wheat_3")
+	var tex := _spr(clave)
+	if tex:
+		draw_texture(tex, c - Vector2(32.0, 48.0))
+		return
+	var alto: float = 5.0 if progreso < 0.33 else (10.0 if progreso < 0.85 else 14.0)
+	draw_line(c, c + Vector2(0.0, -alto), Color("f4c44e"), 2.5)
+
+
+func _dibujar_edificios_extra() -> void:
+	for ext in estado_vista.get("edificios_extra", []):
+		var id_ext: String = str(ext.get("id", ""))
+		var ini := Vector2i(int(ext["x"]), int(ext["y"]))
+		var w: int = int(ext["ancho"])
+		var h: int = int(ext["alto"])
+		var base: PackedVector2Array = Grilla.rombo_rectangulo(ini, w, h, ORIGEN_GRILLA)
+		var centro: Vector2 = (base[0] + base[2]) * 0.5
+		if id_ext == "gallinero":
+			var tex_coop := _spr("coop_hens")
+			if tex_coop:
+				draw_texture(tex_coop, centro - Vector2(64.0, 66.0))
+			else:
+				draw_colored_polygon(base, Color("8a9d4a"))
+				draw_polyline(_cerrar_poligono(base), Color("6e4d30"), 2.0)
+			var activo_g: bool = bool(estado_vista.get("gallinero_activo", false))
+			# Vida animada: 3 gallinitas picoteando suavemente alrededor del gallinero
+			var t_g: float = 0.0 if movimiento_reducido else anim_tiempo
+			for gi in range(3):
+				var off_x: float = (-18.0 + float(gi) * 18.0) + sin(t_g * (1.8 + float(gi) * 0.4) + float(gi) * 2.1) * (5.0 if activo_g else 2.0)
+				var off_y: float = 12.0 + float(gi % 2) * 5.0 + absf(cos(t_g * 3.2 + float(gi))) * (-2.0 if not movimiento_reducido else 0.0)
+				var gp := centro + Vector2(off_x, off_y)
+				draw_circle(gp, 3.2, Color("fff6e0") if gi == 0 else (Color("e6b86a") if gi == 1 else Color("d97a4a")))
+				draw_circle(gp + Vector2(2.5, -2.0), 1.4, Color("c84b31"))
+			var txt_g: String = "Gallinero · %s" % (str(estado_vista.get("gallinero_texto", "")) if activo_g else "libre")
+			_dibujar_etiqueta_mundo(centro + Vector2(0.0, -44.0), txt_g, COLOR_RESALTADO if activo_g else COLOR_CREMA)
+		elif id_ext == "horno":
+			var activo_h: bool = bool(estado_vista.get("horno_activo", false))
+			var tex_ov := _spr("oven_lit" if activo_h else "oven_idle")
+			if tex_ov:
+				draw_texture(tex_ov, centro - Vector2(64.0, 66.0))
+			else:
+				draw_colored_polygon(base, Color("9a8873"))
+				draw_polyline(_cerrar_poligono(base), Color("5d4d3e"), 2.0)
+			if activo_h:
+				var pulso_h: float = 0.22 if movimiento_reducido else (0.18 + 0.12 * sin(anim_tiempo * 5.0))
+				draw_circle(centro + Vector2(-8.0, -10.0), 14.0, Color(1.0, 0.56, 0.18, pulso_h))
+			var txt_h: String = "Horno · Pan %s" % str(estado_vista.get("horno_texto", "")) if activo_h else "Horno · libre"
+			_dibujar_etiqueta_mundo(centro + Vector2(0.0, -44.0), txt_h, COLOR_RESALTADO if activo_h else COLOR_CREMA)
+
+
+func _dibujar_preview_construccion() -> void:
+	if not modo_construccion or preview_construccion.is_empty():
+		return
+	var ok: bool = bool(preview_construccion.get("ok", false))
+	var celdas: Array = preview_construccion.get("celdas", [])
+	var bloqueadas: Array = preview_construccion.get("celdas_bloqueadas", [])
+	for c_var in celdas:
+		var c: Vector2i = c_var
+		var poly: PackedVector2Array = Grilla.rombo_celda(c, ORIGEN_GRILLA)
+		var centro_c: Vector2 = Grilla.celda_a_mundo(c, ORIGEN_GRILLA)
+		var esta_bloq: bool = bloqueadas.has(c)
+		var col_fill: Color = Color(0.90, 0.24, 0.20, 0.42) if (esta_bloq or not ok) else Color(0.24, 0.88, 0.56, 0.36)
+		var col_borde: Color = Color("ff5c5c") if (esta_bloq or not ok) else Color("4bf29c")
+		draw_colored_polygon(poly, col_fill)
+		draw_polyline(_cerrar_poligono(poly), col_borde, 2.2)
+		if esta_bloq:
+			draw_line(centro_c + Vector2(-8.0, -5.0), centro_c + Vector2(8.0, 5.0), Color.WHITE, 2.0)
+			draw_line(centro_c + Vector2(8.0, -5.0), centro_c + Vector2(-8.0, 5.0), Color.WHITE, 2.0)
+	if not celdas.is_empty():
+		var c0: Vector2 = Grilla.celda_a_mundo(celdas[0], ORIGEN_GRILLA)
+		var etiqueta_prev: String = "✓ Válido · R: girar" if ok else "✕ %s" % str(preview_construccion.get("motivo", "Bloqueado"))
+		_dibujar_etiqueta_mundo(c0 + Vector2(0.0, -24.0), etiqueta_prev, Color("7dffb8") if ok else Color("ff9e9e"))
+
+
+func _dibujar_vinculo_luz() -> void:
+	if not bool(estado_vista.get("luz_activa", false)):
+		return
+	var idx: int = clampi(int(estado_vista.get("luz_parcela", 0)), 0, PARCELAS_CELDAS.size() - 1)
+	var est_luz: String = str(estado_vista.get("luz_estado", "vigilando"))
+	var p_origen: Vector2 = Grilla.celda_a_mundo(PARCELAS_CELDAS[idx], ORIGEN_GRILLA) + Vector2(0.0, -6.0)
+	if est_luz == "esperando_molino":
+		p_origen = Grilla.celda_a_mundo(Vector2i(5, 1), ORIGEN_GRILLA) + Vector2(0.0, -10.0)
+	var p_molino: Vector2 = Grilla.celda_a_mundo(Vector2i(7, 1), ORIGEN_GRILLA) + Vector2(0.0, -10.0)
+	draw_dashed_line(p_origen, p_molino, COLOR_RESALTADO, 2.2, 6.0)
+	var medio: Vector2 = p_origen.lerp(p_molino, 0.5)
+	var vaiven_luz: Vector2 = Vector2.ZERO if movimiento_reducido else Vector2(sin(anim_tiempo * 2.4) * 4.0, -absf(cos(anim_tiempo * 4.8)) * 1.5)
+	var tex_luz := _spr("worker_luz")
+	if tex_luz:
+		draw_texture(tex_luz, medio + vaiven_luz - Vector2(24.0, 56.0))
+	var txt_luz: String = "Luz · espera molino ($R 3)" if est_luz == "esperando_molino" else "Luz P%d ($R 3)" % (idx + 1)
+	_dibujar_etiqueta_mundo(medio + Vector2(0.0, -56.0), txt_luz, COLOR_RESALTADO)
+
+
+func _dibujar_hover_y_seleccion() -> void:
+	if Grilla.en_limites(celda_hover) and celda_hover != celda_seleccionada:
+		var poly_h: PackedVector2Array = Grilla.rombo_celda(celda_hover, ORIGEN_GRILLA)
+		draw_colored_polygon(poly_h, Color(1.0, 0.95, 0.82, 0.16))
+		draw_polyline(_cerrar_poligono(poly_h), Color(1.0, 0.95, 0.82, 0.65), 1.5)
+
+	if Grilla.en_limites(celda_seleccionada):
+		var poly_s: PackedVector2Array = Grilla.rombo_celda(celda_seleccionada, ORIGEN_GRILLA)
+		var es_parcela: bool = indice_parcela_en_celda(celda_seleccionada) >= 0
+		var color_borde: Color = COLOR_RESALTADO if es_parcela else COLOR_SELECCION
+		draw_colored_polygon(poly_s, Color(color_borde.r, color_borde.g, color_borde.b, 0.22))
+		draw_polyline(_cerrar_poligono(poly_s), color_borde, 2.6)
+
+
+func _dibujar_etiqueta_mundo(pos: Vector2, texto: String, color_texto: Color) -> void:
+	var fuente: Font = ThemeDB.fallback_font
+	if fuente == null:
+		return
+	var tam: int = 12
+	var ancho: float = fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
+	var fondo_rect := Rect2(pos.x - ancho * 0.5 - 6.0, pos.y - 13.0, ancho + 12.0, 17.0)
+	draw_rect(fondo_rect, Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.84), true)
+	draw_rect(fondo_rect, Color(COLOR_RESALTADO.r, COLOR_RESALTADO.g, COLOR_RESALTADO.b, 0.45), false, 1.0)
+	draw_string(fuente, Vector2(pos.x - ancho * 0.5, pos.y), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, color_texto)
+
+
+func _cerrar_poligono(poly: PackedVector2Array) -> PackedVector2Array:
+	var cerrado := PackedVector2Array(poly)
+	if poly.size() > 0:
+		cerrado.append(poly[0])
+	return cerrado

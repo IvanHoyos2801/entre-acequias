@@ -1,0 +1,71 @@
+name: Entre Acequias CI y Release Multiplataforma
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main ]
+  workflow_dispatch:
+
+env:
+  GODOT_VERSION: 4.7.2
+
+jobs:
+  verificar:
+    name: Suite de Verificación Completa (verify.py)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Descargar Godot ${{ env.GODOT_VERSION }} estándar (Linux)
+        run: |
+          curl -sSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o godot.zip
+          unzip -q godot.zip
+          chmod +x "Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          echo "GODOT=$(pwd)/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Ejecutar tests/verify.py
+        run: python3 tests/verify.py
+
+  exportar-multiplataforma:
+    name: Exportar ${{ matrix.preset }}
+    needs: verificar
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - preset: "Windows Desktop"
+            salida: "builds/EntreAcequias-Windows/EntreAcequias.exe"
+            carpeta: "builds/EntreAcequias-Windows"
+            artefacto: "EntreAcequias-Windows"
+          - preset: "Linux"
+            salida: "builds/EntreAcequias-Linux/EntreAcequias.x86_64"
+            carpeta: "builds/EntreAcequias-Linux"
+            artefacto: "EntreAcequias-Linux"
+          - preset: "macOS"
+            salida: "builds/EntreAcequias-macOS/EntreAcequias.zip"
+            carpeta: "builds/EntreAcequias-macOS"
+            artefacto: "EntreAcequias-macOS"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Godot y plantillas de exportación ${{ env.GODOT_VERSION }}
+        run: |
+          curl -sSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o godot.zip
+          unzip -q godot.zip
+          chmod +x "Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          curl -sSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o templates.tpz
+          unzip -q templates.tpz -d templates_tmp
+          mv templates_tmp/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+      - name: Exportar preset ${{ matrix.preset }}
+        run: |
+          mkdir -p "${{ matrix.carpeta }}"
+          "./Godot_v${GODOT_VERSION}-stable_linux.x86_64" --headless --path godot_project --import
+          "./Godot_v${GODOT_VERSION}-stable_linux.x86_64" --headless --path godot_project --export-release "${{ matrix.preset }}" "../${{ matrix.salida }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artefacto }}
+          path: ${{ matrix.carpeta }}

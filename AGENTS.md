@@ -1,0 +1,9 @@
+# Instrucciones para todo el proyecto
+
+- Trabajá en Godot 4.7.2 estándar y GDScript, con Python estándar para ensayos. Usá rutas relativas y UTF-8. No incluyas cachés, partidas, credenciales ni dependencias externas innecesarias.
+- Leé el pedido vigente del usuario primero. DECISIONS.md resuelve diferencias entre las versiones de documentación. El código y sus pruebas describen el presente. BACKLOG.md y specifications describen el destino. Registrá cualquier cambio de regla y su motivo.
+- Conservá el punto de entrada Inicio.tscn. Incorporá gradualmente scenes/world, scenes/ui, scripts/core, scripts/systems y assets dentro de godot_project. Usá snake_case para archivos nuevos, acciones y variables y PascalCase para clases. Conservá los nombres existentes y la identidad de guardado.
+- Un solo modelo autoriza saldo, inventario y tiempo. La vista solicita comandos. No cobres desde animaciones. Inyectá segundos absolutos en pruebas. Evitá un temporizador por cultivo. Usá enteros para $R y segundos. No importes saldos locales a la futura economía conectada.
+- Si cambia el guardado, escribí migración, validación y prueba de lectura de Semilla antes de reemplazar la partida. Para probar usá un perfil temporal. Ante datos dañados conservá el archivo y explicá el problema al jugador.
+- Hacé cambios acotados por tarea. Probá comportamiento normal, cancelación o error, guardado y regreso cuando corresponda. Ejecutá tests/verify.py antes y después. Incorporá al verificador las nuevas pruebas. Separá las comprobaciones gráficas manuales de las automáticas.
+- Para cerrar un ID, registrá evidencia, dependencias, archivos tocados y limitaciones en PROJECT_STATUS.md y CHANGELOG.md. Actualizá BACKLOG.md, NEXT_TASK.md y KNOWN_ISSUES.md. No des por terminada una tarea con criterios pendientes. No borres arte ni alteres reglas de balance solo para hacer pasar una prueba.

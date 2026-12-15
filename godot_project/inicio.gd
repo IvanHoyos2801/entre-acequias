@@ -1,0 +1,1585 @@
+extends Node2D
+
+var modelo = preload("res://chacra.gd").new()
+var estado: Label = Label.new()
+var ayuda: Label = Label.new()
+var encabezado_izq: Label = Label.new()
+var encabezado_der: Label = Label.new()
+var ficha_seleccion: Label = Label.new()
+var prevision_label: Label = Label.new()
+var barra_parcela: ProgressBar = ProgressBar.new()
+var etiqueta_zoom: Label = Label.new()
+var selector_receta: OptionButton = OptionButton.new()
+var selector_venta: OptionButton = OptionButton.new()
+var botones: Dictionary = {}
+var reloj: int = 0
+var error: bool = false
+var seleccion_actual: String = "ninguna"
+var parcela_activa_idx: int = 0
+var aviso_guardado: String = ""
+
+# Estado de modo construcción (EA-012)
+var construyendo: bool = false
+var construccion_id: String = "gallinero"
+var construccion_celda: Vector2i = Vector2i(10, 4)
+var construccion_rotacion: int = 0
+var panel_construccion: PanelContainer
+var etiqueta_construccion: Label
+var btn_confirmar_const: Button
+
+# Estado de franja lateral de escritorio (EA-015)
+var en_modo_franja: bool = false
+var franja: FranjaEscritorio
+var panel_taller: PanelTaller
+var panel_conectado: PanelConectado
+var panel_mapa: PanelMapaRegional
+var panel_eventos: PanelEventos
+var panel_ayuda: PanelAyudaDiario
+var menu_inicio: MenuInicio
+var audio_valle: AudioValle
+var registro_hito6: RegistroHito6 = RegistroHito6.new()
+var diario_actividad: Array[String] = []
+var guia_oculta: bool = false
+var panel_guia: PanelContainer
+var lbl_guia: Label
+var contenedor_hud_principal: Control
+var escala_ui_actual: float = 1.0
+var movimiento_reducido_actual: bool = false
+var volumen_audio_actual: int = 70
+var camara_guardada_pos: Vector2 = CamaraChacra.POSICION_INICIAL
+var camara_guardada_zoom: int = 1
+
+@onready var mundo: Terreno = $Mundo
+@onready var interfaz: CanvasLayer = $Interfaz
+
+const ARCHIVO: String = Guardado.RUTA_ACTUAL
+const ARCHIVO_V1: String = Guardado.RUTA_V1
+
+const RECETAS_UI: Array[String] = ["trigo", "arveja", "girasol", "anco", "anco_largo"]
+const PRODUCTOS_VENTA_UI: Array[String] = ["trigo", "arveja", "girasol", "anco", "harina", "aceite", "huevo", "pan"]
+
+const COLOR_CARBON: Color = Color("242426")
+const COLOR_CREMA: Color = Color("fff1d2")
+const COLOR_SELECCION: Color = Color("006b60")
+const COLOR_RESALTADO: Color = Color("f6b94b")
+
+
+func _ready() -> void:
+	audio_valle = AudioValle.new()
+	audio_valle.name = "AudioValle"
+	add_child(audio_valle)
+	_construir_interfaz()
+	if mundo:
+		mundo.parcela_elegida.connect(_al_elegir_parcela)
+		mundo.celda_pulsada.connect(_al_pulsar_celda)
+		mundo.seleccion_limpiada.connect(_al_limpiar_seleccion)
+		mundo.construccion_celda_cambiada.connect(mover_preview_construccion)
+		mundo.construccion_rotar_solicitada.connect(rotar_preview_construccion)
+		if mundo.camara:
+			mundo.camara.zoom_cambiado.connect(_al_cambiar_zoom)
+			_al_cambiar_zoom(mundo.camara.zoom_entero)
+
+	var resultado_carga: Dictionary = Guardado.cargar(modelo.agua_max, ARCHIVO, ARCHIVO_V1)
+	if not resultado_carga.ok:
+		error = true
+		estado.text = resultado_carga.mensaje
+		ayuda.text = "Revisá tu archivo de guardado en la carpeta de usuario antes de continuar."
+		for b in botones.values():
+			b.disabled = true
+		set_process(false)
+		return
+	if resultado_carga.existe:
+		modelo.d = resultado_carga.datos
+		modelo.sincronizar_espejos()
+		aviso_guardado = resultado_carga.mensaje
+	var aj: Dictionary = AjustesUsuario.cargar()
+	if menu_inicio:
+		menu_inicio.sincronizar_ajustes(float(aj["escala_ui"]), bool(aj["movimiento_reducido"]), int(aj["volumen_pct"]))
+	aplicar_ajustes(float(aj["escala_ui"]), bool(aj["movimiento_reducido"]), int(aj["volumen_pct"]), false)
+	actualizar()
+	if OS.get_environment("EA_PRUEBA") != "1":
+		mostrar_menu_inicio()
+
+
+func _construir_interfaz() -> void:
+	var hud := Control.new()
+	hud.name = "Hud"
+	hud.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	interfaz.add_child(hud)
+	contenedor_hud_principal = hud
+
+	# Barra superior
+	var barra_sup := PanelContainer.new()
+	barra_sup.name = "BarraSuperior"
+	barra_sup.anchor_left = 0.0
+	barra_sup.anchor_top = 0.0
+	barra_sup.anchor_right = 1.0
+	barra_sup.anchor_bottom = 0.0
+	barra_sup.offset_left = 14.0
+	barra_sup.offset_top = 10.0
+	barra_sup.offset_right = -14.0
+	barra_sup.offset_bottom = 56.0
+	barra_sup.mouse_filter = Control.MOUSE_FILTER_STOP
+	barra_sup.add_theme_stylebox_override("panel", _crear_estilo_panel(COLOR_CARBON, COLOR_RESALTADO, 8))
+	hud.add_child(barra_sup)
+
+	var hbox_sup := HBoxContainer.new()
+	hbox_sup.mouse_filter = Control.MOUSE_FILTER_PASS
+	barra_sup.add_child(hbox_sup)
+
+	encabezado_izq.text = "LA VUELTA  ·  Primavera"
+	encabezado_izq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	encabezado_izq.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	encabezado_izq.add_theme_font_size_override("font_size", 18)
+	encabezado_izq.add_theme_color_override("font_color", COLOR_RESALTADO)
+	hbox_sup.add_child(encabezado_izq)
+
+	encabezado_der.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	encabezado_der.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	encabezado_der.add_theme_font_size_override("font_size", 17)
+	encabezado_der.add_theme_color_override("font_color", COLOR_CREMA)
+	hbox_sup.add_child(encabezado_der)
+
+	# Controles superiores izquierdos: Construir gallinero / Postura y Taller/Mejoras
+	var panel_obra := PanelContainer.new()
+	panel_obra.name = "ControlesObra"
+	panel_obra.anchor_left = 0.0
+	panel_obra.anchor_top = 0.0
+	panel_obra.anchor_right = 0.0
+	panel_obra.anchor_bottom = 0.0
+	panel_obra.offset_left = 14.0
+	panel_obra.offset_top = 64.0
+	panel_obra.offset_right = 876.0
+	panel_obra.offset_bottom = 106.0
+	panel_obra.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel_obra.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.90), COLOR_RESALTADO, 8))
+	hud.add_child(panel_obra)
+
+	var hbox_obra := HBoxContainer.new()
+	hbox_obra.add_theme_constant_override("separation", 6)
+	panel_obra.add_child(hbox_obra)
+
+	var btn_menu := _crear_boton("Btn_menu", "Menú", 66.0, 28.0)
+	btn_menu.size_flags_horizontal = 0
+	btn_menu.pressed.connect(mostrar_menu_inicio)
+	hbox_obra.add_child(btn_menu)
+	botones["menu"] = btn_menu
+
+	var btn_gallinero := _crear_boton("Btn_gallinero", "Construir gallinero ($R 70)", 204.0, 28.0)
+	btn_gallinero.pressed.connect(_pulsar_boton_gallinero)
+	hbox_obra.add_child(btn_gallinero)
+	botones["gallinero"] = btn_gallinero
+
+	var btn_taller := _crear_boton("Btn_taller", "Taller", 92.0, 28.0)
+	btn_taller.pressed.connect(func() -> void: alternar_panel_taller(not panel_taller.visible))
+	hbox_obra.add_child(btn_taller)
+	botones["taller"] = btn_taller
+
+	var btn_mapa := _crear_boton("Btn_mapa", "Mapa", 78.0, 28.0)
+	btn_mapa.pressed.connect(func() -> void: alternar_panel_mapa(not panel_mapa.visible))
+	hbox_obra.add_child(btn_mapa)
+	botones["mapa"] = btn_mapa
+
+	var btn_eventos := _crear_boton("Btn_eventos", "Eventos", 86.0, 28.0)
+	btn_eventos.pressed.connect(func() -> void: alternar_panel_eventos(not panel_eventos.visible))
+	hbox_obra.add_child(btn_eventos)
+	botones["eventos"] = btn_eventos
+
+	var btn_d2 := _crear_boton("Btn_conectado", "Bolsa D2", 90.0, 28.0)
+	btn_d2.pressed.connect(func() -> void: alternar_panel_conectado(not panel_conectado.visible))
+	hbox_obra.add_child(btn_d2)
+	botones["conectado"] = btn_d2
+
+	# Controles superiores derechos: Cámara y Franja lateral
+	var panel_cam := PanelContainer.new()
+	panel_cam.name = "ControlesCamara"
+	panel_cam.anchor_left = 1.0
+	panel_cam.anchor_top = 0.0
+	panel_cam.anchor_right = 1.0
+	panel_cam.anchor_bottom = 0.0
+	panel_cam.offset_left = -388.0
+	panel_cam.offset_top = 64.0
+	panel_cam.offset_right = -14.0
+	panel_cam.offset_bottom = 106.0
+	panel_cam.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel_cam.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.90), COLOR_RESALTADO, 8))
+	hud.add_child(panel_cam)
+
+	var hbox_cam := HBoxContainer.new()
+	hbox_cam.add_theme_constant_override("separation", 6)
+	panel_cam.add_child(hbox_cam)
+
+	var btn_franja := Button.new()
+	btn_franja.name = "BtnFranjaLateral"
+	btn_franja.text = "Franja lateral"
+	btn_franja.custom_minimum_size = Vector2(114.0, 26.0)
+	btn_franja.pressed.connect(func() -> void: alternar_franja_escritorio(not en_modo_franja))
+	hbox_cam.add_child(btn_franja)
+	botones["franja"] = btn_franja
+
+	var btn_menos := Button.new()
+	btn_menos.name = "BtnZoomMenos"
+	btn_menos.text = "−"
+	btn_menos.custom_minimum_size = Vector2(30.0, 26.0)
+	btn_menos.pressed.connect(func() -> void:
+		if mundo and mundo.camara:
+			mundo.camara.alejar_en_centro()
+	)
+	hbox_cam.add_child(btn_menos)
+
+	etiqueta_zoom.text = "1×"
+	etiqueta_zoom.custom_minimum_size = Vector2(32.0, 26.0)
+	etiqueta_zoom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	etiqueta_zoom.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	etiqueta_zoom.add_theme_font_size_override("font_size", 15)
+	etiqueta_zoom.add_theme_color_override("font_color", COLOR_CREMA)
+	hbox_cam.add_child(etiqueta_zoom)
+
+	var btn_mas := Button.new()
+	btn_mas.name = "BtnZoomMas"
+	btn_mas.text = "+"
+	btn_mas.custom_minimum_size = Vector2(30.0, 26.0)
+	btn_mas.pressed.connect(func() -> void:
+		if mundo and mundo.camara:
+			mundo.camara.acercar_en_centro()
+	)
+	hbox_cam.add_child(btn_mas)
+
+	var btn_centrar := Button.new()
+	btn_centrar.name = "BtnCentrar"
+	btn_centrar.text = "Centrar"
+	btn_centrar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_centrar.pressed.connect(func() -> void:
+		if mundo and mundo.camara:
+			mundo.camara.centrar()
+	)
+	hbox_cam.add_child(btn_centrar)
+
+	var btn_ayuda := Button.new()
+	btn_ayuda.name = "BtnAyuda"
+	btn_ayuda.text = "?"
+	btn_ayuda.tooltip_text = "Atajos de teclado y Diario (F1)"
+	btn_ayuda.custom_minimum_size = Vector2(28.0, 26.0)
+	btn_ayuda.pressed.connect(func() -> void: alternar_panel_ayuda(not panel_ayuda.visible))
+	hbox_cam.add_child(btn_ayuda)
+	botones["ayuda"] = btn_ayuda
+
+	# Barra contextual de modo construcción (referencia 01-construccion.png)
+	panel_construccion = PanelContainer.new()
+	panel_construccion.name = "BarraConstruccion"
+	panel_construccion.anchor_left = 0.5
+	panel_construccion.anchor_top = 1.0
+	panel_construccion.anchor_right = 0.5
+	panel_construccion.anchor_bottom = 1.0
+	panel_construccion.offset_left = -360.0
+	panel_construccion.offset_top = -278.0
+	panel_construccion.offset_right = 360.0
+	panel_construccion.offset_bottom = -230.0
+	panel_construccion.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel_construccion.visible = false
+	panel_construccion.add_theme_stylebox_override("panel", _crear_estilo_panel(COLOR_CARBON, COLOR_RESALTADO, 10))
+	hud.add_child(panel_construccion)
+
+	var hbox_const := HBoxContainer.new()
+	hbox_const.add_theme_constant_override("separation", 10)
+	panel_construccion.add_child(hbox_const)
+
+	etiqueta_construccion = Label.new()
+	etiqueta_construccion.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	etiqueta_construccion.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	etiqueta_construccion.add_theme_font_size_override("font_size", 14)
+	etiqueta_construccion.add_theme_color_override("font_color", COLOR_CREMA)
+	hbox_const.add_child(etiqueta_construccion)
+
+	var btn_rotar := _crear_boton("Btn_rotar_const", "Girar (R)", 84.0, 32.0)
+	btn_rotar.size_flags_horizontal = 0
+	btn_rotar.pressed.connect(rotar_preview_construccion)
+	hbox_const.add_child(btn_rotar)
+
+	btn_confirmar_const = _crear_boton("Btn_confirmar_const", "Construir", 108.0, 32.0)
+	btn_confirmar_const.size_flags_horizontal = 0
+	btn_confirmar_const.pressed.connect(confirmar_construccion)
+	hbox_const.add_child(btn_confirmar_const)
+
+	var btn_canc_const := _crear_boton("Btn_cancelar_const", "Cancelar", 92.0, 32.0)
+	btn_canc_const.size_flags_horizontal = 0
+	btn_canc_const.pressed.connect(cancelar_construccion)
+	hbox_const.add_child(btn_canc_const)
+
+	# Panel inferior principal
+	var panel_inf := PanelContainer.new()
+	panel_inf.name = "PanelInferior"
+	panel_inf.anchor_left = 0.0
+	panel_inf.anchor_top = 1.0
+	panel_inf.anchor_right = 1.0
+	panel_inf.anchor_bottom = 1.0
+	panel_inf.offset_left = 14.0
+	panel_inf.offset_top = -224.0
+	panel_inf.offset_right = -14.0
+	panel_inf.offset_bottom = -10.0
+	panel_inf.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel_inf.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.95), COLOR_RESALTADO, 10))
+	hud.add_child(panel_inf)
+
+	var hbox_inf := HBoxContainer.new()
+	hbox_inf.add_theme_constant_override("separation", 14)
+	hbox_inf.mouse_filter = Control.MOUSE_FILTER_PASS
+	panel_inf.add_child(hbox_inf)
+
+	var col_info := VBoxContainer.new()
+	col_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col_info.size_flags_stretch_ratio = 1.25
+	col_info.add_theme_constant_override("separation", 4)
+	hbox_inf.add_child(col_info)
+
+	ficha_seleccion.text = "Elegí Parcela 1 (4,5) o Parcela 2 (7,5) en el terreno."
+	ficha_seleccion.add_theme_font_size_override("font_size", 15)
+	ficha_seleccion.add_theme_color_override("font_color", COLOR_RESALTADO)
+	ficha_seleccion.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col_info.add_child(ficha_seleccion)
+
+	var fila_cultivo := HBoxContainer.new()
+	fila_cultivo.add_theme_constant_override("separation", 8)
+	col_info.add_child(fila_cultivo)
+
+	selector_receta.name = "SelectorReceta"
+	selector_receta.custom_minimum_size = Vector2(210.0, 30.0)
+	selector_receta.add_theme_font_size_override("font_size", 13)
+	for rec_id in RECETAS_UI:
+		var rec: Dictionary = modelo.catalogo.obtener("recipes", rec_id)
+		var txt_dur: String = _formato_duracion_corta(int(rec["seconds"]))
+		selector_receta.add_item("%s (%s · %d agua)" % [str(rec["name"]), txt_dur, int(rec["water"])])
+	selector_receta.item_selected.connect(func(_i: int) -> void: actualizar())
+	fila_cultivo.add_child(selector_receta)
+
+	var btn_compra := _crear_boton("Btn_comprar_semilla", "Comprar semilla", 150.0, 30.0)
+	btn_compra.pressed.connect(_pulsar_comprar_semilla)
+	fila_cultivo.add_child(btn_compra)
+	botones["comprar_semilla"] = btn_compra
+
+	prevision_label.add_theme_font_size_override("font_size", 13)
+	prevision_label.add_theme_color_override("font_color", Color("d7e8c5"))
+	prevision_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col_info.add_child(prevision_label)
+
+	barra_parcela.min_value = 0.0
+	barra_parcela.max_value = 100.0
+	barra_parcela.value = 0.0
+	barra_parcela.show_percentage = true
+	barra_parcela.custom_minimum_size = Vector2(0.0, 18.0)
+	barra_parcela.add_theme_stylebox_override("background", _crear_estilo_panel(Color("16171a"), Color("5a4e3a"), 4))
+	barra_parcela.add_theme_stylebox_override("fill", _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 4))
+	barra_parcela.add_theme_color_override("font_color", COLOR_CREMA)
+	barra_parcela.visible = false
+	col_info.add_child(barra_parcela)
+
+	estado.add_theme_font_size_override("font_size", 13)
+	estado.add_theme_color_override("font_color", COLOR_CREMA)
+	estado.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col_info.add_child(estado)
+
+	ayuda.add_theme_font_size_override("font_size", 12)
+	ayuda.add_theme_color_override("font_color", Color("f9c678"))
+	ayuda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	col_info.add_child(ayuda)
+
+	var col_acciones := VBoxContainer.new()
+	col_acciones.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	col_acciones.size_flags_stretch_ratio = 1.05
+	col_acciones.add_theme_constant_override("separation", 6)
+	hbox_inf.add_child(col_acciones)
+
+	var grilla_botones := GridContainer.new()
+	grilla_botones.name = "BotonesAcciones"
+	grilla_botones.columns = 2
+	grilla_botones.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grilla_botones.add_theme_constant_override("h_separation", 8)
+	grilla_botones.add_theme_constant_override("v_separation", 6)
+	col_acciones.add_child(grilla_botones)
+
+	var btn_sembrar := _crear_boton("Btn_sembrar", "Sembrar trigo", 200.0, 38.0)
+	btn_sembrar.pressed.connect(_pulsar_siembra_ui)
+	grilla_botones.add_child(btn_sembrar)
+	botones["sembrar"] = btn_sembrar
+
+	var btn_moler := _crear_boton("Btn_moler", "Moler 4 trigos → 2 harinas", 200.0, 38.0)
+	btn_moler.pressed.connect(pulsar.bind("moler"))
+	grilla_botones.add_child(btn_moler)
+	botones["moler"] = btn_moler
+
+	var btn_aceite := _crear_boton("Btn_moler_aceite", "Moler 4 girasoles → 1 aceite", 200.0, 38.0)
+	btn_aceite.pressed.connect(pulsar.bind("moler_aceite"))
+	grilla_botones.add_child(btn_aceite)
+	botones["moler_aceite"] = btn_aceite
+
+	var btn_entregar := _crear_boton("Btn_entregar", "Entregar 2 harinas +$R 24", 200.0, 38.0)
+	btn_entregar.pressed.connect(_pulsar_entregar_club)
+	grilla_botones.add_child(btn_entregar)
+	botones["entregar"] = btn_entregar
+
+	var btn_luz := _crear_boton("Btn_luz", "Delegar en Luz −$R 3", 200.0, 38.0)
+	btn_luz.pressed.connect(_pulsar_delegar_luz_ui)
+	grilla_botones.add_child(btn_luz)
+	botones["luz"] = btn_luz
+
+	var btn_cancelar := _crear_boton("Btn_cancelar", "Cancelar encargo", 200.0, 38.0)
+	btn_cancelar.pressed.connect(pulsar.bind("cancelar"))
+	grilla_botones.add_child(btn_cancelar)
+	botones["cancelar"] = btn_cancelar
+
+	var fila_almacen := HBoxContainer.new()
+	fila_almacen.add_theme_constant_override("separation", 6)
+	col_acciones.add_child(fila_almacen)
+
+	selector_venta.name = "SelectorVenta"
+	selector_venta.custom_minimum_size = Vector2(150.0, 34.0)
+	selector_venta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	selector_venta.add_theme_font_size_override("font_size", 13)
+	for prod_id in PRODUCTOS_VENTA_UI:
+		var prod: Dictionary = modelo.catalogo.obtener("products", prod_id)
+		selector_venta.add_item("%s ($R %d)" % [str(prod["name"]), int(prod["price"])])
+	selector_venta.item_selected.connect(func(_i: int) -> void: actualizar())
+	fila_almacen.add_child(selector_venta)
+
+	var btn_vender_uno := _crear_boton("Btn_vender_uno", "Vender 1", 96.0, 34.0)
+	btn_vender_uno.pressed.connect(_pulsar_vender_uno)
+	fila_almacen.add_child(btn_vender_uno)
+	botones["vender_uno"] = btn_vender_uno
+
+	var btn_vender := _crear_boton("Btn_vender", "Vender todo", 160.0, 34.0)
+	btn_vender.pressed.connect(pulsar.bind("vender"))
+	fila_almacen.add_child(btn_vender)
+	botones["vender"] = btn_vender
+
+	# Panel modal de Taller, Mejoras, Cría, Maquinaria, Investigación y Automatización (EA-017..021)
+	panel_taller = PanelTaller.new()
+	panel_taller.name = "PanelTaller"
+	panel_taller.anchor_left = 0.5
+	panel_taller.anchor_top = 0.5
+	panel_taller.anchor_right = 0.5
+	panel_taller.anchor_bottom = 0.5
+	panel_taller.offset_left = -410.0
+	panel_taller.offset_top = -175.0
+	panel_taller.offset_right = 410.0
+	panel_taller.offset_bottom = 145.0
+	panel_taller.visible = false
+	panel_taller.comando_ejecutado.connect(func() -> void:
+		error = not guardar()
+		actualizar()
+	)
+	panel_taller.construir_horno_solicitado.connect(func() -> void:
+		alternar_panel_taller(false)
+		iniciar_modo_construccion("horno", Vector2i(10, 7))
+	)
+	panel_taller.cerrar_solicitado.connect(func() -> void: alternar_panel_taller(false))
+	hud.add_child(panel_taller)
+
+	# Panel modal de Economía Conectada D2 (EA-022..026) con saldo separado del local
+	panel_conectado = PanelConectado.new()
+	panel_conectado.name = "PanelConectado"
+	panel_conectado.anchor_left = 0.5
+	panel_conectado.anchor_top = 0.5
+	panel_conectado.anchor_right = 0.5
+	panel_conectado.anchor_bottom = 0.5
+	panel_conectado.offset_left = -410.0
+	panel_conectado.offset_top = -175.0
+	panel_conectado.offset_right = 410.0
+	panel_conectado.offset_bottom = 145.0
+	panel_conectado.visible = false
+	panel_conectado.cerrar_solicitado.connect(func() -> void: alternar_panel_conectado(false))
+	hud.add_child(panel_conectado)
+
+	# Panel modal de Mapa Regional (6 regiones de Argentina, estaciones y Tambo La Espiga)
+	panel_mapa = PanelMapaRegional.new()
+	panel_mapa.name = "PanelMapaRegional"
+	panel_mapa.anchor_left = 0.5
+	panel_mapa.anchor_top = 0.5
+	panel_mapa.anchor_right = 0.5
+	panel_mapa.anchor_bottom = 0.5
+	panel_mapa.offset_left = -430.0
+	panel_mapa.offset_top = -232.0
+	panel_mapa.offset_right = 430.0
+	panel_mapa.offset_bottom = 112.0
+	panel_mapa.visible = false
+	panel_mapa.comando_ejecutado.connect(func() -> void:
+		error = not guardar()
+		actualizar()
+	)
+	panel_mapa.estacion_cambiada.connect(func(est: String) -> void:
+		if mundo:
+			mundo.configurar_estacion(est)
+	)
+	panel_mapa.cerrar_solicitado.connect(func() -> void: alternar_panel_mapa(false))
+	hud.add_child(panel_mapa)
+
+	# Panel modal de Eventos del Valle (Fiesta de la Acequia, Copa Nacional y Clima)
+	panel_eventos = PanelEventos.new()
+	panel_eventos.name = "PanelEventos"
+	panel_eventos.anchor_left = 0.5
+	panel_eventos.anchor_top = 0.5
+	panel_eventos.anchor_right = 0.5
+	panel_eventos.anchor_bottom = 0.5
+	panel_eventos.offset_left = -430.0
+	panel_eventos.offset_top = -232.0
+	panel_eventos.offset_right = 430.0
+	panel_eventos.offset_bottom = 112.0
+	panel_eventos.visible = false
+	panel_eventos.comando_ejecutado.connect(func() -> void:
+		error = not guardar()
+		actualizar()
+	)
+	panel_eventos.clima_cambiado.connect(func(cl: String) -> void:
+		if mundo:
+			mundo.configurar_clima(cl)
+	)
+	panel_eventos.cerrar_solicitado.connect(func() -> void: alternar_panel_eventos(false))
+	hud.add_child(panel_eventos)
+
+	# Panel modal de Atajos de Teclado y Diario de la Chacra (v1.2.0)
+	panel_ayuda = PanelAyudaDiario.new()
+	panel_ayuda.name = "PanelAyudaDiario"
+	panel_ayuda.anchor_left = 0.5
+	panel_ayuda.anchor_top = 0.5
+	panel_ayuda.anchor_right = 0.5
+	panel_ayuda.anchor_bottom = 0.5
+	panel_ayuda.offset_left = -380.0
+	panel_ayuda.offset_top = -220.0
+	panel_ayuda.offset_right = 380.0
+	panel_ayuda.offset_bottom = 100.0
+	panel_ayuda.visible = false
+	panel_ayuda.cerrar_solicitado.connect(func() -> void: alternar_panel_ayuda(false))
+	panel_ayuda.exportar_hito6_solicitado.connect(func() -> void:
+		var ok_h6: bool = registro_hito6.exportar_informe()
+		registrar_diario("Informe local Hito 6 guardado en user://hito6_sesion.json." if ok_h6 else "No se pudo exportar el informe Hito 6.")
+	)
+	hud.add_child(panel_ayuda)
+
+	# Franja lateral de escritorio (720 x 120 píxeles lógicos) en la misma capa de interfaz
+	var escena_franja: PackedScene = load("res://scenes/ui/franja_escritorio.tscn")
+	franja = escena_franja.instantiate()
+	franja.name = "FranjaEscritorio"
+	franja.anchor_left = 0.5
+	franja.anchor_top = 1.0
+	franja.anchor_right = 0.5
+	franja.anchor_bottom = 1.0
+	franja.offset_left = -360.0
+	franja.offset_top = -132.0
+	franja.offset_right = 360.0
+	franja.offset_bottom = -12.0
+	franja.visible = false
+	franja.abrir_solicitado.connect(_al_abrir_desde_franja)
+	franja.parcela_seguida_cambiada.connect(func(_idx: int) -> void: _sincronizar_franja())
+	interfaz.add_child(franja)
+
+	# Menú de inicio ilustrado interactivo (portada con botones reales y ajustes)
+	var escena_menu: PackedScene = load("res://scenes/ui/menu_inicio.tscn")
+	menu_inicio = escena_menu.instantiate()
+	menu_inicio.name = "MenuInicio"
+	menu_inicio.visible = false
+	menu_inicio.continuar_pulsado.connect(ocultar_menu_inicio)
+	menu_inicio.nueva_partida_pulsado.connect(_iniciar_nueva_partida_desde_menu)
+	menu_inicio.restaurar_respaldo_pulsado.connect(_restaurar_respaldo_desde_menu)
+	menu_inicio.ajustes_cambiados.connect(aplicar_ajustes)
+	interfaz.add_child(menu_inicio)
+
+	# Píldora discreta de Guía interactiva ("Primeros Pasos en La Vuelta" · v1.4.0)
+	panel_guia = PanelContainer.new()
+	panel_guia.name = "PanelGuiaPasos"
+	panel_guia.anchor_left = 0.0
+	panel_guia.anchor_top = 0.0
+	panel_guia.anchor_right = 0.0
+	panel_guia.anchor_bottom = 0.0
+	panel_guia.offset_left = 14.0
+	panel_guia.offset_top = 112.0
+	panel_guia.offset_right = 638.0
+	panel_guia.offset_bottom = 144.0
+	panel_guia.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel_guia.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(0.0, 0.34, 0.30, 0.92), COLOR_RESALTADO, 8))
+	hud.add_child(panel_guia)
+
+	var hb_guia := HBoxContainer.new()
+	hb_guia.add_theme_constant_override("separation", 6)
+	panel_guia.add_child(hb_guia)
+
+	lbl_guia = Label.new()
+	lbl_guia.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lbl_guia.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl_guia.add_theme_font_size_override("font_size", 13)
+	lbl_guia.add_theme_color_override("font_color", COLOR_CREMA)
+	hb_guia.add_child(lbl_guia)
+
+	var btn_cerrar_guia := Button.new()
+	btn_cerrar_guia.name = "BtnOcultarGuia"
+	btn_cerrar_guia.text = "✕"
+	btn_cerrar_guia.tooltip_text = "Ocultar guía de primeros pasos"
+	btn_cerrar_guia.custom_minimum_size = Vector2(24.0, 22.0)
+	btn_cerrar_guia.pressed.connect(func() -> void:
+		guia_oculta = true
+		actualizar()
+	)
+	hb_guia.add_child(btn_cerrar_guia)
+
+
+func _crear_boton(nombre: String, texto: String, ancho_min: float, alto_min: float) -> Button:
+	var b := Button.new()
+	b.name = nombre
+	b.text = texto
+	b.custom_minimum_size = Vector2(ancho_min, alto_min)
+	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.add_theme_font_size_override("font_size", 13)
+	b.add_theme_color_override("font_color", COLOR_CREMA)
+	b.add_theme_color_override("font_focus_color", Color.WHITE)
+	b.add_theme_color_override("font_hover_color", Color.WHITE)
+	b.add_theme_color_override("font_disabled_color", Color("7a7b80"))
+
+	var estilo_normal := _crear_estilo_panel(Color("323438"), Color("7a6a4c"), 6)
+	var estilo_hover := _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 6)
+	var estilo_focus := _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 6)
+	estilo_focus.border_width_left = 2
+	estilo_focus.border_width_top = 2
+	estilo_focus.border_width_right = 2
+	estilo_focus.border_width_bottom = 2
+	var estilo_disabled := _crear_estilo_panel(Color("202124"), Color("43444a"), 6)
+
+	b.add_theme_stylebox_override("normal", estilo_normal)
+	b.add_theme_stylebox_override("hover", estilo_hover)
+	b.add_theme_stylebox_override("pressed", estilo_hover)
+	b.add_theme_stylebox_override("focus", estilo_focus)
+	b.add_theme_stylebox_override("disabled", estilo_disabled)
+	return b
+
+
+func _crear_estilo_panel(fondo: Color, borde: Color, radio: int) -> StyleBoxFlat:
+	var s := StyleBoxFlat.new()
+	s.bg_color = fondo
+	s.border_color = borde
+	s.border_width_left = 1
+	s.border_width_top = 1
+	s.border_width_right = 1
+	s.border_width_bottom = 1
+	s.corner_radius_top_left = radio
+	s.corner_radius_top_right = radio
+	s.corner_radius_bottom_left = radio
+	s.corner_radius_bottom_right = radio
+	s.content_margin_left = 10.0
+	s.content_margin_right = 10.0
+	s.content_margin_top = 6.0
+	s.content_margin_bottom = 6.0
+	return s
+
+
+# --- Modo construcción (EA-012) ---
+
+func iniciar_modo_construccion(edificio_id: String = "gallinero", celda: Vector2i = Vector2i(10, 4)) -> void:
+	construyendo = true
+	construccion_id = edificio_id
+	construccion_celda = celda
+	construccion_rotacion = 0
+	panel_construccion.visible = true
+	_refrescar_preview_construccion()
+
+
+func mover_preview_construccion(celda: Vector2i) -> void:
+	if not construyendo:
+		return
+	construccion_celda = celda
+	_refrescar_preview_construccion()
+
+
+func rotar_preview_construccion() -> void:
+	if not construyendo:
+		return
+	construccion_rotacion = (construccion_rotacion + 1) % 4
+	_refrescar_preview_construccion()
+
+
+func confirmar_construccion() -> bool:
+	if not construyendo:
+		return false
+	var ok: bool = modelo.construir_edificio(
+		construccion_id,
+		construccion_celda.x,
+		construccion_celda.y,
+		construccion_rotacion,
+		int(Time.get_unix_time_from_system())
+	)
+	if ok:
+		if construccion_id == "gallinero":
+			registro_hito6.marcar("gallinero")
+		if audio_valle:
+			audio_valle.reproducir_sfx("construir")
+		error = not guardar()
+		cancelar_construccion()
+		actualizar()
+	else:
+		_refrescar_preview_construccion()
+	return ok
+
+
+func cancelar_construccion() -> void:
+	construyendo = false
+	if panel_construccion:
+		panel_construccion.visible = false
+	if mundo:
+		mundo.configurar_preview_construccion(false)
+
+
+func _refrescar_preview_construccion() -> void:
+	if not construyendo:
+		return
+	var val: Dictionary = modelo.validar_construccion(construccion_id, construccion_celda.x, construccion_celda.y, construccion_rotacion, false)
+	var nombre_ed: String = str(modelo.catalogo.obtener("buildings", construccion_id).get("name", construccion_id))
+	if bool(val["ok"]):
+		etiqueta_construccion.text = "%s (%d,%d)  |  $R %d  |  Te quedan $R %d" % [
+			nombre_ed,
+			construccion_celda.x,
+			construccion_celda.y,
+			int(val["costo"]),
+			int(val["saldo_restante"]),
+		]
+	else:
+		etiqueta_construccion.text = "%s (%d,%d)  |  $R %d  |  %s" % [
+			nombre_ed,
+			construccion_celda.x,
+			construccion_celda.y,
+			int(val["costo"]),
+			str(val["motivo"]),
+		]
+	btn_confirmar_const.disabled = not bool(val["ok"])
+	if mundo:
+		mundo.configurar_preview_construccion(true, val)
+
+
+func _pulsar_boton_gallinero() -> void:
+	if not modelo.tiene_edificio("gallinero"):
+		if construyendo:
+			cancelar_construccion()
+		else:
+			iniciar_modo_construccion("gallinero", Vector2i(10, 4))
+	else:
+		pulsar("postura")
+
+
+# --- Franja lateral de escritorio (EA-015) ---
+
+func mostrar_menu_inicio() -> void:
+	if not menu_inicio:
+		return
+	cancelar_construccion()
+	alternar_panel_taller(false)
+	alternar_panel_conectado(false)
+	alternar_panel_mapa(false)
+	alternar_panel_eventos(false)
+	alternar_panel_ayuda(false)
+	var hay_partida: bool = FileAccess.file_exists(ARCHIVO) or FileAccess.file_exists(ARCHIVO_V1)
+	var hay_bak: bool = FileAccess.file_exists(Guardado.RUTA_RESPALDO)
+	menu_inicio.visible = true
+	menu_inicio.configurar_estado(hay_partida, hay_bak)
+
+
+func ocultar_menu_inicio() -> void:
+	if menu_inicio:
+		menu_inicio.visible = false
+	actualizar()
+
+
+func _iniciar_nueva_partida_desde_menu() -> void:
+	modelo = preload("res://chacra.gd").new()
+	aviso_guardado = ""
+	guia_oculta = false
+	error = not guardar()
+	ocultar_menu_inicio()
+
+
+func _restaurar_respaldo_desde_menu() -> void:
+	var res: Dictionary = Guardado.restaurar_respaldo(modelo.agua_max, ARCHIVO, Guardado.RUTA_RESPALDO)
+	if not bool(res["ok"]):
+		if menu_inicio:
+			menu_inicio.lbl_aviso.text = str(res["mensaje"])
+		return
+	modelo.d = res["datos"]
+	modelo.sincronizar_espejos()
+	aviso_guardado = str(res["mensaje"])
+	registrar_diario(aviso_guardado)
+	if audio_valle:
+		audio_valle.reproducir_sfx("exito")
+	ocultar_menu_inicio()
+
+
+func texto_guia_interactiva() -> String:
+	if guia_oculta:
+		return ""
+	var d: Dictionary = modelo.d
+	var inv: Dictionary = d["inv"]
+	var p0: Dictionary = d["parcelas"][0]
+	if bool(d["tutorial"]) and p0["estado"] == "libre":
+		return "Guía 1/5 · Sembrá tu primer trigo en P1 (30 s único) desde el botón o haciendo clic en (4,5)."
+	if bool(d["pedido"]) and int(inv["harina"]) < modelo.harina_pedido and int(d["molino_orden"]["fin"]) == 0:
+		if int(inv["trigo"]) >= modelo.trigo_para_harina:
+			return "Guía 2/5 · ¡Cosecha lista! Molé 4 trigos → 2 harinas en el Molino."
+		return "Guía 2/5 · Esperá la cosecha del trigo y luego molé 4 trigos → 2 harinas."
+	if bool(d["pedido"]) and (int(inv["harina"]) >= modelo.harina_pedido or int(d["molino_orden"]["fin"]) > 0):
+		return "Guía 3/5 · Entregá 2 harinas al club para cobrar +$R 24."
+	if not modelo.tiene_edificio("gallinero"):
+		return "Guía 4/5 · Construí el Gallinero ($R 70) o explorá el Mapa regional (M)."
+	if not bool(d["entregas"].get("club_huevos", false)):
+		return "Guía 5/5 · Iniciá postura de huevos, delegá en Luz o probá Eventos (E) y Bolsa D2 (B)."
+	return ""
+
+
+func aplicar_ajustes(escala_ui: float, mov_reducido: bool, volumen_pct: int = 70, guardar_disco: bool = true) -> void:
+	escala_ui_actual = clampf(escala_ui, 1.0, 1.5)
+	movimiento_reducido_actual = mov_reducido
+	volumen_audio_actual = clampi(volumen_pct, 0, 100)
+	if guardar_disco:
+		AjustesUsuario.guardar(escala_ui_actual, movimiento_reducido_actual, volumen_audio_actual)
+	if audio_valle:
+		audio_valle.aplicar_volumen(volumen_audio_actual)
+	if mundo:
+		mundo.movimiento_reducido = mov_reducido
+		if mundo.protagonista:
+			mundo.protagonista.movimiento_reducido = mov_reducido
+	if franja:
+		franja.movimiento_reducido = mov_reducido
+	var factor: float = escala_ui_actual
+	encabezado_izq.add_theme_font_size_override("font_size", int(round(18.0 * factor)))
+	encabezado_der.add_theme_font_size_override("font_size", int(round(17.0 * factor)))
+	ficha_seleccion.add_theme_font_size_override("font_size", int(round(15.0 * factor)))
+	prevision_label.add_theme_font_size_override("font_size", int(round(13.0 * factor)))
+	estado.add_theme_font_size_override("font_size", int(round(13.0 * factor)))
+	ayuda.add_theme_font_size_override("font_size", int(round(12.0 * factor)))
+
+
+func alternar_panel_taller(mostrar: bool) -> void:
+	if not panel_taller:
+		return
+	if mostrar:
+		cancelar_construccion()
+		if panel_conectado:
+			panel_conectado.visible = false
+		if panel_mapa:
+			panel_mapa.visible = false
+		if panel_eventos:
+			panel_eventos.visible = false
+	if mostrar:
+		panel_taller.refrescar(modelo, parcela_activa_idx)
+
+
+func alternar_panel_mapa(mostrar: bool) -> void:
+	if not panel_mapa:
+		return
+	if mostrar:
+		cancelar_construccion()
+		if panel_taller:
+			panel_taller.visible = false
+		if panel_conectado:
+			panel_conectado.visible = false
+		if panel_eventos:
+			panel_eventos.visible = false
+	panel_mapa.visible = mostrar
+	if mostrar:
+		registro_hito6.marcar("mapa")
+		panel_mapa.refrescar(modelo)
+
+
+func alternar_panel_eventos(mostrar: bool) -> void:
+	if not panel_eventos:
+		return
+	if mostrar:
+		cancelar_construccion()
+		if panel_taller:
+			panel_taller.visible = false
+		if panel_conectado:
+			panel_conectado.visible = false
+		if panel_mapa:
+			panel_mapa.visible = false
+	panel_eventos.visible = mostrar
+	if mostrar:
+		registro_hito6.marcar("eventos")
+		panel_eventos.refrescar(modelo)
+
+
+func alternar_panel_conectado(mostrar: bool) -> void:
+	if not panel_conectado:
+		return
+	if mostrar:
+		cancelar_construccion()
+		if panel_taller:
+			panel_taller.visible = false
+		if panel_mapa:
+			panel_mapa.visible = false
+		if panel_eventos:
+			panel_eventos.visible = false
+	panel_conectado.visible = mostrar
+	if mostrar:
+		registro_hito6.marcar("bolsa_d2")
+		panel_conectado.refrescar()
+
+
+func alternar_panel_ayuda(mostrar: bool) -> void:
+	if not panel_ayuda:
+		return
+	if mostrar:
+		cancelar_construccion()
+		if panel_taller:
+			panel_taller.visible = false
+		if panel_mapa:
+			panel_mapa.visible = false
+		if panel_eventos:
+			panel_eventos.visible = false
+		if panel_conectado:
+			panel_conectado.visible = false
+	panel_ayuda.visible = mostrar
+	if mostrar:
+		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto())
+
+
+func registrar_diario(evento_txt: String) -> void:
+	diario_actividad.push_front("· " + evento_txt)
+	if diario_actividad.size() > 8:
+		diario_actividad.resize(8)
+	if panel_ayuda and panel_ayuda.visible:
+		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto())
+
+
+func procesar_atajo_tecla(keycode: int) -> bool:
+	var foco := get_viewport().gui_get_focus_owner() if get_viewport() else null
+	if foco is LineEdit or foco is TextEdit:
+		return false
+	if menu_inicio and menu_inicio.visible:
+		if keycode == KEY_ESCAPE and not menu_inicio.btn_continuar.disabled:
+			ocultar_menu_inicio()
+			return true
+		return false
+	match keycode:
+		KEY_ESCAPE:
+			if construyendo:
+				cancelar_construccion()
+			elif panel_ayuda and panel_ayuda.visible:
+				alternar_panel_ayuda(false)
+			elif panel_eventos and panel_eventos.visible:
+				alternar_panel_eventos(false)
+			elif panel_mapa and panel_mapa.visible:
+				alternar_panel_mapa(false)
+			elif panel_taller and panel_taller.visible:
+				alternar_panel_taller(false)
+			elif panel_conectado and panel_conectado.visible:
+				alternar_panel_conectado(false)
+			elif en_modo_franja:
+				alternar_franja_escritorio(false)
+			else:
+				mostrar_menu_inicio()
+			return true
+		KEY_1:
+			parcela_activa_idx = 0
+			actualizar()
+			return true
+		KEY_2:
+			parcela_activa_idx = 1
+			actualizar()
+			return true
+		KEY_M:
+			alternar_panel_mapa(not panel_mapa.visible)
+			return true
+		KEY_T:
+			alternar_panel_taller(not panel_taller.visible)
+			return true
+		KEY_E:
+			alternar_panel_eventos(not panel_eventos.visible)
+			return true
+		KEY_B:
+			alternar_panel_conectado(not panel_conectado.visible)
+			return true
+		KEY_F:
+			alternar_franja_escritorio(not en_modo_franja)
+			return true
+		KEY_F1:
+			alternar_panel_ayuda(not panel_ayuda.visible)
+			return true
+		KEY_SPACE:
+			if mundo and mundo.camara:
+				mundo.camara.centrar()
+			return true
+	return false
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and not event.echo:
+		if procesar_atajo_tecla(event.keycode):
+			get_viewport().set_input_as_handled()
+
+
+func alternar_franja_escritorio(activar: bool) -> void:
+	if activar == en_modo_franja:
+		return
+	en_modo_franja = activar
+	if en_modo_franja:
+		cancelar_construccion()
+		alternar_panel_taller(false)
+		alternar_panel_conectado(false)
+		alternar_panel_mapa(false)
+		if mundo and mundo.camara:
+			camara_guardada_pos = mundo.camara.position
+			camara_guardada_zoom = mundo.camara.zoom_entero
+		if contenedor_hud_principal:
+			contenedor_hud_principal.visible = false
+		if mundo:
+			mundo.visible = false
+		if franja:
+			franja.visible = true
+			_sincronizar_franja()
+	else:
+		if franja:
+			franja.visible = false
+		if mundo:
+			mundo.visible = true
+			if mundo.camara:
+				mundo.camara.zoom_entero = camara_guardada_zoom
+				mundo.camara.zoom = Vector2(float(camara_guardada_zoom), float(camara_guardada_zoom))
+				mundo.camara.position = camara_guardada_pos
+				_al_cambiar_zoom(camara_guardada_zoom)
+		if contenedor_hud_principal:
+			contenedor_hud_principal.visible = true
+		actualizar()
+
+
+func _al_abrir_desde_franja(estacion: String) -> void:
+	alternar_franja_escritorio(false)
+	match estacion:
+		"parcela_1":
+			if mundo:
+				mundo.seleccionar_celda(Terreno.PARCELA_1)
+		"parcela_2":
+			if mundo:
+				mundo.seleccionar_celda(Terreno.PARCELA_2)
+		"molino":
+			seleccion_actual = "molino"
+			_actualizar_ficha_seleccion()
+		"gallinero":
+			seleccion_actual = "gallinero"
+			_actualizar_ficha_seleccion()
+
+
+func _sincronizar_franja() -> void:
+	if not franja:
+		return
+	var d: Dictionary = modelo.d
+	var p_idx: int = clampi(franja.parcela_seguida, 0, 1)
+	var p: Dictionary = d["parcelas"][p_idx]
+	var mo: Dictionary = d["molino_orden"]
+	var go: Dictionary = d["gallinero_orden"]
+	var texto_p: String = "libre"
+	if p["estado"] == "activa":
+		texto_p = tiempo(int(p["fin"]))
+	elif p["estado"] == "esperando_agua":
+		texto_p = "espera agua"
+
+	var resumen := "Sin tareas activas"
+	if bool(d["luz"]) and str(d["luz_estado"]) == "esperando_molino":
+		resumen = "4 trigos reservados · molino ocupado"
+	elif int(mo["fin"]) > 0:
+		resumen = "%s en %s" % [str(mo["producto"]).capitalize(), tiempo(int(mo["fin"]))]
+	elif p["estado"] == "activa":
+		var nom_c: String = str(modelo.catalogo.obtener("crops", str(p["cultivo"])).get("name", p["cultivo"]))
+		resumen = "%s en %s" % [nom_c, tiempo(int(p["fin"]))]
+	elif bool(go["activo"]):
+		resumen = "Huevos en %s" % tiempo(int(go["fin"]))
+	elif int(d["inv"]["harina"]) >= 2:
+		resumen = "%d harinas listas" % int(d["inv"]["harina"])
+
+	franja.actualizar_vista({
+		"agua": int(d["agua"]),
+		"agua_max": modelo.agua_max,
+		"pesos_libres": modelo.disponible(),
+		"parcela_nombre": "Parcela %d" % (p_idx + 1),
+		"parcela_estado": str(p["estado"]),
+		"parcela_cultivo": str(p["cultivo"]),
+		"parcela_progreso": _calcular_progreso_parcela(p),
+		"parcela_texto": texto_p,
+		"molino_activo": int(mo["fin"]) > 0,
+		"molino_texto": tiempo(int(mo["fin"])),
+		"molino_producto": str(mo["producto"]),
+		"luz_activa": bool(d["luz"]),
+		"luz_estado": str(d["luz_estado"]),
+		"gallinero_construido": modelo.tiene_edificio("gallinero"),
+		"gallinero_activo": bool(go["activo"]),
+		"gallinero_texto": tiempo(int(go["fin"])) if bool(go["activo"]) else "libre",
+		"resumen_linea": resumen,
+	})
+
+
+# --- Selección y acciones ---
+
+func _receta_seleccionada() -> String:
+	var idx: int = clampi(selector_receta.selected, 0, RECETAS_UI.size() - 1)
+	return RECETAS_UI[idx]
+
+
+func _producto_venta_seleccionado() -> String:
+	var idx: int = clampi(selector_venta.selected, 0, PRODUCTOS_VENTA_UI.size() - 1)
+	return PRODUCTOS_VENTA_UI[idx]
+
+
+func _al_elegir_parcela(indice: int, _celda: Vector2i) -> void:
+	parcela_activa_idx = clampi(indice, 0, modelo.d["parcelas"].size() - 1)
+	seleccion_actual = "parcela_activa" if parcela_activa_idx == 0 else ("parcela_%d" % (parcela_activa_idx + 1))
+	actualizar()
+	_enfocar_control_parcela()
+
+
+func _al_pulsar_celda(celda: Vector2i) -> void:
+	if mundo and mundo.indice_parcela_en_celda(celda) >= 0:
+		return
+	var ed: String = mundo.edificio_en_celda(celda) if mundo else ""
+	if ed == "molino":
+		seleccion_actual = "molino"
+		if botones.has("moler") and not botones["moler"].disabled:
+			botones["moler"].grab_focus()
+	elif ed != "":
+		seleccion_actual = ed
+	else:
+		seleccion_actual = "suelo"
+	_actualizar_ficha_seleccion()
+
+
+func _al_limpiar_seleccion() -> void:
+	seleccion_actual = "ninguna"
+	_actualizar_ficha_seleccion()
+
+
+func _al_cambiar_zoom(nuevo_zoom: int) -> void:
+	etiqueta_zoom.text = "%d×" % nuevo_zoom
+
+
+func _enfocar_control_parcela() -> void:
+	var p: Dictionary = modelo.d["parcelas"][parcela_activa_idx]
+	if p["estado"] == "libre" or p["estado"] == "esperando_agua":
+		if botones.has("sembrar") and not botones["sembrar"].disabled:
+			botones["sembrar"].grab_focus()
+	else:
+		if bool(modelo.d["luz"]) and botones.has("cancelar") and not botones["cancelar"].disabled:
+			botones["cancelar"].grab_focus()
+		elif botones.has("luz") and not botones["luz"].disabled:
+			botones["luz"].grab_focus()
+
+
+func guardar() -> bool:
+	modelo.sincronizar_espejos()
+	return Guardado.guardar(modelo.d, modelo.agua_max_actual(), ARCHIVO)
+
+
+func pulsar(id: String) -> void:
+	var ok_act: bool = modelo.actuar(id, int(Time.get_unix_time_from_system()))
+	if ok_act:
+		if id == "sembrar":
+			registro_hito6.marcar("siembra")
+		elif id == "moler" or id == "moler_aceite":
+			registro_hito6.marcar("molino")
+		elif id == "entregar" or id == "entregar_huevos":
+			registro_hito6.marcar("entrega")
+	if ok_act and audio_valle:
+		if id == "sembrar":
+			audio_valle.reproducir_sfx("sembrar")
+		elif id == "vender" or id == "entregar" or id == "entregar_huevos":
+			audio_valle.reproducir_sfx("moneda")
+		else:
+			audio_valle.reproducir_sfx("clic")
+	error = not guardar()
+	actualizar()
+
+
+func _pulsar_siembra_ui() -> void:
+	var ahora: int = int(Time.get_unix_time_from_system())
+	var p: Dictionary = modelo.d["parcelas"][parcela_activa_idx]
+	var ok_s: bool
+	if p["estado"] == "esperando_agua":
+		ok_s = modelo.cancelar_espera_parcela(parcela_activa_idx, ahora)
+	else:
+		ok_s = modelo.sembrar_parcela(parcela_activa_idx, _receta_seleccionada(), ahora, true)
+	if ok_s and audio_valle:
+		audio_valle.reproducir_sfx("sembrar")
+	if ok_s:
+		registro_hito6.marcar("siembra")
+		registrar_diario("Siembra / agua actualizada en Parcela %d." % (parcela_activa_idx + 1))
+	error = not guardar()
+	actualizar()
+
+
+func _pulsar_delegar_luz_ui() -> void:
+	if modelo.delegar_luz(parcela_activa_idx, int(Time.get_unix_time_from_system())):
+		registro_hito6.marcar("luz")
+		registrar_diario("Delegaste Parcela %d en Luz Ferreyra ($R %d reservados)." % [parcela_activa_idx + 1, modelo.jornal_luz])
+	error = not guardar()
+	actualizar()
+
+
+func _pulsar_entregar_club() -> void:
+	var ahora: int = int(Time.get_unix_time_from_system())
+	var ok_e: bool
+	if bool(modelo.d["pedido"]):
+		ok_e = modelo.entregar_pedido("club_pan", ahora)
+	else:
+		ok_e = modelo.entregar_pedido("club_huevos", ahora)
+	if ok_e and audio_valle:
+		audio_valle.reproducir_sfx("exito")
+	if ok_e:
+		registro_hito6.marcar("entrega")
+		registrar_diario("Entrega cumplida para el club de la colonia.")
+	error = not guardar()
+	actualizar()
+
+
+func _pulsar_comprar_semilla() -> void:
+	var ahora: int = int(Time.get_unix_time_from_system())
+	var cultivo_id: String = modelo.cultivo_de_receta(_receta_seleccionada())
+	modelo.comprar_semilla(cultivo_id, 1, ahora)
+	error = not guardar()
+	actualizar()
+
+
+func _pulsar_vender_uno() -> void:
+	var ahora: int = int(Time.get_unix_time_from_system())
+	if modelo.vender_producto(_producto_venta_seleccionado(), 1, ahora) and audio_valle:
+		audio_valle.reproducir_sfx("moneda")
+	error = not guardar()
+	actualizar()
+
+
+func _process(_delta: float) -> void:
+	if int(Time.get_unix_time_from_system()) != reloj:
+		actualizar()
+
+
+func tiempo(fin: int) -> String:
+	if fin <= 0:
+		return "libre"
+	var n: int = maxi(0, fin - int(modelo.d.ultimo))
+	if n >= 3600:
+		var h: int = int(floor(float(n) / 3600.0))
+		var m: int = int(floor(float(n % 3600) / 60.0))
+		return "%dh %02dm" % [h, m]
+	return "%02d:%02d" % [floori(n / 60.0), n % 60]
+
+
+func _formato_duracion_corta(seg: int) -> String:
+	if seg >= 3600:
+		return "%d h" % int(seg / 3600)
+	if seg >= 60:
+		return "%d min" % int(seg / 60)
+	return "%d s" % seg
+
+
+func _calcular_progreso_parcela(p: Dictionary) -> float:
+	if p["estado"] != "activa" or int(p["fin"]) <= 0:
+		return 0.0
+	var restante: int = maxi(0, int(p["fin"]) - int(modelo.d.ultimo))
+	var total: int = maxi(1, int(p.get("duracion", 300)))
+	return clampf(1.0 - float(restante) / float(total), 0.0, 1.0)
+
+
+func _actualizar_ficha_seleccion() -> void:
+	var d: Dictionary = modelo.d
+	var p: Dictionary = d["parcelas"][parcela_activa_idx]
+	var rec_id: String = _receta_seleccionada()
+	var prev: Dictionary = modelo.prever_siembra(parcela_activa_idx, rec_id)
+	var rec_info: Dictionary = modelo.catalogo.obtener("recipes", rec_id)
+	var cult_info: Dictionary = modelo.catalogo.obtener("crops", str(prev["cultivo"]))
+
+	var texto_bono := " (+1 rotación)" if bool(prev["bono_rotacion"]) else ""
+	var texto_sem := "recuperación gratis" if bool(prev["es_recuperacion"]) else (
+		"usa %d propia" % int(prev["semillas_req"]) if int(prev["semillas_a_comprar"]) == 0 else "compra %d ($R %d)" % [int(prev["semillas_a_comprar"]), int(prev["costo_compra"])]
+	)
+	var aviso_agua := ""
+	if p["estado"] == "libre" and int(d["agua"]) < int(prev["agua_req"]):
+		var t_agua: int = modelo.proxima_hora_agua_para(int(prev["agua_req"]))
+		aviso_agua = "  ·  Espera agua: %s" % tiempo(t_agua)
+
+	prevision_label.text = "P%d · %s: %d u%s (venta $R %d) · %s · %d agua · %s%s" % [
+		parcela_activa_idx + 1,
+		str(rec_info["name"]),
+		int(prev["salida"]),
+		texto_bono,
+		int(prev["valor_venta"]),
+		texto_sem,
+		int(prev["agua_req"]),
+		_formato_duracion_corta(int(prev["duracion"])),
+		aviso_agua,
+	]
+
+	var progreso: float = _calcular_progreso_parcela(p)
+	match seleccion_actual:
+		"parcela_activa", "parcela_2", "parcela_3":
+			var coord := "(%d,%d)" % [int(p["celda_x"]), int(p["celda_y"])]
+			if p["estado"] == "activa":
+				var pct := int(round(progreso * 100.0))
+				var extra_luz := "  ·  Delegada a Luz" if (bool(d["luz"]) and int(d["luz_parcela"]) == parcela_activa_idx) else ""
+				var nom_c: String = str(modelo.catalogo.obtener("crops", str(p["cultivo"])).get("name", p["cultivo"]))
+				ficha_seleccion.text = "Parcela %d %s  ·  %s (%d u)  ·  Restan %s (%d%%)%s" % [parcela_activa_idx + 1, coord, nom_c, int(p["salida"]), tiempo(int(p["fin"])), pct, extra_luz]
+				barra_parcela.visible = true
+				barra_parcela.value = progreso * 100.0
+			elif p["estado"] == "esperando_agua":
+				var t_ini: int = modelo.proxima_hora_agua_para(int(p["agua_req"]), parcela_activa_idx)
+				ficha_seleccion.text = "Parcela %d %s  ·  Esperando %d de agua (arranca en %s)" % [parcela_activa_idx + 1, coord, int(p["agua_req"]), tiempo(t_ini)]
+				barra_parcela.visible = false
+			else:
+				var fam_prev: String = str(p["familia_previa"])
+				var nota_rot := "  ·  Alterná arveja (+1)" if fam_prev == "cereal" else ("  ·  Alterná trigo (+1)" if fam_prev == "legumbre" else "")
+				ficha_seleccion.text = "Parcela %d %s  ·  Libre%s" % [parcela_activa_idx + 1, coord, nota_rot]
+				barra_parcela.visible = false
+		"horno":
+			var ho: Dictionary = d["horno_orden"]
+			if bool(ho["activo"]):
+				ficha_seleccion.text = "Horno  ·  Horneando 3 panes · Listo en %s" % tiempo(int(ho["fin"]))
+			else:
+				ficha_seleccion.text = "Horno  ·  Libre · 2 harinas + 1 agua → 3 panes en 15 min."
+			barra_parcela.visible = false
+		"gallinero":
+			var go: Dictionary = d["gallinero_orden"]
+			if bool(go["activo"]):
+				ficha_seleccion.text = "Gallinero (3 ponedoras)  ·  Postura activa · 3 huevos en %s" % tiempo(int(go["fin"]))
+			else:
+				ficha_seleccion.text = "Gallinero (3 ponedoras)  ·  Libre · 2 trigos + 1 agua → 3 huevos en 30 min."
+			barra_parcela.visible = false
+		"molino":
+			var mo: Dictionary = d["molino_orden"]
+			if int(mo["fin"]) > 0:
+				ficha_seleccion.text = "Molino  ·  Elaborando %s · Libre en %s" % [str(mo["producto"]), tiempo(int(mo["fin"]))]
+			else:
+				ficha_seleccion.text = "Molino  ·  Libre · Harina (4 trigos, 10 min) o Aceite (4 girasoles, 20 min)."
+			barra_parcela.visible = false
+		"casa":
+			ficha_seleccion.text = "Casa  ·  Hogar de La Vuelta."
+			barra_parcela.visible = false
+		"galpon":
+			ficha_seleccion.text = "Galpón  ·  %d/%d lugares comprometidos." % [modelo.espacio(), modelo.capacidad]
+			barra_parcela.visible = false
+		"cisterna":
+			var prox_rec := " (próx. +1 en %s)" % tiempo(int(d["recarga"])) if int(d["recarga"]) > 0 else " (llena)"
+			ficha_seleccion.text = "Cisterna  ·  Agua %d/%d%s." % [int(d["agua"]), modelo.agua_max, prox_rec]
+			barra_parcela.visible = false
+		_:
+			ficha_seleccion.text = "La Vuelta  ·  Parcela activa: P%d · Elegí (4,5) o (7,5) para sembrar o consultar." % [parcela_activa_idx + 1]
+			barra_parcela.visible = p["estado"] == "activa"
+			barra_parcela.value = progreso * 100.0
+
+	if botones.has("comprar_semilla"):
+		botones["comprar_semilla"].text = "+1 sem. %s ($R %d)" % [str(cult_info["name"]).to_lower(), int(cult_info["seed_cost"])]
+
+
+func actualizar() -> void:
+	reloj = int(Time.get_unix_time_from_system())
+	var d: Dictionary = modelo.d
+	var antes := [d.parcelas[0]["fin"], d.parcelas[1]["fin"], d.molino_orden["fin"], d.gallinero_orden["fin"], d.agua]
+	modelo.avanzar(reloj)
+	var despues := [d.parcelas[0]["fin"], d.parcelas[1]["fin"], d.molino_orden["fin"], d.gallinero_orden["fin"], d.agua]
+	if antes != despues:
+		error = not guardar()
+
+	var est_actual: String = str(d["regiones"]["estacion"])
+	var clima_actual: String = str(d["eventos"]["clima"])
+	var suf_clima: String = "" if clima_actual == "despejado" else ("  ·  " + str(SistemaEventos.NOMBRES_CLIMA.get(clima_actual, clima_actual)))
+	encabezado_izq.text = "LA VUELTA  ·  %s%s" % [str(SistemaRegiones.NOMBRES_ESTACION.get(est_actual, "Primavera")), suf_clima]
+	if mundo and mundo.estacion_actual != est_actual:
+		mundo.configurar_estacion(est_actual)
+	if mundo and mundo.clima_actual != clima_actual:
+		mundo.configurar_clima(clima_actual)
+	if audio_valle and audio_valle.estacion_actual != est_actual:
+		audio_valle.cambiar_estacion(est_actual)
+
+	var texto_reserva := " (%d reserv.)" % modelo.jornal_luz if bool(d["luz"]) else ""
+	var texto_rec := " (+1 en %s)" % tiempo(int(d["recarga"])) if int(d["recarga"]) > 0 else ""
+	encabezado_der.text = "$R %d libres%s   |   Agua %d/%d%s   |   Galpón %d/%d" % [
+		modelo.disponible(),
+		texto_reserva,
+		int(d["agua"]),
+		modelo.agua_max_actual(),
+		texto_rec,
+		modelo.espacio(),
+		modelo.capacidad_actual(),
+	]
+
+	var inv: Dictionary = d["inv"]
+	estado.text = "Semillas T:%d A:%d G:%d Z:%d  ·  Cosecha T:%d A:%d G:%d Z:%d  ·  H:%d Ac:%d Hv:%d Pan:%d" % [
+		int(inv["sem_trigo"]),
+		int(inv["sem_arveja"]),
+		int(inv["sem_girasol"]),
+		int(inv["sem_anco"]),
+		int(inv["trigo"]),
+		int(inv["arveja"]),
+		int(inv["girasol"]),
+		int(inv["anco"]),
+		int(inv["harina"]),
+		int(inv["aceite"]),
+		int(inv["huevo"]),
+		int(inv["pan"]),
+	]
+
+	# Evaluar botones sobre copias profundas del modelo.
+	var p_sel: Dictionary = d["parcelas"][parcela_activa_idx]
+	var rec_id: String = _receta_seleccionada()
+	var prueba_sem = preload("res://chacra.gd").new(modelo.catalogo)
+	prueba_sem.d = d.duplicate(true)
+	if p_sel["estado"] == "esperando_agua":
+		botones["sembrar"].disabled = not prueba_sem.cancelar_espera_parcela(parcela_activa_idx, reloj)
+		botones["sembrar"].text = "Cancelar espera (P%d)" % [parcela_activa_idx + 1]
+	else:
+		var puede_sembrar: bool = prueba_sem.sembrar_parcela(parcela_activa_idx, rec_id, reloj, true)
+		botones["sembrar"].disabled = not puede_sembrar
+		var prev := modelo.prever_siembra(parcela_activa_idx, rec_id)
+		var nom_rec: String = str(modelo.catalogo.obtener("recipes", rec_id)["name"])
+		if bool(prev["es_recuperacion"]):
+			botones["sembrar"].text = "Trigo de recuperación (P%d)" % [parcela_activa_idx + 1]
+		elif int(d["agua"]) < int(prev["agua_req"]):
+			botones["sembrar"].text = "Programar %s en P%d (espera)" % [nom_rec, parcela_activa_idx + 1]
+		else:
+			botones["sembrar"].text = "Sembrar %s en P%d" % [nom_rec, parcela_activa_idx + 1]
+
+	var prueba_comp = preload("res://chacra.gd").new(modelo.catalogo)
+	prueba_comp.d = d.duplicate(true)
+	botones["comprar_semilla"].disabled = not prueba_comp.comprar_semilla(modelo.cultivo_de_receta(rec_id), 1, reloj)
+
+	for id_std in ["moler", "moler_aceite", "cancelar", "vender"]:
+		var pr = preload("res://chacra.gd").new(modelo.catalogo)
+		pr.d = d.duplicate(true)
+		botones[id_std].disabled = not pr.actuar(id_std, reloj)
+
+	# Luz sobre la parcela seleccionada (P1 o P2)
+	var pr_luz = preload("res://chacra.gd").new(modelo.catalogo)
+	pr_luz.d = d.duplicate(true)
+	botones["luz"].disabled = not pr_luz.delegar_luz(parcela_activa_idx, reloj)
+	botones["luz"].text = "Delegar P%d a Luz −$R %d" % [parcela_activa_idx + 1, modelo.jornal_luz]
+
+	# Pedido del club (harina primero, luego huevos)
+	var pr_ent = preload("res://chacra.gd").new(modelo.catalogo)
+	pr_ent.d = d.duplicate(true)
+	if bool(d["pedido"]):
+		botones["entregar"].disabled = not pr_ent.entregar_pedido("club_pan", reloj)
+		botones["entregar"].text = "Entregar %d harinas +$R %d" % [modelo.harina_pedido, modelo.premio_pedido]
+	else:
+		var mis_hv: Dictionary = modelo.catalogo.obtener("missions", "club_huevos")
+		var ya_hv: bool = bool(d["entregas"].get("club_huevos", false))
+		botones["entregar"].disabled = ya_hv or not pr_ent.entregar_pedido("club_huevos", reloj)
+		botones["entregar"].text = "Pedidos del club cumplidos" if ya_hv else "Entregar 6 huevos +$R %d" % int(mis_hv["reward"])
+
+	# Botón de gallinero / postura
+	if not modelo.tiene_edificio("gallinero"):
+		botones["gallinero"].disabled = false
+		botones["gallinero"].text = "Cerrar construcción" if construyendo else "Construir gallinero ($R %d)" % modelo.costo_gallinero
+	else:
+		var pr_post = preload("res://chacra.gd").new(modelo.catalogo)
+		pr_post.d = d.duplicate(true)
+		botones["gallinero"].disabled = not pr_post.iniciar_postura(reloj)
+		botones["gallinero"].text = "Postura activa (%s)" % tiempo(int(d["gallinero_orden"]["fin"])) if bool(d["gallinero_orden"]["activo"]) else "Iniciar postura (2T + 1A → 3 Hv)"
+
+	var prod_v: String = _producto_venta_seleccionado()
+	var prueba_v1 = preload("res://chacra.gd").new(modelo.catalogo)
+	prueba_v1.d = d.duplicate(true)
+	botones["vender_uno"].disabled = not prueba_v1.vender_producto(prod_v, 1, reloj)
+	var libres_v: int = modelo.cantidad_libre(prod_v)
+	var precio_v: int = int(modelo.catalogo.obtener("products", prod_v)["price"])
+	botones["vender_uno"].text = "Vender 1 (+$R %d)" % precio_v if libres_v > 0 else "Sin stock"
+
+	for b in botones.values():
+		if b.disabled and b.has_focus():
+			b.release_focus()
+
+	botones["moler"].text = "Moler %d trigos → 2 harinas" % modelo.trigo_para_harina
+	botones["moler_aceite"].text = "Moler 4 girasoles → 1 aceite"
+	botones["vender"].text = "Vender todo +$R %d" % modelo.valor_venta_total_libre()
+
+	if bool(d["luz"]) and str(d["luz_estado"]) == "esperando_molino":
+		ayuda.text = "Luz apartó 4 trigos y espera a que se libere el molino ($R %d reservados). Podés cancelar." % modelo.jornal_luz
+	elif bool(d["pedido"]):
+		ayuda.text = "Pedido del club · Entregá %d harinas por $R %d. Primer trigo único: %d s." % [modelo.harina_pedido, modelo.premio_pedido, modelo.seg_primer_trigo]
+	elif not bool(d["entregas"].get("club_huevos", false)):
+		ayuda.text = "Club · Nuevo pedido: 6 huevos por $R 23. Construí el gallinero ($R %d) y delegá trigo en Luz." % modelo.costo_gallinero
+	else:
+		ayuda.text = "Pedidos del club cumplidos · Administrá tus dos parcelas, el molino, el gallinero y Luz."
+
+	if not aviso_guardado.is_empty():
+		ayuda.text += "  ·  " + aviso_guardado
+	if error:
+		ayuda.text += "  ·  No se pudo guardar la última operación."
+
+	_actualizar_ficha_seleccion()
+	if construyendo:
+		_refrescar_preview_construccion()
+
+	if mundo:
+		var parcelas_vista: Array = []
+		var alguna_activa := false
+		for i in range((d["parcelas"] as Array).size()):
+			var pi: Dictionary = d["parcelas"][i]
+			var est_i: String = str(pi["estado"])
+			var texto_i := "libre"
+			if est_i == "activa":
+				alguna_activa = true
+				texto_i = tiempo(int(pi["fin"]))
+			elif est_i == "esperando_agua":
+				texto_i = tiempo(modelo.proxima_hora_agua_para(int(pi["agua_req"]), i))
+			var nom_i: String = str(modelo.catalogo.obtener("crops", str(pi["cultivo"])).get("name", "")) if not str(pi["cultivo"]).is_empty() else ""
+			parcelas_vista.append({
+				"celda_x": int(pi["celda_x"]),
+				"celda_y": int(pi["celda_y"]),
+				"estado": est_i,
+				"cultivo": str(pi["cultivo"]),
+				"nombre": nom_i,
+				"progreso": _calcular_progreso_parcela(pi),
+				"texto": texto_i,
+				"familia_previa": str(pi["familia_previa"]),
+			})
+		var mo: Dictionary = d["molino_orden"]
+		var go: Dictionary = d["gallinero_orden"]
+		var ho: Dictionary = d["horno_orden"]
+		mundo.actualizar_estado({
+			"cosecha_activa": alguna_activa,
+			"cosecha_progreso": _calcular_progreso_parcela(d["parcelas"][0]),
+			"cosecha_texto": tiempo(int(d["parcelas"][0]["fin"])),
+			"parcelas": parcelas_vista,
+			"edificios_extra": d["edificios_extra"],
+			"gallinero_activo": bool(go["activo"]),
+			"gallinero_texto": tiempo(int(go["fin"])) if bool(go["activo"]) else "libre",
+			"horno_activo": bool(ho["activo"]),
+			"horno_texto": tiempo(int(ho["fin"])) if bool(ho["activo"]) else "libre",
+			"espacio_usado": modelo.espacio(),
+			"espacio_max": modelo.capacidad_actual(),
+			"trigo_en_galpon": int(inv["trigo"]),
+			"harina_en_galpon": int(inv["harina"]),
+			"molino_activo": int(mo["fin"]) > 0,
+			"molino_nombre": str(mo["producto"]).capitalize(),
+			"molino_texto": tiempo(int(mo["fin"])),
+			"luz_activa": bool(d["luz"]),
+			"luz_parcela": int(d["luz_parcela"]),
+			"luz_estado": str(d["luz_estado"]),
+			"agua": int(d["agua"]),
+			"agua_max": modelo.agua_max_actual(),
+		})
+
+	if panel_taller and panel_taller.visible:
+		panel_taller.refrescar(modelo, parcela_activa_idx)
+	if panel_mapa and panel_mapa.visible:
+		panel_mapa.refrescar(modelo)
+	if panel_eventos and panel_eventos.visible:
+		panel_eventos.refrescar(modelo)
+
+	if panel_ayuda and panel_ayuda.visible:
+		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto())
+
+	if panel_guia and lbl_guia:
+		var algun_modal: bool = (
+			construyendo
+			or en_modo_franja
+			or (panel_taller and panel_taller.visible)
+			or (panel_mapa and panel_mapa.visible)
+			or (panel_eventos and panel_eventos.visible)
+			or (panel_conectado and panel_conectado.visible)
+			or (panel_ayuda and panel_ayuda.visible)
+		)
+		var txt_g: String = "" if algun_modal else texto_guia_interactiva()
+		panel_guia.visible = not txt_g.is_empty()
+		if panel_guia.visible:
+			lbl_guia.text = txt_g
+
+	if en_modo_franja:
+		_sincronizar_franja()

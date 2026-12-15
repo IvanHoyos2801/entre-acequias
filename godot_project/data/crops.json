@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "trigo",
+      "name": "Trigo",
+      "family": "cereal",
+      "seed": "sem_trigo",
+      "seed_cost": 2
+    },
+    {
+      "id": "arveja",
+      "name": "Arveja",
+      "family": "legumbre",
+      "seed": "sem_arveja",
+      "seed_cost": 3
+    },
+    {
+      "id": "girasol",
+      "name": "Girasol",
+      "family": "oleaginosa",
+      "seed": "sem_girasol",
+      "seed_cost": 6
+    },
+    {
+      "id": "anco",
+      "name": "Zapallo anco",
+      "family": "cucurbitacea",
+      "seed": "sem_anco",
+      "seed_cost": 10
+    }
+  ]
+}

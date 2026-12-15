@@ -1,0 +1,135 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "trigo",
+      "name": "Trigo",
+      "station": "parcela",
+      "inputs": {
+        "sem_trigo": 1
+      },
+      "water": 2,
+      "seconds": 300,
+      "outputs": {
+        "trigo": 4
+      }
+    },
+    {
+      "id": "arveja",
+      "name": "Arveja",
+      "station": "parcela",
+      "inputs": {
+        "sem_arveja": 1
+      },
+      "water": 3,
+      "seconds": 900,
+      "outputs": {
+        "arveja": 3
+      }
+    },
+    {
+      "id": "girasol",
+      "name": "Girasol",
+      "station": "parcela",
+      "inputs": {
+        "sem_girasol": 1
+      },
+      "water": 5,
+      "seconds": 7200,
+      "outputs": {
+        "girasol": 8
+      }
+    },
+    {
+      "id": "anco",
+      "name": "Zapallo anco",
+      "station": "parcela",
+      "inputs": {
+        "sem_anco": 1
+      },
+      "water": 6,
+      "seconds": 28800,
+      "outputs": {
+        "anco": 10
+      }
+    },
+    {
+      "id": "anco_largo",
+      "name": "Anco extendido",
+      "station": "parcela",
+      "inputs": {
+        "sem_anco": 2
+      },
+      "water": 6,
+      "seconds": 86400,
+      "outputs": {
+        "anco": 16
+      }
+    },
+    {
+      "id": "harina",
+      "name": "Harina",
+      "station": "molino",
+      "inputs": {
+        "trigo": 4
+      },
+      "water": 0,
+      "seconds": 600,
+      "outputs": {
+        "harina": 2
+      }
+    },
+    {
+      "id": "aceite",
+      "name": "Aceite",
+      "station": "molino",
+      "inputs": {
+        "girasol": 4
+      },
+      "water": 0,
+      "seconds": 1200,
+      "outputs": {
+        "aceite": 1
+      }
+    },
+    {
+      "id": "pan",
+      "name": "Pan",
+      "station": "horno",
+      "inputs": {
+        "harina": 2
+      },
+      "water": 1,
+      "seconds": 900,
+      "outputs": {
+        "pan": 3
+      }
+    },
+    {
+      "id": "huevo",
+      "name": "Postura",
+      "station": "gallinero",
+      "inputs": {
+        "trigo": 2
+      },
+      "water": 1,
+      "seconds": 1800,
+      "outputs": {
+        "huevo": 3
+      }
+    },
+    {
+      "id": "leche",
+      "name": "Ordeñe",
+      "station": "tambo",
+      "inputs": {
+        "fardo": 4
+      },
+      "water": 4,
+      "seconds": 14400,
+      "outputs": {
+        "leche": 8
+      }
+    }
+  ]
+}

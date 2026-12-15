@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "club_pan",
+      "name": "Pan del club",
+      "inputs": {
+        "harina": 2
+      },
+      "reward": 24,
+      "once": true
+    },
+    {
+      "id": "club_huevos",
+      "name": "Pastafrolas",
+      "inputs": {
+        "huevo": 6
+      },
+      "reward": 23,
+      "once": true
+    }
+  ]
+}

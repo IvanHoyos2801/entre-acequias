@@ -1,0 +1,16 @@
+# Historial
+
+- 1.4.0 (Guía Interactiva + Restauración .bak + 11 Audios WAV + Higiene Git) · Píldora discreta de **Guía Interactiva 1/5 .. 5/5** ("Primeros Pasos en La Vuelta", ocultable con `✕` y respetuosa con modales); `Guardado.restaurar_respaldo()` con verificación de checksum y botón **Restaurar respaldo (.bak)** con doble confirmación en `MenuInicio → Ajustes`; ampliación del banco de audio a **11 WAV** sumando `sfx_agua.wav` y `sfx_exito.wav` (`AudioValle`); actualización de `.gitignore` (builds, SQLite y temporales); paquete Windows `1.4.0.0` (`builds/EntreAcequias-v1.4.0-Windows.zip`). Nueva prueba `GUIA_RESPALDO_V14 OK`.
+- 1.3.0 (Arte Artesanal Renovado + Registrador Local Hito 6) · Renovación artesanal de los 39 sprites pixel art y registrador local offline del Hito 6 (`scripts/core/registro_hito6.gd` → `user://hito6_sesion.json`) con botón `Exportar Hito 6` (`ARTE_HITO6_V13 OK`).
+- 1.2.0 (Calidad de Vida + Persistencia de Ajustes + Atajos/Diario + CI/Docker) · Persistencia independiente de ajustes (`user://ajustes_usuario.cfg`), atajos de teclado globales, `PanelAyudaDiario` (`F1` / `?`), `.github/workflows/ci-release.yml`, `server/Dockerfile` y `server/README_DEPLOY.md` (`PULIDO_V12 OK`).
+- 1.1.0 (Eventos del Valle + Clima Dinámico + Auth PBKDF2/TLS + Multiplataforma) · Fiesta de la Acequia (7 días), Copa Nacional de Productores (24 h), clima dinámico en `Terreno`, guardado v8, `server/servidor_d2.py` con PBKDF2-SHA256, `GET /salud` y TLS, login HTTP en `PanelConectado` y presets Windows/Linux/macOS (`EVENTOS_V11 OK`).
+- 1.0.0 (Edición de lanzamiento) · Ícono oficial (`icon.png` + `entre_acequias.ico`), 4 pistas musicales estacionales WAV, vida animada en chacra, botón `Fijar` en `FranjaEscritorio` y guía Hito 6 (`RELEASE_V10 OK`).
+- 0.5.0 (6 Regiones Productivas + Cliente HTTP D2 + Caminata 4-dir + Clima Estacional) · Cadenas productivas de Patagonia, Cuyo, Litoral y Noroeste, guardado v7, selector `Local / HTTP`, 8 cuadros de caminata 4-dir y partículas estacionales (`REGIONAL_V05 OK`).
+- 0.4.0 (Audio Criollo + Estaciones + 4 Direcciones + Mapa/Tambo + SQLite D2) · Paisaje sonoro WAV, 4 direcciones, 4 estaciones con álamos, Mapa Regional + Tambo La Espiga, SQLite en `servidor_d2.py` y guardado v6 (`EXPANSION OK`).
+- 0.3.0 (Conectado D2 + Visual + Build · EA-022 a EA-026) · Motor conectado D2 aislado, menú de inicio ilustrado, 20 sprites pixel art con techo atenuable y primera exportación Windows (`CONECTADO OK`, `VISUAL_MENU OK`).
+- 0.2.0 (Ampliación Local · EA-017 a EA-021) · Horno y pan, colas de `$R 40`, mejoras, cría, maquinaria con CV, investigación/energía y automatización (`AMPLIACION OK`).
+- 0.1.0 (MVP Local · EA-012 a EA-016) · Gallinero `2×2`, postura, Luz en ambas parcelas, franja lateral `720×120` y prueba de 48 h (`MVP OK`).
+- 0.0.3 (La Chacra · EA-006 a EA-011) · Dos parcelas, riego con prioridad, inventario/venta parcial, cuatro cultivos con rotación y molino compartido (`PRODUCCION OK`).
+- 0.0.2 (La Chacra · EA-002 a EA-005) · Grilla isométrica 12×12, cámara entera, protagonista BFS, catálogo JSON y guardado versionado (`GRILLA OK`, `CAMARA OK`, `CATALOGO OK`, `GUARDADO OK`).
+- 1.1 · Entrega para otra IA.
+- 1.0 · Diseño consolidado, 13 láminas, cinco documentos, cuatro simuladores y primera prueba en Godot.

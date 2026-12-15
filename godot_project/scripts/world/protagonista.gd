@@ -1,0 +1,117 @@
+class_name Protagonista
+extends Node2D
+
+## Granjero protagonista de La Vuelta con anclaje en los pies.
+## Camina por celdas libres y cruza la acequia únicamente por el puente.
+## Su desplazamiento ilustra la actividad y nunca altera los relojes de producción.
+
+signal paso_a_celda(celda: Vector2i)
+signal llego_a_destino(celda: Vector2i)
+
+const VELOCIDAD_PX: float = 128.0
+
+var origen_grilla: Vector2 = Vector2.ZERO
+var celda_actual: Vector2i = Vector2i(3, 5)
+var ruta: Array[Vector2i] = []
+var mirando_derecha: bool = true
+var direccion_cardinal: String = "s" # "n" | "s" | "e" | "o"
+var movimiento_reducido: bool = false
+var fase_paso: float = 0.0
+var _tex_avatar: Texture2D = null
+var _tex_dirs: Dictionary = {}
+var _tex_walk: Dictionary = {}
+
+
+func _ready() -> void:
+	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	if ResourceLoader.exists("res://assets/sprites/avatar.png"):
+		_tex_avatar = load("res://assets/sprites/avatar.png")
+	for d_id in ["n", "s", "e", "o"]:
+		var r: String = "res://assets/sprites/avatar_%s.png" % d_id
+		var base_tex: Texture2D = load(r) if ResourceLoader.exists(r) else _tex_avatar
+		if base_tex:
+			_tex_dirs[d_id] = base_tex
+		var r1: String = "res://assets/sprites/avatar_%s_1.png" % d_id
+		var r2: String = "res://assets/sprites/avatar_%s_2.png" % d_id
+		var t1: Texture2D = load(r1) if ResourceLoader.exists(r1) else base_tex
+		var t2: Texture2D = load(r2) if ResourceLoader.exists(r2) else base_tex
+		_tex_walk[d_id] = [base_tex, t1, base_tex, t2]
+
+
+func configurar(celda_inicial: Vector2i, origen: Vector2) -> void:
+	origen_grilla = origen
+	celda_actual = celda_inicial
+	ruta.clear()
+	position = Grilla.celda_a_mundo(celda_actual, origen_grilla)
+	queue_redraw()
+
+
+func esta_caminando() -> bool:
+	return not ruta.is_empty()
+
+
+func ir_a(destino: Vector2i, es_transitable: Callable) -> bool:
+	if destino == celda_actual:
+		ruta.clear()
+		return true
+	var nueva_ruta: Array[Vector2i] = Navegacion.calcular_ruta(celda_actual, destino, es_transitable)
+	if nueva_ruta.is_empty():
+		return false
+	ruta = nueva_ruta
+	queue_redraw()
+	return true
+
+
+func avanzar_paso(delta: float) -> void:
+	if ruta.is_empty():
+		return
+	var restante: float = VELOCIDAD_PX * delta
+	while restante > 0.0 and not ruta.is_empty():
+		var siguiente: Vector2i = ruta[0]
+		var objetivo: Vector2 = Grilla.celda_a_mundo(siguiente, origen_grilla)
+		var vector: Vector2 = objetivo - position
+		var dist: float = vector.length()
+		if absf(vector.x) > 0.5 or absf(vector.y) > 0.5:
+			mirando_derecha = vector.x >= 0.0
+			if absf(vector.y) > absf(vector.x) * 0.7:
+				direccion_cardinal = "n" if vector.y < 0.0 else "s"
+			else:
+				direccion_cardinal = "e" if vector.x >= 0.0 else "o"
+		if dist <= restante:
+			position = objetivo
+			restante -= dist
+			celda_actual = siguiente
+			ruta.remove_at(0)
+			paso_a_celda.emit(celda_actual)
+			if ruta.is_empty():
+				llego_a_destino.emit(celda_actual)
+		else:
+			position += vector.normalized() * restante
+			restante = 0.0
+	fase_paso += delta * 10.0
+	queue_redraw()
+
+
+func _process(delta: float) -> void:
+	if not ruta.is_empty():
+		avanzar_paso(delta)
+
+
+func cuadro_animacion() -> int:
+	if movimiento_reducido or not esta_caminando():
+		return 0
+	return int(fase_paso) % 4
+
+
+func _draw() -> void:
+	# Anclaje en (0, 0) a nivel de los pies sobre el centro de la baldosa (pivote 24,60 en 48x64).
+	var balanceo: float = 0.0 if movimiento_reducido else (absf(sin(fase_paso)) * -2.0 if esta_caminando() else 0.0)
+	var cuadros: Array = _tex_walk.get(direccion_cardinal, [])
+	var idx: int = cuadro_animacion()
+	var tex: Texture2D = cuadros[idx] if idx < cuadros.size() and cuadros[idx] != null else _tex_dirs.get(direccion_cardinal, _tex_avatar)
+	if tex:
+		draw_texture_rect(tex, Rect2(-24.0, -60.0 + balanceo, 48.0, 64.0), false)
+		return
+	draw_circle(Vector2(0.0, 2.0), 8.0, Color(0.0, 0.0, 0.0, 0.28))
+	draw_rect(Rect2(-5.0, -13.0, 10.0, 10.0), Color("2f5373"), true)
+	draw_rect(Rect2(-6.0, -24.0, 12.0, 12.0), Color("c84b31"), true)

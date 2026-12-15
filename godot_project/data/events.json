@@ -1,0 +1,15 @@
+{
+  "version": 1,
+  "items": [
+    {
+      "id": "acequia",
+      "name": "Fiesta de la Acequia",
+      "seconds": 604800
+    },
+    {
+      "id": "copa",
+      "name": "Copa Nacional de Productores",
+      "seconds": 86400
+    }
+  ]
+}
