@@ -89,3 +89,31 @@ static func resumen_compacto(d: Dictionary) -> String:
 	if not fila.is_empty():
 		lineas.append(fila)
 	return "\n".join(lineas)
+
+
+static func resumen_patrimonio(modelo) -> String:
+	if modelo == null:
+		return ""
+	var d: Dictionary = modelo.d
+	var libres: int = modelo.disponible()
+	var valor_stock: int = modelo.valor_venta_total_libre()
+	var reg: Dictionary = d.get("regiones", {})
+	var inv: Dictionary = d.get("inv", {})
+	valor_stock += int(inv.get("leche", 0)) * SistemaRegiones.PAGO_REMITO_LECHE
+	var puestos: Dictionary = reg.get("puestos", {})
+	var puestos_hab: int = 1 if bool(reg.get("tambo_habilitado", false)) else 0
+	for pid in SistemaRegiones.PUESTOS_IDS:
+		var p: Dictionary = puestos.get(pid, {})
+		if bool(p.get("habilitado", false)):
+			puestos_hab += 1
+		var stk: int = int(p.get("stock", 0))
+		if stk > 0:
+			var def_p: Dictionary = SistemaRegiones.PUESTOS_REGIONALES[pid]
+			valor_stock += maxi(0, stk * int(def_p["precio_u"]) - int(def_p["flete"]))
+	var usos_maq: int = 0
+	for eq in (d.get("maquinaria", {}).get("equipos", {}) as Dictionary).values():
+		usos_maq += int(eq.get("usos_totales", 0))
+	var total_pat: int = libres + valor_stock
+	return "Patrimonio estimado: $R %d (Libres $R %d · Stock $R %d)  ·  Puestos: %d/5  ·  Parcelas: %d  ·  Maq.: %d usos" % [
+		total_pat, libres, valor_stock, puestos_hab, (d.get("parcelas", []) as Array).size(), usos_maq
+	]

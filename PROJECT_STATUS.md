@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 1.7.0 (Juice Visual: Textos Flotantes + Tractor Surco 65 + Cartel de Regreso Offline + Versión Web HTML5 en GitHub Pages)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 1.8.0 (Mapa Visual Interactivo de Argentina + Resumen de Patrimonio Económico + Exportación macOS Universal Verificada)**.
 
 ## Alcance completado en v1.5.0
 

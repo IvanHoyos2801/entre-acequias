@@ -1057,7 +1057,7 @@ func alternar_panel_ayuda(mostrar: bool) -> void:
 			panel_conectado.visible = false
 	panel_ayuda.visible = mostrar
 	if mostrar:
-		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d))
+		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d), SistemaLogros.resumen_patrimonio(modelo))
 	_actualizar_visibilidad_guia()
 
 
@@ -1084,7 +1084,7 @@ func registrar_diario(evento_txt: String) -> void:
 	if diario_actividad.size() > 8:
 		diario_actividad.resize(8)
 	if panel_ayuda and panel_ayuda.visible:
-		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d))
+		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d), SistemaLogros.resumen_patrimonio(modelo))
 
 
 func mostrar_toast(texto: String, duracion: float = 3.5) -> void:
@@ -1776,7 +1776,7 @@ func actualizar() -> void:
 		panel_eventos.refrescar(modelo, nom_luz2)
 
 	if panel_ayuda and panel_ayuda.visible:
-		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d))
+		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d), SistemaLogros.resumen_patrimonio(modelo))
 
 	_verificar_logros_nuevos()
 	_actualizar_visibilidad_guia()

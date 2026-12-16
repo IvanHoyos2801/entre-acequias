@@ -12,6 +12,7 @@ const COLOR_SELECCION: Color = Color("006b60")
 const COLOR_RESALTADO: Color = Color("f6b94b")
 
 var _lbl_diario: Label
+var _lbl_patrimonio: Label
 var _lbl_logros: Label
 var _lbl_hito6: Label
 var _btn_exportar_h6: Button
@@ -68,6 +69,13 @@ func _ready() -> void:
 
 	raiz.add_child(HSeparator.new())
 
+	_lbl_patrimonio = Label.new()
+	_lbl_patrimonio.text = "Patrimonio estimado: $R 20"
+	_lbl_patrimonio.add_theme_font_size_override("font_size", 12)
+	_lbl_patrimonio.add_theme_color_override("font_color", Color("7dffb8"))
+	_lbl_patrimonio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	raiz.add_child(_lbl_patrimonio)
+
 	_lbl_logros = Label.new()
 	_lbl_logros.text = "LOGROS DEL VALLE (0/10)"
 	_lbl_logros.add_theme_font_size_override("font_size", 12)
@@ -94,14 +102,16 @@ func _ready() -> void:
 	fila_h6.add_child(_btn_exportar_h6)
 
 
-func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros: String = "") -> void:
+func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros: String = "", resumen_pat: String = "") -> void:
 	if _lbl_diario == null:
 		return
 	if entradas.is_empty():
 		_lbl_diario.text = "Todavía no registraste acciones en esta sesión. Sembrá en P1 o explorá el Mapa regional."
 	else:
-		var ultimas: Array[String] = entradas.slice(0, mini(3, entradas.size()))
+		var ultimas: Array[String] = entradas.slice(0, mini(2, entradas.size()))
 		_lbl_diario.text = "\n".join(ultimas)
+	if _lbl_patrimonio != null and not resumen_pat.is_empty():
+		_lbl_patrimonio.text = resumen_pat
 	if _lbl_logros != null and not resumen_logros.is_empty():
 		_lbl_logros.text = resumen_logros
 	if _lbl_hito6 != null and not resumen_h6.is_empty():
