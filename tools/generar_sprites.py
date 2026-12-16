@@ -1277,6 +1277,91 @@ def gen_nivel4_equipo_y_retratos() -> None:
     esi.save("icon_winter.png")
 
 
+def gen_nivel5_showcase() -> None:
+    # --- Nivel 5/5: Escudo oficial 64x64, medallas de logros, brújula/pluma y destello de cosecha ---
+
+    # 1. Medalla dorada de logro cumplido (24x24)
+    tg = Canvas(24, 24)
+    tg.rect(7, 19, 10, 3, hex_rgba("5e3a18"))
+    tg.rect(8, 18, 8, 2, hex_rgba("9c6428"))
+    tg.rect(10, 14, 4, 5, hex_rgba("c98b1e"))
+    tg.poly([(5, 4), (19, 4), (17, 13), (12, 16), (7, 13)], hex_rgba("8f5b12"))
+    tg.poly([(6, 5), (18, 5), (16, 12), (12, 15), (8, 12)], hex_rgba("f0b429"))
+    tg.poly([(7, 6), (13, 6), (12, 13), (9, 11)], hex_rgba("ffe066"))
+    tg.line(4, 6, 4, 10, hex_rgba("d99a1e"))
+    tg.line(5, 11, 7, 11, hex_rgba("d99a1e"))
+    tg.line(19, 6, 19, 10, hex_rgba("d99a1e"))
+    tg.line(17, 11, 19, 11, hex_rgba("d99a1e"))
+    tg.p(9, 7, hex_rgba("ffffff"))
+    tg.save("badge_trophy_gold.png")
+
+    # 2. Medalla apagada / logro pendiente (24x24)
+    tl = Canvas(24, 24)
+    tl.rect(7, 19, 10, 3, hex_rgba("2c2f36"))
+    tl.rect(10, 14, 4, 5, hex_rgba("3c404a"))
+    tl.poly([(5, 4), (19, 4), (17, 13), (12, 16), (7, 13)], hex_rgba("2e3138"))
+    tl.poly([(6, 5), (18, 5), (16, 12), (12, 15), (8, 12)], hex_rgba("4f545e"))
+    tl.poly([(7, 6), (12, 6), (11, 12), (9, 10)], hex_rgba("686f7d"))
+    tl.save("badge_trophy_locked.png")
+
+    # 3. Pluma de fauna del valle (24x24)
+    bf = Canvas(24, 24)
+    bf.line(5, 19, 18, 5, hex_rgba("e6d8c3"))
+    bf.poly([(7, 16), (12, 8), (19, 4), (17, 11), (10, 17)], hex_rgba("3b9c8c"))
+    bf.poly([(9, 14), (13, 8), (18, 5), (16, 10)], hex_rgba("66d1be"))
+    bf.line(6, 18, 17, 6, hex_rgba("fff5e0"))
+    bf.save("badge_feather.png")
+
+    # 4. Brújula del Alto Valle (24x24)
+    bc = Canvas(24, 24)
+    bc.circle(12, 12, 9, hex_rgba("6e491c"))
+    bc.circle(12, 12, 8, hex_rgba("d99d34"))
+    bc.circle(12, 12, 6, hex_rgba("fff4d6"))
+    bc.poly([(12, 6), (14, 12), (12, 12), (10, 12)], hex_rgba("c84b31"))
+    bc.poly([(12, 18), (14, 12), (12, 12), (10, 12)], hex_rgba("2a668a"))
+    bc.circle(12, 12, 1, hex_rgba("f6b94b"))
+    bc.save("badge_compass.png")
+
+    # 5. Escudo oficial ilustrado "Entre Acequias" (64x64) para Menú Showcase
+    em = Canvas(64, 64)
+    # Escudo clásico borde dorado y fondo valle patagónico
+    esc_ext = [(10, 8), (54, 8), (54, 34), (44, 50), (32, 58), (20, 50), (10, 34)]
+    esc_int = [(13, 11), (51, 11), (51, 33), (42, 47), (32, 54), (22, 47), (13, 33)]
+    em.poly(esc_ext, hex_rgba("6e4516"))
+    em.dither_poly(esc_int, hex_rgba("8cd2eb"), hex_rgba("b5e4f5"), 0.30)
+    # Sol dorado del Alto Valle
+    em.circle(32, 22, 10, hex_rgba("ffe073", 120))
+    em.circle(32, 22, 6, hex_rgba("ffd24c"))
+    em.circle(31, 21, 3, hex_rgba("fff8cc"))
+    # Bardas patagónicas mesetarias
+    em.poly([(13, 32), (24, 24), (40, 24), (51, 30), (51, 36), (13, 36)], hex_rgba("c48a5a"))
+    em.poly([(13, 34), (28, 28), (51, 32), (51, 38), (13, 38)], hex_rgba("9c663b"))
+    # Prado fértil inferior
+    em.dither_poly([(13, 34), (51, 34), (42, 47), (32, 54), (22, 47)], hex_rgba("5ea637"), hex_rgba("4c8f2e"), 0.32)
+    # Acequia turquesa serpenteando en el centro
+    em.poly([(30, 34), (35, 34), (38, 48), (32, 54), (26, 48)], hex_rgba("1c9ec2"))
+    em.line(31, 36, 33, 50, hex_rgba("8cecff"))
+    # Dos espigas doradas enmarcando los lados
+    for sx, dir_x in [(18, 1), (46, -1)]:
+        em.line(sx, 44, sx + dir_x * 4, 18, hex_rgba("b87b18"))
+        for gy in range(20, 39, 4):
+            em.circle(sx + dir_x * (4 - (gy - 20) // 6), gy, 2, hex_rgba("ffd24c"))
+    # Contorno dorado brillante del escudo
+    for i in range(len(esc_ext)):
+        p1, p2 = esc_ext[i], esc_ext[(i + 1) % len(esc_ext)]
+        em.line(p1[0], p1[1], p2[0], p2[1], hex_rgba("f6b94b"))
+    em.save("emblem_valley.png")
+
+    # 6. Destello pixel art de cosecha lista (16x16)
+    sp = Canvas(16, 16)
+    sp.line(8, 2, 8, 14, hex_rgba("ffd24c"))
+    sp.line(2, 8, 14, 8, hex_rgba("ffd24c"))
+    sp.line(5, 5, 11, 11, hex_rgba("fff099"))
+    sp.line(11, 5, 5, 11, hex_rgba("fff099"))
+    sp.circle(8, 8, 2, hex_rgba("ffffff"))
+    sp.save("sparkle_harvest.png")
+
+
 if __name__ == "__main__":
     gen_terrenos()
     gen_cultivos()
@@ -1287,4 +1372,5 @@ if __name__ == "__main__":
     gen_nivel2_flora_e_iconos()
     gen_nivel3_valle_y_ui()
     gen_nivel4_equipo_y_retratos()
+    gen_nivel5_showcase()
     print("Sprites generados:", len(list(OUT.glob("*.png"))))

@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 2.5.0 (Upgrade Visual Nivel 4 de 5 · Shaders 2D Web-Safe de God-Rays y Brisa, 85 Sprites PNG, Equipo Animado en Chacra, 5 Retratos Pixel Art en HUD/Taller y Emblemas Estacionales · 34 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 2.6.0 (Upgrade Visual Nivel 5 de 5 · Edición Showcase · 91 Sprites PNG, Shaders 2D Web-Safe, Menú sobre Chacra Viva, Vitrina Ilustrada de Logros y Fauna, Partículas de Juice y Transiciones Tween · 35 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

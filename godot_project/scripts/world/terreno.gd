@@ -101,6 +101,7 @@ var modo_construccion: bool = false
 var preview_construccion: Dictionary = {}
 var _sprites: Dictionary = {}
 var textos_flotantes: Array[Dictionary] = []
+var particulas_evento: Array[Dictionary] = []
 
 var estado_vista: Dictionary = {
 	"cosecha_activa": false,
@@ -158,6 +159,7 @@ func _cargar_sprites() -> void:
 		"worker_malena", "worker_ramiro", "worker_nadia",
 		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno", "tractor",
 		"windmill_base", "composter", "apiary", "sign_post", "fauna_tero", "fauna_hornero", "fauna_choique",
+		"sparkle_harvest",
 	]
 	for n in nombres:
 		var ruta: String = "res://assets/sprites/%s.png" % n
@@ -195,6 +197,19 @@ func _process(delta: float) -> void:
 			if float(tf["edad"]) < float(tf["duracion"]):
 				vivos.append(tf)
 		textos_flotantes = vivos
+		necesita_redibujo = true
+	if not particulas_evento.is_empty():
+		var vivas_p: Array[Dictionary] = []
+		for pt in particulas_evento:
+			pt["edad"] = float(pt["edad"]) + delta
+			if float(pt["edad"]) < float(pt["duracion"]):
+				if not movimiento_reducido:
+					var vel: Vector2 = pt["vel"]
+					pt["pos"] = (pt["pos"] as Vector2) + vel * delta
+					vel.y += 110.0 * delta
+					pt["vel"] = vel
+				vivas_p.append(pt)
+		particulas_evento = vivas_p
 		necesita_redibujo = true
 	if not movimiento_reducido:
 		necesita_redibujo = true
@@ -234,6 +249,32 @@ func lanzar_texto_flotante(celda: Vector2i, texto: String, color: Color = COLOR_
 		"edad": 0.0,
 		"duracion": 1.6,
 	})
+	queue_redraw()
+
+
+func lanzar_particulas(celda: Vector2i, tipo: String = "cosecha") -> void:
+	# Nivel 5/5: micro-feedback visual liviano al sembrar, cosechar, cobrar o construir
+	var base: Vector2 = _cm(celda) + Vector2(0.0, -14.0)
+	var paleta: Array[Color] = [Color("ffd94a"), Color("fff5c2"), Color("8de356")]
+	match tipo:
+		"sembrar":
+			paleta = [Color("78b842"), Color("b4e86b"), Color("9c6a40")]
+		"moneda":
+			paleta = [Color("ffd24c"), Color("fff2a6"), Color("f6b94b")]
+		"construir":
+			paleta = [Color("fff1d2"), Color("f6b94b"), Color("d4c4a1")]
+	var total: int = 4 if movimiento_reducido else 10
+	for i in range(total):
+		var ang: float = -PI * 0.85 + (float(i) / maxf(1.0, float(total - 1))) * (PI * 0.70)
+		var spd: float = 34.0 + float((i * 17) % 28)
+		particulas_evento.append({
+			"pos": base + Vector2(float((i % 3) - 1) * 5.0, 0.0),
+			"vel": Vector2(cos(ang) * spd, sin(ang) * spd - 16.0),
+			"color": paleta[i % paleta.size()],
+			"radio": 2.0 + float(i % 2) * 0.8,
+			"edad": 0.0,
+			"duracion": 0.75 + float(i % 3) * 0.14,
+		})
 	queue_redraw()
 
 
@@ -446,7 +487,19 @@ func _draw() -> void:
 	_dibujar_fauna_aerea()
 	_dibujar_clima_estacional()
 	_dibujar_iluminacion_dia()
+	_dibujar_particulas_evento()
 	_dibujar_textos_flotantes()
+
+
+func _dibujar_particulas_evento() -> void:
+	if particulas_evento.is_empty():
+		return
+	for pt in particulas_evento:
+		var frac: float = clampf(float(pt["edad"]) / maxf(0.1, float(pt["duracion"])), 0.0, 1.0)
+		var col: Color = pt["color"]
+		var alfa: float = 1.0 - frac * frac
+		var pos: Vector2 = pt["pos"]
+		draw_circle(pos, float(pt["radio"]) * (1.0 - frac * 0.35), Color(col.r, col.g, col.b, alfa))
 
 
 func _sombra_dia_datos() -> Dictionary:
@@ -869,8 +922,8 @@ func _dibujar_fondo_valle() -> void:
 	var tex_lav := _spr("lavender_clump")
 	var tex_marg := _spr("daisy_patch")
 	var tex_roca := _spr("rock_valley")
-	for y in range(-10, Grilla.ALTO + 10):
-		for x in range(-10, Grilla.ANCHO + 10):
+	for y in range(-14, Grilla.ALTO + 14):
+		for x in range(-14, Grilla.ANCHO + 14):
 			if x >= 0 and x < Grilla.ANCHO and y >= 0 and y < Grilla.ALTO:
 				continue
 			var cel := Vector2i(x, y)
@@ -1174,10 +1227,14 @@ func _dibujar_parcela_individual(idx: int, celda: Vector2i, info: Dictionary) ->
 	if est == "activa":
 		_dibujar_cultivo_parcela(c, cultivo, progreso)
 		if progreso >= 0.85 and not movimiento_reducido:
+			var tex_sp := _spr("sparkle_harvest")
 			for di in range(3):
 				var fd: float = fmod(anim_tiempo * 1.1 + float(di) * 0.33, 1.0)
 				var dp := c + Vector2(-12.0 + float(di) * 12.0, -10.0 - fd * 20.0)
-				draw_circle(dp, 1.8 * (1.0 - fd * 0.5), Color(1.0, 0.92, 0.48, (1.0 - fd) * 0.90))
+				if tex_sp and di == 1:
+					draw_texture(tex_sp, dp - Vector2(8.0, 8.0), Color(1.0, 1.0, 1.0, (1.0 - fd) * 0.95))
+				else:
+					draw_circle(dp, 1.8 * (1.0 - fd * 0.5), Color(1.0, 0.92, 0.48, (1.0 - fd) * 0.90))
 		var barra_pos := c + Vector2(-24.0, -26.0)
 		draw_rect(Rect2(barra_pos, Vector2(48.0, 6.0)), COLOR_CARBON, true)
 		draw_rect(Rect2(barra_pos + Vector2(1.0, 1.0), Vector2(46.0 * progreso, 4.0)), COLOR_RESALTADO, true)

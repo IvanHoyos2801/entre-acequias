@@ -71,6 +71,8 @@ var movimiento_reducido_actual: bool = false
 var volumen_audio_actual: int = 70
 var camara_guardada_pos: Vector2 = CamaraChacra.POSICION_INICIAL
 var camara_guardada_zoom: int = 1
+var _camara_menu_base_pos: Vector2 = CamaraChacra.POSICION_INICIAL
+var _tiempo_menu_paneo: float = 0.0
 
 @onready var mundo: Terreno = $Mundo
 @onready var interfaz: CanvasLayer = $Interfaz
@@ -693,9 +695,9 @@ func _construir_interfaz() -> void:
 	panel_ayuda.anchor_right = 0.5
 	panel_ayuda.anchor_bottom = 0.5
 	panel_ayuda.offset_left = -420.0
-	panel_ayuda.offset_top = -246.0
+	panel_ayuda.offset_top = -250.0
 	panel_ayuda.offset_right = 420.0
-	panel_ayuda.offset_bottom = 122.0
+	panel_ayuda.offset_bottom = 132.0
 	panel_ayuda.visible = false
 	panel_ayuda.cerrar_solicitado.connect(func() -> void: alternar_panel_ayuda(false))
 	panel_ayuda.exportar_hito6_solicitado.connect(func() -> void:
@@ -1085,6 +1087,8 @@ func confirmar_construccion() -> bool:
 			registro_hito6.marcar("gallinero")
 		if audio_valle:
 			audio_valle.reproducir_sfx("construir")
+		if mundo:
+			mundo.lanzar_particulas(construccion_celda, "construir")
 		if construccion_es_movimiento:
 			mostrar_toast("Edificio reubicado sin costo en (%d,%d)" % [construccion_celda.x, construccion_celda.y])
 		error = not guardar()
@@ -1146,6 +1150,37 @@ func _pulsar_boton_gallinero() -> void:
 
 # --- Franja lateral de escritorio (EA-015) ---
 
+func _hud_visibilidad_para_menu(menu_activo: bool) -> void:
+	if contenedor_hud_principal == null:
+		return
+	for hijo in contenedor_hud_principal.get_children():
+		if hijo == capa_atmosfera:
+			continue
+		if hijo is Control:
+			if menu_activo:
+				hijo.set_meta("_vis_prev_menu", hijo.visible)
+				hijo.visible = false
+			elif hijo.has_meta("_vis_prev_menu"):
+				hijo.visible = bool(hijo.get_meta("_vis_prev_menu"))
+				hijo.remove_meta("_vis_prev_menu")
+
+
+func _animar_panel_modal(panel: Control, mostrar: bool) -> void:
+	if panel == null:
+		return
+	panel.visible = mostrar
+	if not mostrar:
+		panel.modulate.a = 1.0
+		return
+	if movimiento_reducido_actual or not is_inside_tree():
+		panel.modulate.a = 1.0
+		return
+	panel.modulate.a = 0.0
+	var tw := create_tween()
+	tw.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+	tw.tween_property(panel, "modulate:a", 1.0, 0.16)
+
+
 func mostrar_menu_inicio() -> void:
 	if not menu_inicio:
 		return
@@ -1157,6 +1192,10 @@ func mostrar_menu_inicio() -> void:
 	alternar_panel_ayuda(false)
 	alternar_panel_planificador(false)
 	alternar_panel_cartel(false)
+	if mundo and mundo.camara:
+		_camara_menu_base_pos = mundo.camara.position
+		_tiempo_menu_paneo = 0.0
+	_hud_visibilidad_para_menu(true)
 	var hay_partida: bool = FileAccess.file_exists(ARCHIVO) or FileAccess.file_exists(ARCHIVO_V1)
 	var hay_bak: bool = FileAccess.file_exists(Guardado.RUTA_RESPALDO)
 	menu_inicio.visible = true
@@ -1166,6 +1205,9 @@ func mostrar_menu_inicio() -> void:
 func ocultar_menu_inicio() -> void:
 	if menu_inicio:
 		menu_inicio.visible = false
+	_hud_visibilidad_para_menu(false)
+	if mundo and mundo.camara:
+		mundo.camara.position = _camara_menu_base_pos
 	if OS.has_feature("web") and audio_valle:
 		audio_valle.aplicar_volumen(volumen_audio_actual)
 	if not _resumen_regreso_pendiente.is_empty() and OS.get_environment("EA_PRUEBA") != "1":
@@ -1284,7 +1326,7 @@ func alternar_panel_taller(mostrar: bool) -> void:
 	if mostrar:
 		cancelar_construccion()
 		_cerrar_otros_modales(panel_taller)
-	panel_taller.visible = mostrar
+	_animar_panel_modal(panel_taller, mostrar)
 	if mostrar:
 		panel_taller.refrescar(modelo, parcela_activa_idx)
 	_actualizar_visibilidad_guia()
@@ -1296,7 +1338,7 @@ func alternar_panel_mapa(mostrar: bool) -> void:
 	if mostrar:
 		cancelar_construccion()
 		_cerrar_otros_modales(panel_mapa)
-	panel_mapa.visible = mostrar
+	_animar_panel_modal(panel_mapa, mostrar)
 	if mostrar:
 		registro_hito6.marcar("mapa")
 		panel_mapa.refrescar(modelo)
@@ -1309,7 +1351,7 @@ func alternar_panel_eventos(mostrar: bool) -> void:
 	if mostrar:
 		cancelar_construccion()
 		_cerrar_otros_modales(panel_eventos)
-	panel_eventos.visible = mostrar
+	_animar_panel_modal(panel_eventos, mostrar)
 	if mostrar:
 		registro_hito6.marcar("eventos")
 		var nom_luz: String = str(Terreno.NOMBRES_FRANJA.get(mundo.franja_horaria, "Mediodía")) if mundo else "Mediodía"
@@ -1323,7 +1365,7 @@ func alternar_panel_conectado(mostrar: bool) -> void:
 	if mostrar:
 		cancelar_construccion()
 		_cerrar_otros_modales(panel_conectado)
-	panel_conectado.visible = mostrar
+	_animar_panel_modal(panel_conectado, mostrar)
 	if mostrar:
 		registro_hito6.marcar("bolsa_d2")
 		panel_conectado.refrescar()
@@ -1336,14 +1378,16 @@ func alternar_panel_ayuda(mostrar: bool) -> void:
 	if mostrar:
 		cancelar_construccion()
 		_cerrar_otros_modales(panel_ayuda)
-	panel_ayuda.visible = mostrar
+	_animar_panel_modal(panel_ayuda, mostrar)
 	if mostrar:
 		panel_ayuda.refrescar(
 			diario_actividad,
 			registro_hito6.resumen_texto(),
 			SistemaLogros.resumen_compacto(modelo.d),
 			SistemaLogros.resumen_patrimonio(modelo),
-			SistemaFauna.resumen_libreta(modelo.d.get("libreta_fauna", {}))
+			SistemaFauna.resumen_libreta(modelo.d.get("libreta_fauna", {})),
+			SistemaLogros.evaluar(modelo.d)["cumplidos"],
+			modelo.d.get("libreta_fauna", {})
 		)
 	_actualizar_visibilidad_guia()
 
@@ -1354,7 +1398,7 @@ func alternar_panel_planificador(mostrar: bool) -> void:
 	if mostrar:
 		cancelar_construccion()
 		_cerrar_otros_modales(panel_planificador)
-	panel_planificador.visible = mostrar
+	_animar_panel_modal(panel_planificador, mostrar)
 	if mostrar:
 		panel_planificador.refrescar(modelo, parcela_activa_idx)
 	_actualizar_visibilidad_guia()
@@ -1377,7 +1421,7 @@ func alternar_panel_cartel(mostrar: bool) -> void:
 			selector_camisa.selected = maxi(0, SistemaPedidos.CAMISAS_VALIDAS.find(str(pf.get("camisa", "crema"))))
 		if selector_sombrero:
 			selector_sombrero.selected = maxi(0, SistemaPedidos.SOMBREROS_VALIDOS.find(str(pf.get("sombrero", "paja"))))
-	panel_cartel.visible = mostrar
+	_animar_panel_modal(panel_cartel, mostrar)
 	_actualizar_visibilidad_guia()
 
 
@@ -1492,7 +1536,9 @@ func registrar_diario(evento_txt: String) -> void:
 			registro_hito6.resumen_texto(),
 			SistemaLogros.resumen_compacto(modelo.d),
 			SistemaLogros.resumen_patrimonio(modelo),
-			SistemaFauna.resumen_libreta(modelo.d.get("libreta_fauna", {}))
+			SistemaFauna.resumen_libreta(modelo.d.get("libreta_fauna", {})),
+			SistemaLogros.evaluar(modelo.d)["cumplidos"],
+			modelo.d.get("libreta_fauna", {})
 		)
 
 
@@ -1501,7 +1547,7 @@ func mostrar_toast(texto: String, duracion: float = 3.5) -> void:
 		return
 	lbl_toast.text = texto
 	toast_restante = duracion
-	panel_toast.visible = true
+	_animar_panel_modal(panel_toast, true)
 
 
 func _sincronizar_atmosfera_shader() -> void:
@@ -1851,7 +1897,9 @@ func _pulsar_siembra_ui() -> void:
 		registrar_diario("Siembra / agua actualizada en Parcela %d." % (parcela_activa_idx + 1))
 		if mundo:
 			var p_c: Dictionary = modelo.d["parcelas"][parcela_activa_idx]
-			mundo.lanzar_texto_flotante(Vector2i(int(p_c["celda_x"]), int(p_c["celda_y"])), "Sembrado", Color("7dffb8"))
+			var cel_sem := Vector2i(int(p_c["celda_x"]), int(p_c["celda_y"]))
+			mundo.lanzar_texto_flotante(cel_sem, "Sembrado", Color("7dffb8"))
+			mundo.lanzar_particulas(cel_sem, "sembrar")
 	error = not guardar()
 	actualizar()
 
@@ -1899,6 +1947,9 @@ func _pulsar_vender_uno() -> void:
 
 
 func _process(delta: float) -> void:
+	if menu_inicio and menu_inicio.visible and menu_inicio.modo_chacra_viva and not movimiento_reducido_actual and mundo and mundo.camara:
+		_tiempo_menu_paneo += delta
+		mundo.camara.position = _camara_menu_base_pos + Vector2(sin(_tiempo_menu_paneo * 0.28) * 34.0, cos(_tiempo_menu_paneo * 0.21) * 10.0)
 	if toast_restante > 0.0:
 		toast_restante -= delta
 		if toast_restante <= 0.0 and panel_toast:
@@ -2071,9 +2122,11 @@ func actualizar() -> void:
 			if g_f > 0:
 				var cel_f: Vector2i = Vector2i(7, 1) if k_f in ["harina", "aceite"] else Vector2i(4, 5)
 				mundo.lanzar_texto_flotante(cel_f, "+%d %s" % [g_f, k_f], Color("7dffb8"))
+				mundo.lanzar_particulas(cel_f, "cosecha")
 		var g_p: int = int(d["pesos"]) - pesos_prev
 		if g_p > 0:
 			mundo.lanzar_texto_flotante(Vector2i(5, 1), "+$R %d" % g_p, COLOR_RESALTADO)
+			mundo.lanzar_particulas(Vector2i(5, 1), "moneda")
 
 	var est_actual: String = str(d["regiones"]["estacion"])
 	var clima_actual: String = str(d["eventos"]["clima"])
@@ -2314,7 +2367,9 @@ func actualizar() -> void:
 			registro_hito6.resumen_texto(),
 			SistemaLogros.resumen_compacto(modelo.d),
 			SistemaLogros.resumen_patrimonio(modelo),
-			SistemaFauna.resumen_libreta(modelo.d.get("libreta_fauna", {}))
+			SistemaFauna.resumen_libreta(modelo.d.get("libreta_fauna", {})),
+			SistemaLogros.evaluar(modelo.d)["cumplidos"],
+			modelo.d.get("libreta_fauna", {})
 		)
 
 	_verificar_logros_nuevos()

@@ -22,7 +22,12 @@ var movimiento_reducido: bool = false
 var volumen_pct: int = 70
 var _confirmando_nueva: bool = false
 var _confirmando_restaurar: bool = false
+var modo_chacra_viva: bool = true
 
+var fondo_portada: TextureRect
+var velo_vivo: ColorRect
+var placa_titulo: PanelContainer
+var btn_vista_menu: Button
 var btn_continuar: Button
 var btn_nueva: Button
 var btn_ajustes: Button
@@ -38,27 +43,103 @@ func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	mouse_filter = Control.MOUSE_FILTER_STOP
 
-	var fondo := TextureRect.new()
-	fondo.name = "PortadaFondo"
+	fondo_portada = TextureRect.new()
+	fondo_portada.name = "PortadaFondo"
 	if ResourceLoader.exists("res://portada.png"):
-		fondo.texture = load("res://portada.png")
-	fondo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	fondo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	fondo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(fondo)
+		fondo_portada.texture = load("res://portada.png")
+	fondo_portada.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	fondo_portada.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	fondo_portada.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	fondo_portada.visible = not modo_chacra_viva
+	add_child(fondo_portada)
+
+	# Velo cálido sutil sobre la chacra viva (Nivel 5/5 · Menú Showcase)
+	velo_vivo = ColorRect.new()
+	velo_vivo.name = "VeloChacraViva"
+	velo_vivo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	velo_vivo.color = Color(0.08, 0.10, 0.12, 0.28)
+	velo_vivo.visible = modo_chacra_viva
+	add_child(velo_vivo)
+
+	# Placa de título artesanal con escudo pixel art oficial (64x64)
+	placa_titulo = PanelContainer.new()
+	placa_titulo.name = "PlacaTituloShowcase"
+	placa_titulo.anchor_left = 0.5
+	placa_titulo.anchor_top = 0.03
+	placa_titulo.anchor_right = 0.5
+	placa_titulo.anchor_bottom = 0.03
+	placa_titulo.offset_left = -270.0
+	placa_titulo.offset_top = 0.0
+	placa_titulo.offset_right = 270.0
+	placa_titulo.offset_bottom = 104.0
+	placa_titulo.visible = modo_chacra_viva
+	placa_titulo.add_theme_stylebox_override("panel", _estilo(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.90), COLOR_RESALTADO, 14))
+	add_child(placa_titulo)
+
+	var hb_tit := HBoxContainer.new()
+	hb_tit.alignment = BoxContainer.ALIGNMENT_CENTER
+	hb_tit.add_theme_constant_override("separation", 16)
+	placa_titulo.add_child(hb_tit)
+
+	if ResourceLoader.exists("res://assets/sprites/emblem_valley.png"):
+		var esc_tr := TextureRect.new()
+		esc_tr.name = "EscudoValle"
+		esc_tr.texture = load("res://assets/sprites/emblem_valley.png")
+		esc_tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		esc_tr.custom_minimum_size = Vector2(72.0, 72.0)
+		esc_tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		esc_tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		esc_tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb_tit.add_child(esc_tr)
+
+	var vb_tit := VBoxContainer.new()
+	vb_tit.alignment = BoxContainer.ALIGNMENT_CENTER
+	vb_tit.add_theme_constant_override("separation", 4)
+	hb_tit.add_child(vb_tit)
+
+	var lbl_tit := Label.new()
+	lbl_tit.text = "ENTRE ACEQUIAS"
+	lbl_tit.add_theme_font_size_override("font_size", 32)
+	lbl_tit.add_theme_color_override("font_color", COLOR_RESALTADO)
+	vb_tit.add_child(lbl_tit)
+
+	var lbl_sub := Label.new()
+	lbl_sub.text = "Alto Valle de Río Negro · La Vuelta · Gestión rural sin apuros"
+	lbl_sub.add_theme_font_size_override("font_size", 13)
+	lbl_sub.add_theme_color_override("font_color", COLOR_CREMA)
+	vb_tit.add_child(lbl_sub)
+
+	# Botón discreto para alternar entre Chacra viva y Portada ilustrada
+	btn_vista_menu = Button.new()
+	btn_vista_menu.name = "BtnVistaMenu"
+	btn_vista_menu.anchor_left = 1.0
+	btn_vista_menu.anchor_top = 0.0
+	btn_vista_menu.anchor_right = 1.0
+	btn_vista_menu.anchor_bottom = 0.0
+	btn_vista_menu.offset_left = -204.0
+	btn_vista_menu.offset_top = 14.0
+	btn_vista_menu.offset_right = -14.0
+	btn_vista_menu.offset_bottom = 44.0
+	btn_vista_menu.text = "Ver portada ilustrada"
+	btn_vista_menu.add_theme_font_size_override("font_size", 12)
+	btn_vista_menu.add_theme_color_override("font_color", COLOR_CREMA)
+	btn_vista_menu.add_theme_stylebox_override("normal", _estilo(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.88), COLOR_RESALTADO, 8))
+	btn_vista_menu.add_theme_stylebox_override("hover", _estilo(COLOR_SELECCION, COLOR_RESALTADO, 8))
+	btn_vista_menu.pressed.connect(alternar_vista_menu)
+	add_child(btn_vista_menu)
 
 	# Contenedor sólido que cubre con holgura la zona de los botones estáticos de portada.png
 	var caja := PanelContainer.new()
 	caja.name = "CajaBotonesMenu"
 	caja.anchor_left = 0.5
-	caja.anchor_top = 0.64
+	caja.anchor_top = 0.60
 	caja.anchor_right = 0.5
-	caja.anchor_bottom = 0.96
+	caja.anchor_bottom = 0.94
 	caja.offset_left = -210.0
 	caja.offset_top = 0.0
 	caja.offset_right = 210.0
 	caja.offset_bottom = 0.0
-	caja.add_theme_stylebox_override("panel", _estilo(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.96), COLOR_RESALTADO, 12))
+	caja.add_theme_stylebox_override("panel", _estilo(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.94), COLOR_RESALTADO, 12))
 	add_child(caja)
 
 	var vbox := VBoxContainer.new()
@@ -88,7 +169,7 @@ func _ready() -> void:
 	lbl_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_aviso.add_theme_font_size_override("font_size", 13)
 	lbl_aviso.add_theme_color_override("font_color", COLOR_RESALTADO)
-	lbl_aviso.text = "La Vuelta · Río Negro · Edición 2.5.0"
+	lbl_aviso.text = "La Vuelta · Río Negro · Edición 2.6.0 Showcase"
 	vbox.add_child(lbl_aviso)
 
 	# Subpanel de Ajustes accesible antes de entrar a la chacra
@@ -135,6 +216,19 @@ func _ready() -> void:
 	btn_restaurar.disabled = true
 	btn_restaurar.pressed.connect(_al_pulsar_restaurar)
 	v_aj.add_child(btn_restaurar)
+
+
+func alternar_vista_menu() -> bool:
+	modo_chacra_viva = not modo_chacra_viva
+	if fondo_portada:
+		fondo_portada.visible = not modo_chacra_viva
+	if velo_vivo:
+		velo_vivo.visible = modo_chacra_viva
+	if placa_titulo:
+		placa_titulo.visible = modo_chacra_viva
+	if btn_vista_menu:
+		btn_vista_menu.text = "Ver portada ilustrada" if modo_chacra_viva else "Ver chacra viva"
+	return modo_chacra_viva
 
 
 func sincronizar_ajustes(escala: float, mov: bool, vol: int) -> void:

@@ -17,6 +17,10 @@ var _lbl_fauna: Label
 var _lbl_logros: Label
 var _lbl_hito6: Label
 var _btn_exportar_h6: Button
+var _medallas_logros: Dictionary = {}
+var _tarjetas_fauna: Dictionary = {}
+var _tex_trofeo_oro: Texture2D
+var _tex_trofeo_gris: Texture2D
 
 
 func _ready() -> void:
@@ -24,11 +28,21 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", _estilo(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.97), COLOR_RESALTADO, 10))
 
 	var raiz := VBoxContainer.new()
-	raiz.add_theme_constant_override("separation", 8)
+	raiz.add_theme_constant_override("separation", 5)
 	add_child(raiz)
 
 	var cab := HBoxContainer.new()
+	cab.add_theme_constant_override("separation", 8)
 	raiz.add_child(cab)
+
+	if ResourceLoader.exists("res://assets/sprites/badge_compass.png"):
+		var ic_c := TextureRect.new()
+		ic_c.texture = load("res://assets/sprites/badge_compass.png")
+		ic_c.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		ic_c.custom_minimum_size = Vector2(22.0, 22.0)
+		ic_c.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		ic_c.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		cab.add_child(ic_c)
 
 	var tit := Label.new()
 	tit.text = "ATAJOS, LOGROS DEL VALLE Y DIARIO DE LA CHACRA"
@@ -84,12 +98,68 @@ func _ready() -> void:
 	_lbl_fauna.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	raiz.add_child(_lbl_fauna)
 
+	# Nivel 5/5: Tarjetas visuales de la Libreta de Fauna (sprite real iluminado al avistar o silueta)
+	var fila_fauna := HBoxContainer.new()
+	fila_fauna.name = "TarjetasFaunaVisual"
+	fila_fauna.add_theme_constant_override("separation", 8)
+	raiz.add_child(fila_fauna)
+	for esp in SistemaFauna.ESPECIES:
+		var eid: String = str(esp["id"])
+		var cf := PanelContainer.new()
+		cf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cf.add_theme_stylebox_override("panel", _estilo(Color("1c1e22"), Color("4a616e"), 6))
+		fila_fauna.add_child(cf)
+		var hbf := HBoxContainer.new()
+		hbf.add_theme_constant_override("separation", 6)
+		cf.add_child(hbf)
+		var tr_f := TextureRect.new()
+		tr_f.name = "SprFauna_" + eid
+		var rf: String = "res://assets/sprites/fauna_%s.png" % eid
+		if ResourceLoader.exists(rf):
+			tr_f.texture = load(rf)
+		tr_f.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr_f.custom_minimum_size = Vector2(28.0, 28.0)
+		tr_f.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr_f.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr_f.modulate = Color(0.18, 0.20, 0.24, 0.85)
+		hbf.add_child(tr_f)
+		var lf := Label.new()
+		lf.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lf.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lf.add_theme_font_size_override("font_size", 11)
+		lf.add_theme_color_override("font_color", Color("9aa3ad"))
+		lf.text = "%s · Pendiente" % str(esp["nombre"])
+		hbf.add_child(lf)
+		_tarjetas_fauna[eid] = {"sprite": tr_f, "label": lf, "panel": cf, "nombre": str(esp["nombre"])}
+
 	_lbl_logros = Label.new()
 	_lbl_logros.text = "LOGROS DEL VALLE (0/10)"
 	_lbl_logros.add_theme_font_size_override("font_size", 12)
 	_lbl_logros.add_theme_color_override("font_color", COLOR_CREMA)
 	_lbl_logros.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	raiz.add_child(_lbl_logros)
+
+	# Nivel 5/5: Vitrina visual de los 10 Logros del Valle con medallas pixel art 22x22
+	if ResourceLoader.exists("res://assets/sprites/badge_trophy_gold.png"):
+		_tex_trofeo_oro = load("res://assets/sprites/badge_trophy_gold.png")
+	if ResourceLoader.exists("res://assets/sprites/badge_trophy_locked.png"):
+		_tex_trofeo_gris = load("res://assets/sprites/badge_trophy_locked.png")
+	var fila_logros := HBoxContainer.new()
+	fila_logros.name = "VitrinaLogrosVisual"
+	fila_logros.add_theme_constant_override("separation", 6)
+	raiz.add_child(fila_logros)
+	for def_l in SistemaLogros.DEFINICIONES:
+		var lid: String = str(def_l["id"])
+		var tr_l := TextureRect.new()
+		tr_l.name = "Medalla_" + lid
+		tr_l.texture = _tex_trofeo_gris
+		tr_l.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr_l.custom_minimum_size = Vector2(22.0, 22.0)
+		tr_l.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr_l.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr_l.tooltip_text = "%s: %s" % [str(def_l["titulo"]), str(def_l.get("descripcion", ""))]
+		fila_logros.add_child(tr_l)
+		_medallas_logros[lid] = tr_l
 
 	raiz.add_child(HSeparator.new())
 
@@ -110,7 +180,7 @@ func _ready() -> void:
 	fila_h6.add_child(_btn_exportar_h6)
 
 
-func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros: String = "", resumen_pat: String = "", resumen_fauna: String = "") -> void:
+func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros: String = "", resumen_pat: String = "", resumen_fauna: String = "", cumplidos_logros: Dictionary = {}, libreta_fauna_dict: Dictionary = {}) -> void:
 	if _lbl_diario == null:
 		return
 	if entradas.is_empty():
@@ -126,6 +196,18 @@ func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros:
 		_lbl_logros.text = resumen_logros
 	if _lbl_hito6 != null and not resumen_h6.is_empty():
 		_lbl_hito6.text = resumen_h6
+	for lid in _medallas_logros:
+		var tr_m: TextureRect = _medallas_logros[lid]
+		var ok_l: bool = bool(cumplidos_logros.get(lid, false))
+		tr_m.texture = _tex_trofeo_oro if ok_l else _tex_trofeo_gris
+		tr_m.modulate = Color.WHITE if ok_l else Color(0.70, 0.72, 0.76, 0.78)
+	for eid in _tarjetas_fauna:
+		var tf: Dictionary = _tarjetas_fauna[eid]
+		var visto: bool = bool(libreta_fauna_dict.get(eid, false))
+		(tf["sprite"] as TextureRect).modulate = Color.WHITE if visto else Color(0.18, 0.20, 0.24, 0.85)
+		var lbl_f: Label = tf["label"]
+		lbl_f.text = "%s · ★ Avistado" % str(tf["nombre"]) if visto else "%s · Pendiente" % str(tf["nombre"])
+		lbl_f.add_theme_color_override("font_color", Color("7dffb8") if visto else Color("9aa3ad"))
 
 
 func _boton(texto: String, ancho_min: float) -> Button:
