@@ -131,6 +131,7 @@ var estado_vista: Dictionary = {
 	"libreta_fauna": {},
 	"agro_compostera": false,
 	"agro_colmenar": false,
+	"equipo_visibles": [],
 }
 
 
@@ -154,6 +155,7 @@ func _cargar_sprites() -> void:
 		"apple_tree_primavera", "apple_tree_verano", "apple_tree_otono", "apple_tree_invierno",
 		"crop_wheat_1", "crop_wheat_2", "crop_wheat_3", "crop_pea", "crop_sunflower", "crop_pumpkin",
 		"house_base", "house_roof", "shed", "cistern", "coop_hens", "oven_idle", "oven_lit", "worker_luz",
+		"worker_malena", "worker_ramiro", "worker_nadia",
 		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno", "tractor",
 		"windmill_base", "composter", "apiary", "sign_post", "fauna_tero", "fauna_hornero", "fauna_choique",
 	]
@@ -436,6 +438,7 @@ func _draw() -> void:
 	_dibujar_instalaciones_agro()
 	_dibujar_cartel_entrada()
 	_dibujar_fauna_silvestre()
+	_dibujar_equipo_chacra()
 	_dibujar_vinculo_luz()
 	_dibujar_preview_construccion()
 	_dibujar_hover_y_seleccion()
@@ -1360,6 +1363,43 @@ func _dibujar_fauna_silvestre() -> void:
 		var marca_col: Color = Color("7dffb8") if avistado else COLOR_RESALTADO
 		var pulso_f: float = 1.0 if (movimiento_reducido or avistado) else (0.75 + 0.25 * sin(t_f * 4.0))
 		draw_circle(c + Vector2(0.0, -38.0 if eid == "hornero" else -24.0), 3.0 * pulso_f, marca_col)
+
+
+func _dibujar_equipo_chacra() -> void:
+	# Nivel 4/5: integrantes del equipo visibles y animados en la chacra (Malena, Ramiro, Nadia)
+	var lista: Array = estado_vista.get("equipo_visibles", [])
+	if lista.is_empty():
+		return
+	var t_e: float = 0.0 if movimiento_reducido else anim_tiempo
+	var puestos: Dictionary = {
+		"malena": Vector2i(4, 7),
+		"ramiro": Vector2i(6, 3),
+		"nadia": Vector2i(3, 3),
+	}
+	for item in lista:
+		var tid: String = str(item.get("id", ""))
+		if not puestos.has(tid):
+			continue
+		var cel: Vector2i = puestos[tid]
+		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
+			continue
+		var tex_w := _spr("worker_" + tid)
+		if not tex_w:
+			continue
+		var c: Vector2 = _cm(cel)
+		var fase_id: float = 0.0 if tid == "malena" else (2.1 if tid == "ramiro" else 4.2)
+		var dx: float = 0.0 if movimiento_reducido else sin(t_e * 1.4 + fase_id) * 6.0
+		var dy: float = 0.0 if movimiento_reducido else -absf(cos(t_e * 2.8 + fase_id)) * 1.6
+		var pos_w: Vector2 = c + Vector2(dx, dy)
+		_dibujar_sombra_proyectada(pos_w + Vector2(0.0, 2.0), 11.0, 4.8)
+		draw_texture(tex_w, pos_w - Vector2(24.0, 56.0))
+		if bool(item.get("feliz", false)):
+			var bp: float = 0.0 if movimiento_reducido else sin(t_e * 3.0 + fase_id) * 1.5
+			draw_circle(pos_w + Vector2(10.0, -52.0 + bp), 2.2, COLOR_RESALTADO)
+		if _celda_en_foco(cel):
+			var nom_w: String = str(item.get("nombre", tid.capitalize()))
+			var of_w: String = str(item.get("oficio", ""))
+			_dibujar_etiqueta_mundo(pos_w + Vector2(0.0, -58.0), "%s · %s" % [nom_w, of_w], COLOR_CREMA)
 
 
 func _dibujar_vinculo_luz() -> void:

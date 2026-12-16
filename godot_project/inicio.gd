@@ -9,6 +9,9 @@ var lbl_hud_pesos: Label = Label.new()
 var lbl_hud_agua: Label = Label.new()
 var lbl_hud_galpon: Label = Label.new()
 var btn_luz_hud: Button = null
+var ico_estacion_hud: TextureRect = null
+var retrato_hud: TextureRect = null
+var capa_atmosfera: ColorRect = null
 var _iconos_hud: Dictionary = {}
 var ficha_seleccion: Label = Label.new()
 var prevision_label: Label = Label.new()
@@ -140,6 +143,18 @@ func _construir_interfaz() -> void:
 	interfaz.add_child(hud)
 	contenedor_hud_principal = hud
 
+	# Nivel 4/5: Capa atmosferica 2D con shader GLSL Web-safe (god-rays + vineta calida, debajo del HUD)
+	capa_atmosfera = ColorRect.new()
+	capa_atmosfera.name = "CapaAtmosfera"
+	capa_atmosfera.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	capa_atmosfera.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	capa_atmosfera.color = Color(1.0, 1.0, 1.0, 0.0)
+	if ResourceLoader.exists("res://assets/shaders/luz_valle.gdshader"):
+		var mat_atm := ShaderMaterial.new()
+		mat_atm.shader = load("res://assets/shaders/luz_valle.gdshader")
+		capa_atmosfera.material = mat_atm
+	hud.add_child(capa_atmosfera)
+
 	# Barra superior
 	var barra_sup := PanelContainer.new()
 	barra_sup.name = "BarraSuperior"
@@ -160,9 +175,11 @@ func _construir_interfaz() -> void:
 	hbox_sup.mouse_filter = Control.MOUSE_FILTER_PASS
 	barra_sup.add_child(hbox_sup)
 
-	var ico_flor := _crear_icono_rect("icon_blossom", 22.0)
-	if ico_flor:
-		hbox_sup.add_child(ico_flor)
+	ico_estacion_hud = _crear_icono_rect("icon_spring", 22.0)
+	if ico_estacion_hud == null:
+		ico_estacion_hud = _crear_icono_rect("icon_blossom", 22.0)
+	if ico_estacion_hud:
+		hbox_sup.add_child(ico_estacion_hud)
 
 	encabezado_izq.text = "LA VUELTA  ·  Primavera"
 	encabezado_izq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -420,6 +437,21 @@ func _construir_interfaz() -> void:
 	hbox_inf.add_theme_constant_override("separation", 14)
 	hbox_inf.mouse_filter = Control.MOUSE_FILTER_PASS
 	panel_inf.add_child(hbox_inf)
+
+	# Nivel 4/5: Retrato pixel art contextual del protagonista / equipo en el panel inferior
+	var marco_ret := PanelContainer.new()
+	marco_ret.name = "MarcoRetratoHud"
+	marco_ret.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var st_ret := _crear_estilo_panel(Color("1a1b1f"), COLOR_RESALTADO, 8, 2)
+	st_ret.content_margin_left = 4.0
+	st_ret.content_margin_right = 4.0
+	st_ret.content_margin_top = 4.0
+	st_ret.content_margin_bottom = 4.0
+	marco_ret.add_theme_stylebox_override("panel", st_ret)
+	retrato_hud = _crear_icono_rect("portrait_granjero", 56.0)
+	if retrato_hud:
+		marco_ret.add_child(retrato_hud)
+		hbox_inf.add_child(marco_ret)
 
 	var col_info := VBoxContainer.new()
 	col_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -1228,6 +1260,7 @@ func aplicar_ajustes(escala_ui: float, mov_reducido: bool, volumen_pct: int = 70
 		mundo.movimiento_reducido = mov_reducido
 		if mundo.protagonista:
 			mundo.protagonista.movimiento_reducido = mov_reducido
+	_sincronizar_atmosfera_shader()
 	if franja:
 		franja.movimiento_reducido = mov_reducido
 	var factor: float = escala_ui_actual
@@ -1471,12 +1504,42 @@ func mostrar_toast(texto: String, duracion: float = 3.5) -> void:
 	panel_toast.visible = true
 
 
+func _sincronizar_atmosfera_shader() -> void:
+	if capa_atmosfera == null or not (capa_atmosfera.material is ShaderMaterial) or mundo == null:
+		return
+	var mat: ShaderMaterial = capa_atmosfera.material
+	var vel: float = 0.0 if movimiento_reducido_actual else 0.35
+	mat.set_shader_parameter("velocidad_anim", vel)
+	match mundo.franja_horaria:
+		"manana":
+			mat.set_shader_parameter("color_rayo", Color(1.0, 0.94, 0.78, 1.0))
+			mat.set_shader_parameter("intensidad_rayo", 0.14)
+			mat.set_shader_parameter("fuerza_vineta", 0.16)
+			mat.set_shader_parameter("color_vineta", Color(0.10, 0.12, 0.14, 1.0))
+		"atardecer":
+			mat.set_shader_parameter("color_rayo", Color(1.0, 0.74, 0.34, 1.0))
+			mat.set_shader_parameter("intensidad_rayo", 0.22)
+			mat.set_shader_parameter("fuerza_vineta", 0.24)
+			mat.set_shader_parameter("color_vineta", Color(0.16, 0.08, 0.10, 1.0))
+		"noche":
+			mat.set_shader_parameter("color_rayo", Color(0.58, 0.76, 1.0, 1.0))
+			mat.set_shader_parameter("intensidad_rayo", 0.05)
+			mat.set_shader_parameter("fuerza_vineta", 0.34)
+			mat.set_shader_parameter("color_vineta", Color(0.03, 0.05, 0.12, 1.0))
+		_:
+			mat.set_shader_parameter("color_rayo", Color(1.0, 0.97, 0.85, 1.0))
+			mat.set_shader_parameter("intensidad_rayo", 0.10)
+			mat.set_shader_parameter("fuerza_vineta", 0.15)
+			mat.set_shader_parameter("color_vineta", Color(0.08, 0.12, 0.10, 1.0))
+
+
 func _actualizar_boton_luz_hud() -> void:
 	if btn_luz_hud == null or mundo == null:
 		return
 	var pref: Dictionary = {"manana": "🌤 ", "mediodia": "☀ ", "atardecer": "🌅 ", "noche": "🌙 "}
 	var nom: String = str(Terreno.NOMBRES_FRANJA.get(mundo.franja_horaria, "Mediodía"))
 	btn_luz_hud.text = str(pref.get(mundo.franja_horaria, "☀ ")) + nom
+	_sincronizar_atmosfera_shader()
 
 
 func ciclar_luz_dia() -> String:
@@ -1975,6 +2038,21 @@ func _actualizar_ficha_seleccion() -> void:
 	if botones.has("mover"):
 		var movible: bool = (seleccion_actual == "gallinero" and modelo.tiene_edificio("gallinero") and not bool(d["gallinero_orden"]["activo"])) or (seleccion_actual == "horno" and modelo.tiene_edificio("horno") and not bool(d["horno_orden"]["activo"]))
 		botones["mover"].visible = movible
+	if retrato_hud:
+		var clave_ret: String = "portrait_granjero"
+		if bool(d["luz"]) and (seleccion_actual == "parcela_activa" or seleccion_actual == "parcela_2" or seleccion_actual == "molino"):
+			clave_ret = "portrait_luz"
+		elif seleccion_actual == "molino" or seleccion_actual == "horno":
+			clave_ret = "portrait_ramiro"
+		elif seleccion_actual == "galpon":
+			clave_ret = "portrait_nadia"
+		elif seleccion_actual == "parcela_2":
+			var t_mal: Dictionary = d.get("equipo", {}).get("trabajadores", {}).get("malena", {})
+			if int(t_mal.get("servicios_totales", 0)) > 0:
+				clave_ret = "portrait_malena"
+		var tex_r := _cargar_icono_hud(clave_ret)
+		if tex_r:
+			retrato_hud.texture = tex_r
 
 
 func actualizar() -> void:
@@ -2002,6 +2080,11 @@ func actualizar() -> void:
 	var suf_clima: String = "" if clima_actual == "despejado" else ("  ·  " + str(SistemaEventos.NOMBRES_CLIMA.get(clima_actual, clima_actual)))
 	var nombre_ch: String = str(d.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO))
 	encabezado_izq.text = "%s  ·  %s%s" % [nombre_ch.to_upper(), str(SistemaRegiones.NOMBRES_ESTACION.get(est_actual, "Primavera")), suf_clima]
+	if ico_estacion_hud:
+		var mapa_est_ico: Dictionary = {"primavera": "icon_spring", "verano": "icon_summer", "otono": "icon_autumn", "invierno": "icon_winter"}
+		var tex_est := _cargar_icono_hud(str(mapa_est_ico.get(est_actual, "icon_spring")))
+		if tex_est:
+			ico_estacion_hud.texture = tex_est
 	if mundo and mundo.estacion_actual != est_actual:
 		mundo.configurar_estacion(est_actual)
 	if mundo and mundo.clima_actual != clima_actual:
@@ -2172,6 +2255,18 @@ func actualizar() -> void:
 				var def_m: Dictionary = modelo.catalogo.obtener("machinery", str(eq_id))
 				var nom_base: String = str(def_m.get("name", str(eq_id)))
 				nom_maq = "%s (%d/10)" % [nom_base, int(eq_d.get("usos_desde_revision", 0))]
+		var eq_visibles: Array = []
+		var trabs_eq: Dictionary = d.get("equipo", {}).get("trabajadores", {})
+		for tid_v in ["malena", "ramiro", "nadia"]:
+			var tv: Dictionary = trabs_eq.get(tid_v, {})
+			if int(tv.get("servicios_totales", 0)) > 0 or int(tv.get("descanso_fin", 0)) > reloj:
+				var def_v: Dictionary = SistemaEquipo.obtener_definicion(tid_v)
+				eq_visibles.append({
+					"id": tid_v,
+					"nombre": str(def_v.get("nombre", tid_v.capitalize())),
+					"oficio": str(def_v.get("oficio", "")),
+					"feliz": bool(tv.get("felicidad_alta", false)),
+				})
 		mundo.actualizar_estado({
 			"cosecha_activa": alguna_activa,
 			"cosecha_progreso": _calcular_progreso_parcela(d["parcelas"][0]),
@@ -2200,6 +2295,7 @@ func actualizar() -> void:
 			"libreta_fauna": d.get("libreta_fauna", {}),
 			"agro_compostera": bool(d["agro"]["compostera"]),
 			"agro_colmenar": bool(d["agro"]["colmenar"]),
+			"equipo_visibles": eq_visibles,
 		})
 
 	if panel_taller and panel_taller.visible:

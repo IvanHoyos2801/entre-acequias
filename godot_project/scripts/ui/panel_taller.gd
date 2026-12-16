@@ -28,6 +28,7 @@ var _lbl_feedback: Label
 var _tabs: TabContainer
 var _botones: Dictionary = {}
 var _ofertas_ids: Array[String] = []
+var _tarjetas_equipo: Dictionary = {}
 
 
 func _ready() -> void:
@@ -245,7 +246,43 @@ func _construir_tab_equipo(tabs: TabContainer) -> void:
 	box.add_theme_constant_override("separation", 6)
 	tabs.add_child(box)
 
+	# Nivel 4/5: Galería de 4 tarjetas con retratos pixel art 44x44 (Luz, Malena, Ramiro, Nadia)
+	var fila_ret := HBoxContainer.new()
+	fila_ret.name = "GaleriaRetratosEquipo"
+	fila_ret.add_theme_constant_override("separation", 8)
+	box.add_child(fila_ret)
+	for def_t in SistemaEquipo.DEFINICIONES:
+		var tid: String = str(def_t["id"])
+		var card := PanelContainer.new()
+		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		card.add_theme_stylebox_override("panel", _estilo(Color("1c1e22"), Color("6e5d40"), 7))
+		fila_ret.add_child(card)
+		var hb_c := HBoxContainer.new()
+		hb_c.add_theme_constant_override("separation", 8)
+		card.add_child(hb_c)
+		var ruta_p: String = "res://assets/sprites/portrait_%s.png" % tid
+		var tr_p := TextureRect.new()
+		tr_p.name = "Retrato_" + tid
+		if ResourceLoader.exists(ruta_p):
+			tr_p.texture = load(ruta_p)
+		tr_p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		tr_p.custom_minimum_size = Vector2(44.0, 44.0)
+		tr_p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		tr_p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		tr_p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		hb_c.add_child(tr_p)
+		var lbl_c := Label.new()
+		lbl_c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lbl_c.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		lbl_c.add_theme_font_size_override("font_size", 11)
+		lbl_c.add_theme_color_override("font_color", COLOR_CREMA)
+		lbl_c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		lbl_c.text = "%s\n%s" % [str(def_t["nombre"]).split(" ")[0], str(def_t["oficio"])]
+		hb_c.add_child(lbl_c)
+		_tarjetas_equipo[tid] = {"retrato": tr_p, "label": lbl_c}
+
 	_lbl_equipo = _etiqueta()
+	_lbl_equipo.add_theme_font_size_override("font_size", 11)
 	box.add_child(_lbl_equipo)
 
 	var g := GridContainer.new()
@@ -384,6 +421,9 @@ func refrescar(mod, parcela_idx: int) -> void:
 		var feliz: String = " ★Feliz" if bool(tr["felicidad_alta"]) else ""
 		var pan_t: String = " [Pan 20m]" if bool(tr["pan_reservado"]) else ""
 		lineas_eq.append("%s (%s · $R %d): %s%s%s" % [str(def_t["nombre"]), str(def_t["oficio"]), int(def_t["jornal"]), est_t, pan_t, feliz])
+		if _tarjetas_equipo.has(tid):
+			var lbl_card: Label = _tarjetas_equipo[tid]["label"]
+			lbl_card.text = "%s ($R %d)\n%s%s%s" % [str(def_t["nombre"]).split(" ")[0], int(def_t["jornal"]), est_t, pan_t, feliz]
 	if bool(eq.get("foto_club_tablon", false)):
 		lineas_eq.append("★ Foto del equipo del club colgada en el tablón de la casa.")
 	_lbl_equipo.text = "\n".join(lineas_eq)

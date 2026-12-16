@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 2.4.0 (Upgrades Visuales Nivel 2 y Nivel 3 de 5 · 73 Sprites PNG con Dithering Bayer, Monte Frutal Estacional, Sombras Direccionales, Horizonte Patagónico, Juncos/Props y HUD con 10 Íconos Pixel Art · 33 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 2.5.0 (Upgrade Visual Nivel 4 de 5 · Shaders 2D Web-Safe de God-Rays y Brisa, 85 Sprites PNG, Equipo Animado en Chacra, 5 Retratos Pixel Art en HUD/Taller y Emblemas Estacionales · 34 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

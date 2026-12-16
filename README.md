@@ -4,7 +4,7 @@
 
 **Entre Acequias** es un videojuego rural argentino de gestión agropecuaria en pixel art isométrico (`2:1`), ambientado en **La Vuelta** (Alto Valle de Río Negro) y expandido hacia las seis regiones productivas de Argentina. Desarrollado en **Godot 4.7.2** (GDScript) + **Python 3** estándar (simulaciones económicas, verificación automatizada y servidor D2 aislado).
 
-## Características principales (v2.4.0 · Upgrade Visual Nivel 3 de 5)
+## Características principales (v2.5.0 · Upgrade Visual Nivel 4 de 5)
 
 - **Chacra en tiempo real con progreso offline exacto** (`EA-001` a `EA-021`):
   - Grilla isométrica `12×12`, cámara con zoom entero (`1×/2×/3×`), **giro de vista en 90° (`Q`/`G` y `↶`/`↷`)**, seguimiento con doble clic, reubicación gratuita de edificios libres (**Mover**) y protagonista personalizable (nombre, camisa y sombrero) con navegación BFS.
@@ -16,7 +16,7 @@
   - Suelos (`franco`, `arenoso`, `arcilloso`), **Compostera**, **Colmenar** (`+1 girasol`), **Vivero** (semilla seleccionada), ahorro por lluvia, salud vegetal, **Cartel personalizable** y **Libreta de Fauna Silvestre** (`tero`, `hornero`, `choique` sin captura).
 - **6 Regiones Productivas de Argentina y 4 Estaciones Australes**:
   - Valle de los Sauces, Pampa húmeda (Tambo Holando en Colonia La Espiga), Patagonia (Puesto La Jarilla), Cuyo (Vista del Parral), Litoral (Puerto Lapacho) y Noroeste (Quebrada del Molle).
-  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con **73 sprites pixel art artesanales con hue-shifting y dithering Bayer 2×2** (prado continuo sin costuras, alameda de álamos, monte frutal de manzanos/perales estacionales, compuerta con espuma, juncos en acequia con reflejos dinámicos por hora, casa con parra/mate/bici, leña, fardos, bebedero, sombras direccionales, horizonte de bardas patagónicas, 10 íconos pixel art para el HUD y fauna del valle) y **13 pistas WAV** (guitarra criolla por estación, acequia, canto de ave y lluvia mansa).
+  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con **85 sprites pixel art artesanales con hue-shifting y dithering Bayer 2×2** (prado continuo sin costuras, alameda de álamos, monte frutal estacional, compuerta y juncos con reflejos dinámicos, casa con parra/mate/bici, leña, fardos, bebedero, equipo animado en la chacra, **5 retratos pixel art** en HUD/Taller, 14 íconos/emblemas HUD y **shaders 2D Web-safe** de haces solares y viñeta) y **13 pistas WAV**.
 - **Eventos del Valle, Clima Dinámico y Cuaderno de Logros**:
   - **Fiesta de la Acequia** (`7 días`, 3 hitos únicos y medalla del valle), **Copa Nacional de Productores** (`24 h` con récord), selector de clima (`Despejado`, `Brisa`, `Lluvia mansa`, `Helada suave`) y **10 Logros del Valle**.
   - **Guía Interactiva 1/5..5/5**, persistencia independiente de ajustes (`100%/125%/150%`, `movimiento_reducido`, volumen), **restauración segura de respaldo `.bak`** y registrador local offline del Hito 6.
@@ -35,7 +35,7 @@
 python3 tests/verify.py
 ```
 
-Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + Auth PBKDF2 + Remates + Contratistas`) y las **33 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
+Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + Auth PBKDF2 + Remates + Contratistas`) y las **34 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
 
 ## Servidor D2 y Empaquetado Release
 

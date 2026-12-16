@@ -1094,6 +1094,189 @@ def gen_nivel3_valle_y_ui() -> None:
     imk.save("icon_market.png")
 
 
+def gen_nivel4_equipo_y_retratos() -> None:
+    # --- Nivel 4/5: 3 trabajadores de cuerpo entero (48x64), 5 retratos (48x48) y 4 emblemas estacionales (20x20) ---
+    out = hex_rgba("2b1e16")
+
+    def _trabajador(nombre: str, camisa1: str, camisa2: str, pant1: str, pant2: str, sombrero: str, pelo: str, accesorio: str) -> None:
+        w = Canvas(48, 64)
+        w.ellipse(24, 59, 9, 4, (18, 28, 38, 76))
+        # Botas
+        w.rect(17, 52, 6, 8, out)
+        w.rect(18, 53, 4, 6, hex_rgba("5e3a20"))
+        w.rect(25, 52, 6, 8, out)
+        w.rect(26, 53, 4, 6, hex_rgba("4a2d18"))
+        # Pantalón / pollera de campo
+        w.rect(17, 39, 14, 14, out)
+        w.rect(18, 40, 6, 12, hex_rgba(pant1))
+        w.rect(24, 40, 6, 12, hex_rgba(pant2))
+        # Torso + delantal / chaleco
+        w.rect(16, 26, 16, 14, out)
+        w.rect(17, 27, 8, 12, hex_rgba(camisa1))
+        w.rect(25, 27, 6, 12, hex_rgba(camisa2))
+        if accesorio == "delantal_verde":
+            w.rect(19, 30, 10, 13, hex_rgba("4c8738"))
+            w.rect(20, 31, 8, 11, hex_rgba("69ad4c"))
+            # Regadera metálica en mano derecha
+            w.rect(32, 34, 6, 5, hex_rgba("8aa0ad"))
+            w.line(37, 36, 40, 33, hex_rgba("b8ccd6"))
+        elif accesorio == "delantal_harina":
+            w.rect(19, 29, 10, 14, hex_rgba("f5ebd6"))
+            w.rect(20, 30, 8, 12, hex_rgba("fff9eb"))
+            # Pala de panadero
+            w.line(33, 24, 33, 48, hex_rgba("8a5a32"))
+            w.rect(31, 20, 5, 5, hex_rgba("cfa068"))
+        elif accesorio == "chaleco_flete":
+            w.rect(17, 27, 4, 11, hex_rgba("b8442a"))
+            w.rect(27, 27, 4, 11, hex_rgba("8f321d"))
+            # Cajoncito en brazos
+            w.rect(14, 34, 10, 7, hex_rgba("a67142"))
+            w.rect(15, 35, 8, 5, hex_rgba("cfa068"))
+        # Brazos
+        w.rect(12, 27, 5, 10, out)
+        w.rect(13, 28, 3, 8, hex_rgba(camisa1))
+        w.rect(31, 27, 5, 10, out)
+        w.rect(32, 28, 3, 8, hex_rgba(camisa2))
+        # Cabeza con sombreado cálido
+        w.rect(17, 13, 14, 14, out)
+        w.rect(18, 14, 12, 12, hex_rgba("f2c29b"))
+        w.rect(26, 14, 4, 12, hex_rgba("db9f76"))
+        # Pelo y ojos
+        w.rect(18, 14, 12, 3, hex_rgba(pelo))
+        w.rect(17, 16, 2, 6, hex_rgba(pelo))
+        w.rect(29, 16, 2, 6, hex_rgba(pelo))
+        w.rect(20, 19, 2, 2, hex_rgba("241a14"))
+        w.rect(26, 19, 2, 2, hex_rgba("241a14"))
+        w.line(22, 23, 25, 23, hex_rgba("b5624a"))
+        # Sombrero / Boina / Gorra
+        if sombrero == "paja":
+            w.rect(12, 12, 24, 3, out)
+            w.rect(13, 13, 22, 2, hex_rgba("f0c467"))
+            w.rect(17, 8, 14, 5, out)
+            w.rect(18, 9, 12, 4, hex_rgba("d9a343"))
+            w.rect(18, 12, 12, 1, hex_rgba("3c822c"))
+        elif sombrero == "boina":
+            w.rect(15, 10, 18, 5, out)
+            w.rect(16, 11, 16, 3, hex_rgba("2e4a6b"))
+            w.rect(18, 10, 11, 2, hex_rgba("4a709c"))
+            w.p(24, 9, hex_rgba("241a14"))
+        elif sombrero == "gorra":
+            w.rect(16, 10, 16, 5, out)
+            w.rect(17, 11, 14, 3, hex_rgba("006b60"))
+            w.rect(24, 13, 10, 2, hex_rgba("004d44"))
+        w.save(nombre)
+
+    _trabajador("worker_malena.png", "e6d5b8", "cfb893", "4b5d73", "394859", "paja", "4f2e1d", "delantal_verde")
+    _trabajador("worker_ramiro.png", "dce6ed", "b8c7d4", "5c4636", "453326", "boina", "594b42", "delantal_harina")
+    _trabajador("worker_nadia.png", "f0c259", "cf9e3a", "384d63", "2a3b4d", "gorra", "2b2019", "chaleco_flete")
+
+    # 5 Retratos pixel art expresivos (48x48) con marco carbón/ámbar estilo RPG cozy
+    def _retrato(nombre: str, fondo1: str, fondo2: str, piel: str, piel_s: str, pelo: str, ropa1: str, ropa2: str, sombrero: str) -> None:
+        r = Canvas(48, 48)
+        # Marco exterior ámbar + fondo degradado con dithering
+        r.rect(0, 0, 48, 48, hex_rgba("302820"))
+        r.rect(1, 1, 46, 46, hex_rgba("d9a03b"))
+        r.rect(2, 2, 44, 44, hex_rgba("1e2229"))
+        r.dither_poly([(3, 3), (44, 3), (44, 44), (3, 44)], hex_rgba(fondo1), hex_rgba(fondo2), 0.35)
+        # Hombros y camisa
+        r.poly([(8, 44), (13, 32), (35, 32), (40, 44)], hex_rgba(ropa1))
+        r.poly([(24, 32), (35, 32), (40, 44), (24, 44)], hex_rgba(ropa2))
+        r.poly([(19, 32), (24, 38), (29, 32)], hex_rgba("fff2d6"))
+        # Cuello y rostro
+        r.rect(20, 28, 8, 6, hex_rgba(piel_s))
+        r.circle(24, 21, 10, out)
+        r.circle(24, 21, 9, hex_rgba(piel))
+        r.poly([(25, 12), (33, 17), (32, 27), (25, 30)], hex_rgba(piel_s))
+        # Pelo
+        r.circle(24, 15, 9, hex_rgba(pelo))
+        r.circle(24, 22, 8, hex_rgba(piel))
+        r.rect(14, 16, 3, 10, hex_rgba(pelo))
+        r.rect(31, 16, 3, 10, hex_rgba(pelo))
+        # Ojos expresivos con brillo + sonrisa amable + rubor suave
+        r.rect(18, 20, 3, 3, hex_rgba("241a14"))
+        r.p(18, 20, hex_rgba("ffffff"))
+        r.rect(27, 20, 3, 3, hex_rgba("241a14"))
+        r.p(27, 20, hex_rgba("ffffff"))
+        r.rect(16, 24, 3, 2, (235, 132, 118, 120))
+        r.rect(29, 24, 3, 2, (235, 132, 118, 120))
+        r.line(21, 26, 27, 26, hex_rgba("9e4b38"))
+        r.p(20, 25, hex_rgba("9e4b38"))
+        r.p(28, 25, hex_rgba("9e4b38"))
+        # Sombrero / Pañuelo característico
+        if sombrero == "paja_roja":
+            r.rect(8, 12, 32, 4, out)
+            r.rect(9, 13, 30, 2, hex_rgba("f0c467"))
+            r.rect(14, 6, 20, 7, out)
+            r.rect(15, 7, 18, 6, hex_rgba("e0aa48"))
+            r.rect(15, 11, 18, 2, hex_rgba("c84b31"))
+        elif sombrero == "panuelo_luz":
+            r.rect(13, 10, 22, 5, hex_rgba("006b60"))
+            r.rect(15, 11, 18, 3, hex_rgba("2aa898"))
+            r.circle(33, 13, 3, hex_rgba("f6b94b"))
+        elif sombrero == "paja_verde":
+            r.rect(9, 12, 30, 4, out)
+            r.rect(10, 13, 28, 2, hex_rgba("ebd083"))
+            r.rect(15, 6, 18, 7, out)
+            r.rect(16, 7, 16, 6, hex_rgba("d9b359"))
+            r.rect(16, 11, 16, 2, hex_rgba("4ca338"))
+        elif sombrero == "boina_azul":
+            r.ellipse(24, 11, 12, 5, out)
+            r.ellipse(24, 11, 11, 4, hex_rgba("2e4a6b"))
+            r.ellipse(22, 10, 8, 2, hex_rgba("4a709c"))
+            r.rect(23, 6, 2, 2, hex_rgba("1d2f45"))
+        elif sombrero == "gorra_verde":
+            r.rect(13, 8, 22, 6, out)
+            r.rect(14, 9, 20, 5, hex_rgba("006b60"))
+            r.rect(22, 12, 16, 3, hex_rgba("004d44"))
+            r.rect(18, 10, 8, 2, hex_rgba("f6b94b"))
+        r.save(nombre)
+
+    _retrato("portrait_granjero.png", "3b6340", "284732", "f2c29b", "db9f76", "593722", "c84b31", "9c3520", "paja_roja")
+    _retrato("portrait_luz.png",      "245c66", "1a414a", "e8b48c", "cc936a", "2b1e18", "f2c852", "c99a2c", "panuelo_luz")
+    _retrato("portrait_malena.png",   "396b38", "264d2a", "f5c9a4", "dba780", "5c341f", "579c42", "3d752e", "paja_verde")
+    _retrato("portrait_ramiro.png",   "5e4936", "423224", "e6b38a", "c99369", "6e6259", "f2e8d5", "d1c4ab", "boina_azul")
+    _retrato("portrait_nadia.png",    "6e4332", "4d2d22", "edb991", "d19870", "241a16", "c85234", "963922", "gorra_verde")
+
+    # 4 Emblemas estacionales pixel art 20x20 para la barra superior y mapa
+    # Primavera: flor rosada-blanca de manzano
+    esp = Canvas(20, 20)
+    esp.line(4, 16, 15, 6, hex_rgba("784d2a"))
+    esp.ellipse(13, 13, 3, 2, hex_rgba("52a338"))
+    for dx, dy in [(0, -3), (3, -1), (2, 3), (-2, 3), (-3, -1)]:
+        esp.circle(10 + dx, 9 + dy, 2, hex_rgba("fff5f7"))
+        esp.p(10 + dx, 9 + dy, hex_rgba("ffc2d1"))
+    esp.circle(10, 9, 2, hex_rgba("f6b94b"))
+    esp.save("icon_spring.png")
+
+    # Verano: sol radiante dorado del Alto Valle
+    esv = Canvas(20, 20)
+    for dx, dy in [(0, -7), (0, 7), (-7, 0), (7, 0), (-5, -5), (5, -5), (-5, 5), (5, 5)]:
+        esv.line(10, 10, 10 + dx, 10 + dy, hex_rgba("f6b94b"))
+    esv.circle(10, 10, 5, hex_rgba("e68a1e"))
+    esv.circle(10, 10, 4, hex_rgba("ffd94a"))
+    esv.circle(9, 9, 2, hex_rgba("fff8c4"))
+    esv.save("icon_summer.png")
+
+    # Otoño: hoja dorada-terracota de álamo
+    eso = Canvas(20, 20)
+    eso.poly([(10, 2), (16, 9), (14, 15), (10, 14), (6, 15), (4, 9)], hex_rgba("c9521e"))
+    eso.poly([(10, 3), (14, 9), (13, 13), (10, 12), (7, 13), (6, 9)], hex_rgba("f09c2b"))
+    eso.line(10, 4, 10, 17, hex_rgba("783214"))
+    eso.line(10, 9, 7, 7, hex_rgba("ffe073"))
+    eso.line(10, 10, 13, 8, hex_rgba("ffe073"))
+    eso.save("icon_autumn.png")
+
+    # Invierno: cristal de escarcha patagónica
+    esi = Canvas(20, 20)
+    for a, b in [((10, 2), (10, 18)), ((2, 10), (18, 10)), ((4, 4), (16, 16)), ((16, 4), (4, 16))]:
+        esi.line(a[0], a[1], b[0], b[1], hex_rgba("76d4f2"))
+    for px, py in [(10, 4), (10, 16), (4, 10), (16, 10)]:
+        esi.circle(px, py, 1, hex_rgba("d6f4ff"))
+    esi.circle(10, 10, 3, hex_rgba("b8f0ff"))
+    esi.p(10, 10, hex_rgba("ffffff"))
+    esi.save("icon_winter.png")
+
+
 if __name__ == "__main__":
     gen_terrenos()
     gen_cultivos()
@@ -1103,4 +1286,5 @@ if __name__ == "__main__":
     gen_v21_artesanales()
     gen_nivel2_flora_e_iconos()
     gen_nivel3_valle_y_ui()
+    gen_nivel4_equipo_y_retratos()
     print("Sprites generados:", len(list(OUT.glob("*.png"))))
