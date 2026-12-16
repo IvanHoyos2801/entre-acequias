@@ -18,11 +18,13 @@ var seleccion_actual: String = "ninguna"
 var parcela_activa_idx: int = 0
 var aviso_guardado: String = ""
 
-# Estado de modo construcción (EA-012)
+# Estado de modo construcción (EA-012) y movimiento libre (v2.1.0)
 var construyendo: bool = false
+var construccion_es_movimiento: bool = false
 var construccion_id: String = "gallinero"
 var construccion_celda: Vector2i = Vector2i(10, 4)
 var construccion_rotacion: int = 0
+var ultima_receta_siembra: String = "trigo"
 var panel_construccion: PanelContainer
 var etiqueta_construccion: Label
 var btn_confirmar_const: Button
@@ -38,6 +40,9 @@ var panel_ayuda: PanelAyudaDiario
 var panel_planificador: PanelPlanificador
 var panel_cartel: PanelContainer
 var input_cartel: LineEdit
+var input_granjero: LineEdit
+var selector_camisa: OptionButton
+var selector_sombrero: OptionButton
 var menu_inicio: MenuInicio
 var audio_valle: AudioValle
 var registro_hito6: RegistroHito6 = RegistroHito6.new()
@@ -87,6 +92,7 @@ func _ready() -> void:
 		mundo.construccion_rotar_solicitada.connect(rotar_preview_construccion)
 		mundo.cartel_pulsado.connect(func() -> void: alternar_panel_cartel(true))
 		mundo.fauna_pulsada.connect(_al_avistar_fauna)
+		mundo.seguir_protagonista_solicitado.connect(func() -> void: mostrar_toast("Siguiendo a %s (mové la cámara para soltar)" % str(modelo.d.get("perfil_granjero", {}).get("nombre", "Granjero"))))
 		if mundo.camara:
 			mundo.camara.zoom_cambiado.connect(_al_cambiar_zoom)
 			_al_cambiar_zoom(mundo.camara.zoom_entero)
@@ -238,21 +244,38 @@ func _construir_interfaz() -> void:
 	hud.add_child(panel_cam)
 
 	var hbox_cam := HBoxContainer.new()
-	hbox_cam.add_theme_constant_override("separation", 6)
+	hbox_cam.add_theme_constant_override("separation", 4)
 	panel_cam.add_child(hbox_cam)
 
 	var btn_franja := Button.new()
 	btn_franja.name = "BtnFranjaLateral"
-	btn_franja.text = "Franja lateral"
-	btn_franja.custom_minimum_size = Vector2(114.0, 26.0)
+	btn_franja.text = "Franja"
+	btn_franja.tooltip_text = "Cambiar a Franja lateral de escritorio (F)"
+	btn_franja.custom_minimum_size = Vector2(68.0, 26.0)
 	btn_franja.pressed.connect(func() -> void: alternar_franja_escritorio(not en_modo_franja))
 	hbox_cam.add_child(btn_franja)
 	botones["franja"] = btn_franja
 
+	var btn_gir_izq := Button.new()
+	btn_gir_izq.name = "BtnGirarIzq"
+	btn_gir_izq.text = "↶"
+	btn_gir_izq.tooltip_text = "Girar vista 90° izquierda (Q)"
+	btn_gir_izq.custom_minimum_size = Vector2(26.0, 26.0)
+	btn_gir_izq.pressed.connect(func() -> void: girar_camara_paso(-1))
+	hbox_cam.add_child(btn_gir_izq)
+
+	var btn_gir_der := Button.new()
+	btn_gir_der.name = "BtnGirarDer"
+	btn_gir_der.text = "↷"
+	btn_gir_der.tooltip_text = "Girar vista 90° derecha (G)"
+	btn_gir_der.custom_minimum_size = Vector2(26.0, 26.0)
+	btn_gir_der.pressed.connect(func() -> void: girar_camara_paso(1))
+	hbox_cam.add_child(btn_gir_der)
+
 	var btn_menos := Button.new()
 	btn_menos.name = "BtnZoomMenos"
 	btn_menos.text = "−"
-	btn_menos.custom_minimum_size = Vector2(30.0, 26.0)
+	btn_menos.custom_minimum_size = Vector2(26.0, 26.0)
 	btn_menos.pressed.connect(func() -> void:
 		if mundo and mundo.camara:
 			mundo.camara.alejar_en_centro()
@@ -260,17 +283,17 @@ func _construir_interfaz() -> void:
 	hbox_cam.add_child(btn_menos)
 
 	etiqueta_zoom.text = "1×"
-	etiqueta_zoom.custom_minimum_size = Vector2(32.0, 26.0)
+	etiqueta_zoom.custom_minimum_size = Vector2(26.0, 26.0)
 	etiqueta_zoom.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	etiqueta_zoom.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	etiqueta_zoom.add_theme_font_size_override("font_size", 15)
+	etiqueta_zoom.add_theme_font_size_override("font_size", 14)
 	etiqueta_zoom.add_theme_color_override("font_color", COLOR_CREMA)
 	hbox_cam.add_child(etiqueta_zoom)
 
 	var btn_mas := Button.new()
 	btn_mas.name = "BtnZoomMas"
 	btn_mas.text = "+"
-	btn_mas.custom_minimum_size = Vector2(30.0, 26.0)
+	btn_mas.custom_minimum_size = Vector2(26.0, 26.0)
 	btn_mas.pressed.connect(func() -> void:
 		if mundo and mundo.camara:
 			mundo.camara.acercar_en_centro()
@@ -291,7 +314,7 @@ func _construir_interfaz() -> void:
 	btn_ayuda.name = "BtnAyuda"
 	btn_ayuda.text = "?"
 	btn_ayuda.tooltip_text = "Atajos de teclado y Diario (F1)"
-	btn_ayuda.custom_minimum_size = Vector2(28.0, 26.0)
+	btn_ayuda.custom_minimum_size = Vector2(26.0, 26.0)
 	btn_ayuda.pressed.connect(func() -> void: alternar_panel_ayuda(not panel_ayuda.visible))
 	hbox_cam.add_child(btn_ayuda)
 	botones["ayuda"] = btn_ayuda
@@ -384,10 +407,25 @@ func _construir_interfaz() -> void:
 	selector_receta.item_selected.connect(func(_i: int) -> void: actualizar())
 	fila_cultivo.add_child(selector_receta)
 
-	var btn_compra := _crear_boton("Btn_comprar_semilla", "Comprar semilla", 150.0, 30.0)
+	var btn_compra := _crear_boton("Btn_comprar_semilla", "Comprar semilla", 136.0, 30.0)
 	btn_compra.pressed.connect(_pulsar_comprar_semilla)
 	fila_cultivo.add_child(btn_compra)
 	botones["comprar_semilla"] = btn_compra
+
+	var btn_repetir := _crear_boton("Btn_repetir_orden", "Repetir", 76.0, 30.0)
+	btn_repetir.size_flags_horizontal = 0
+	btn_repetir.tooltip_text = "Repetir última siembra en la parcela activa"
+	btn_repetir.pressed.connect(func() -> void: repetir_ultima_orden())
+	fila_cultivo.add_child(btn_repetir)
+	botones["repetir"] = btn_repetir
+
+	var btn_mover := _crear_boton("Btn_mover_edificio", "Mover", 68.0, 30.0)
+	btn_mover.size_flags_horizontal = 0
+	btn_mover.visible = false
+	btn_mover.tooltip_text = "Reubicar sin costo este edificio libre"
+	btn_mover.pressed.connect(func() -> void: iniciar_modo_movimiento(seleccion_actual))
+	fila_cultivo.add_child(btn_mover)
+	botones["mover"] = btn_mover
 
 	prevision_label.add_theme_font_size_override("font_size", 13)
 	prevision_label.add_theme_color_override("font_color", Color("d7e8c5"))
@@ -563,6 +601,8 @@ func _construir_interfaz() -> void:
 	panel_eventos.clima_cambiado.connect(func(cl: String) -> void:
 		if mundo:
 			mundo.configurar_clima(cl)
+		if cl == "lluvia" and audio_valle:
+			audio_valle.reproducir_sfx("lluvia")
 		mostrar_toast("Clima: %s" % str(SistemaEventos.NOMBRES_CLIMA.get(cl, cl)))
 	)
 	panel_eventos.luz_ciclar_solicitada.connect(ciclar_luz_dia)
@@ -604,17 +644,17 @@ func _construir_interfaz() -> void:
 	panel_planificador.confirmar_siembra_solicitada.connect(_al_confirmar_desde_planificador)
 	hud.add_child(panel_planificador)
 
-	# Panel compacto para pintar el cartel de entrada de la chacra (GDD §18 · v1.9.0)
+	# Panel compacto para pintar el cartel y personalizar al granjero (GDD §7 y §18 · v2.1.0)
 	panel_cartel = PanelContainer.new()
 	panel_cartel.name = "PanelCartelChacra"
 	panel_cartel.anchor_left = 0.5
 	panel_cartel.anchor_top = 0.5
 	panel_cartel.anchor_right = 0.5
 	panel_cartel.anchor_bottom = 0.5
-	panel_cartel.offset_left = -240.0
-	panel_cartel.offset_top = -95.0
-	panel_cartel.offset_right = 240.0
-	panel_cartel.offset_bottom = 65.0
+	panel_cartel.offset_left = -260.0
+	panel_cartel.offset_top = -150.0
+	panel_cartel.offset_right = 260.0
+	panel_cartel.offset_bottom = 110.0
 	panel_cartel.visible = false
 	panel_cartel.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel_cartel.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.97), COLOR_RESALTADO, 10))
@@ -625,13 +665,13 @@ func _construir_interfaz() -> void:
 	panel_cartel.add_child(vb_cartel)
 
 	var tit_cartel := Label.new()
-	tit_cartel.text = "CARTEL DE ENTRADA DE LA CHACRA"
+	tit_cartel.text = "CARTEL DE LA CHACRA Y PERSONALIZACIÓN DEL GRANJERO"
 	tit_cartel.add_theme_font_size_override("font_size", 14)
 	tit_cartel.add_theme_color_override("font_color", COLOR_RESALTADO)
 	vb_cartel.add_child(tit_cartel)
 
 	var nota_cartel := Label.new()
-	nota_cartel.text = "Pintá el cartel de la tranquera con el nombre que quieras (también podés tocarlo en el mapa)."
+	nota_cartel.text = "Pintá el cartel de entrada y personalizá nombre, ropa y sombrero del protagonista:"
 	nota_cartel.add_theme_font_size_override("font_size", 12)
 	nota_cartel.add_theme_color_override("font_color", COLOR_CREMA)
 	nota_cartel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -644,11 +684,33 @@ func _construir_interfaz() -> void:
 	input_cartel.text_submitted.connect(func(_t: String) -> void: confirmar_nombre_cartel())
 	vb_cartel.add_child(input_cartel)
 
+	input_granjero = LineEdit.new()
+	input_granjero.name = "InputNombreGranjero"
+	input_granjero.placeholder_text = "Nombre del granjero (ej: Mateo)"
+	input_granjero.max_length = 20
+	vb_cartel.add_child(input_granjero)
+
+	var fila_ropa := HBoxContainer.new()
+	fila_ropa.add_theme_constant_override("separation", 8)
+	vb_cartel.add_child(fila_ropa)
+
+	selector_camisa = OptionButton.new()
+	selector_camisa.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for cam in SistemaPedidos.CAMISAS_VALIDAS:
+		selector_camisa.add_item("Camisa: " + cam.capitalize())
+	fila_ropa.add_child(selector_camisa)
+
+	selector_sombrero = OptionButton.new()
+	selector_sombrero.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for som in SistemaPedidos.SOMBREROS_VALIDOS:
+		selector_sombrero.add_item("Sombrero: " + som.capitalize())
+	fila_ropa.add_child(selector_sombrero)
+
 	var fila_cartel := HBoxContainer.new()
 	fila_cartel.add_theme_constant_override("separation", 8)
 	vb_cartel.add_child(fila_cartel)
 
-	var btn_pintar := _crear_boton("BtnPintarCartel", "Pintar cartel", 140.0, 30.0)
+	var btn_pintar := _crear_boton("BtnPintarCartel", "Guardar cartel y aspecto", 180.0, 30.0)
 	btn_pintar.pressed.connect(confirmar_nombre_cartel)
 	fila_cartel.add_child(btn_pintar)
 
@@ -838,11 +900,36 @@ func _crear_estilo_panel(fondo: Color, borde: Color, radio: int) -> StyleBoxFlat
 
 func iniciar_modo_construccion(edificio_id: String = "gallinero", celda: Vector2i = Vector2i(10, 4)) -> void:
 	construyendo = true
+	construccion_es_movimiento = false
 	construccion_id = edificio_id
 	construccion_celda = celda
 	construccion_rotacion = 0
 	panel_construccion.visible = true
 	_refrescar_preview_construccion()
+
+
+func iniciar_modo_movimiento(edificio_id: String) -> bool:
+	if not modelo.tiene_edificio(edificio_id):
+		return false
+	if edificio_id == "gallinero" and bool(modelo.d["gallinero_orden"]["activo"]):
+		mostrar_toast("Esperá a que termine la postura antes de mover el gallinero.")
+		return false
+	if edificio_id == "horno" and bool(modelo.d["horno_orden"]["activo"]):
+		mostrar_toast("Esperá a que termine el horneado antes de mover el horno.")
+		return false
+	var c_ini := Vector2i(10, 4)
+	for ed in modelo.d["edificios_extra"]:
+		if str(ed["id"]) == edificio_id:
+			c_ini = Vector2i(int(ed["x"]), int(ed["y"]))
+			break
+	construyendo = true
+	construccion_es_movimiento = true
+	construccion_id = edificio_id
+	construccion_celda = c_ini
+	construccion_rotacion = 0
+	panel_construccion.visible = true
+	_refrescar_preview_construccion()
+	return true
 
 
 func mover_preview_construccion(celda: Vector2i) -> void:
@@ -862,18 +949,19 @@ func rotar_preview_construccion() -> void:
 func confirmar_construccion() -> bool:
 	if not construyendo:
 		return false
-	var ok: bool = modelo.construir_edificio(
-		construccion_id,
-		construccion_celda.x,
-		construccion_celda.y,
-		construccion_rotacion,
-		int(Time.get_unix_time_from_system())
-	)
+	var ok: bool
+	var t_now: int = int(Time.get_unix_time_from_system())
+	if construccion_es_movimiento:
+		ok = modelo.mover_edificio(construccion_id, construccion_celda.x, construccion_celda.y, construccion_rotacion, t_now)
+	else:
+		ok = modelo.construir_edificio(construccion_id, construccion_celda.x, construccion_celda.y, construccion_rotacion, t_now)
 	if ok:
-		if construccion_id == "gallinero":
+		if not construccion_es_movimiento and construccion_id == "gallinero":
 			registro_hito6.marcar("gallinero")
 		if audio_valle:
 			audio_valle.reproducir_sfx("construir")
+		if construccion_es_movimiento:
+			mostrar_toast("Edificio reubicado sin costo en (%d,%d)" % [construccion_celda.x, construccion_celda.y])
 		error = not guardar()
 		cancelar_construccion()
 		actualizar()
@@ -884,6 +972,7 @@ func confirmar_construccion() -> bool:
 
 func cancelar_construccion() -> void:
 	construyendo = false
+	construccion_es_movimiento = false
 	if panel_construccion:
 		panel_construccion.visible = false
 	if mundo:
@@ -893,10 +982,13 @@ func cancelar_construccion() -> void:
 func _refrescar_preview_construccion() -> void:
 	if not construyendo:
 		return
-	var val: Dictionary = modelo.validar_construccion(construccion_id, construccion_celda.x, construccion_celda.y, construccion_rotacion, false)
+	var val: Dictionary = modelo.validar_construccion(construccion_id, construccion_celda.x, construccion_celda.y, construccion_rotacion, construccion_es_movimiento)
 	var nombre_ed: String = str(modelo.catalogo.obtener("buildings", construccion_id).get("name", construccion_id))
+	var pref: String = "Mover " if construccion_es_movimiento else ""
+	btn_confirmar_const.text = "Mover" if construccion_es_movimiento else "Construir"
 	if bool(val["ok"]):
-		etiqueta_construccion.text = "%s (%d,%d)  |  $R %d  |  Te quedan $R %d" % [
+		etiqueta_construccion.text = "%s%s (%d,%d)  |  $R %d  |  Te quedan $R %d" % [
+			pref,
 			nombre_ed,
 			construccion_celda.x,
 			construccion_celda.y,
@@ -904,7 +996,8 @@ func _refrescar_preview_construccion() -> void:
 			int(val["saldo_restante"]),
 		]
 	else:
-		etiqueta_construccion.text = "%s (%d,%d)  |  $R %d  |  %s" % [
+		etiqueta_construccion.text = "%s%s (%d,%d)  |  $R %d  |  %s" % [
+			pref,
 			nombre_ed,
 			construccion_celda.x,
 			construccion_celda.y,
@@ -1151,6 +1244,13 @@ func alternar_panel_cartel(mostrar: bool) -> void:
 			input_cartel.text = str(modelo.d.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO))
 			input_cartel.grab_focus()
 			input_cartel.caret_column = input_cartel.text.length()
+		var pf: Dictionary = modelo.d.get("perfil_granjero", SistemaPedidos.perfil_granjero_inicial())
+		if input_granjero:
+			input_granjero.text = str(pf.get("nombre", "Granjero"))
+		if selector_camisa:
+			selector_camisa.selected = maxi(0, SistemaPedidos.CAMISAS_VALIDAS.find(str(pf.get("camisa", "crema"))))
+		if selector_sombrero:
+			selector_sombrero.selected = maxi(0, SistemaPedidos.SOMBREROS_VALIDOS.find(str(pf.get("sombrero", "paja"))))
 	panel_cartel.visible = mostrar
 	_actualizar_visibilidad_guia()
 
@@ -1158,6 +1258,10 @@ func alternar_panel_cartel(mostrar: bool) -> void:
 func confirmar_nombre_cartel(texto_forzado: String = "") -> String:
 	var entrada: String = texto_forzado if not texto_forzado.is_empty() else (input_cartel.text if input_cartel else "")
 	var nuevo: String = modelo.renombrar_chacra(entrada)
+	if texto_forzado.is_empty() and input_granjero and selector_camisa and selector_sombrero:
+		var cam_id: String = SistemaPedidos.CAMISAS_VALIDAS[clampi(selector_camisa.selected, 0, SistemaPedidos.CAMISAS_VALIDAS.size() - 1)]
+		var som_id: String = SistemaPedidos.SOMBREROS_VALIDOS[clampi(selector_sombrero.selected, 0, SistemaPedidos.SOMBREROS_VALIDOS.size() - 1)]
+		modelo.configurar_perfil_granjero(input_granjero.text, cam_id, som_id)
 	error = not guardar()
 	alternar_panel_cartel(false)
 	mostrar_toast("Cartel pintado: %s" % nuevo)
@@ -1168,6 +1272,28 @@ func confirmar_nombre_cartel(texto_forzado: String = "") -> String:
 		mundo.lanzar_texto_flotante(Terreno.CARTEL_CELDA, nuevo, COLOR_RESALTADO)
 	actualizar()
 	return nuevo
+
+
+func girar_camara_paso(delta: int) -> int:
+	if mundo == null:
+		return 0
+	var nueva: int = mundo.girar_vista(delta)
+	mostrar_toast("Orientación de vista: %d°" % (nueva * 90), 2.0)
+	return nueva
+
+
+func repetir_ultima_orden() -> bool:
+	var ahora: int = int(Time.get_unix_time_from_system())
+	var ok_r: bool = modelo.sembrar_parcela(parcela_activa_idx, ultima_receta_siembra, ahora, true)
+	if ok_r:
+		var nom_r: String = str(modelo.catalogo.obtener("recipes", ultima_receta_siembra).get("name", ultima_receta_siembra))
+		mostrar_toast("Orden repetida: %s en P%d" % [nom_r, parcela_activa_idx + 1])
+		registrar_diario("Repetiste última siembra: %s en Parcela %d." % [nom_r, parcela_activa_idx + 1])
+		if audio_valle:
+			audio_valle.reproducir_sfx("sembrar")
+		error = not guardar()
+		actualizar()
+	return ok_r
 
 
 func _al_confirmar_desde_planificador(p_idx: int, receta_id: String) -> void:
@@ -1202,7 +1328,7 @@ func _al_avistar_fauna(especie_id: String) -> void:
 		mostrar_toast("Libreta (%d/%d): %s" % [total_av, SistemaFauna.ESPECIES.size(), nom], 4.2)
 		registrar_diario("Avistamiento en Libreta de campo: %s — %s" % [nom, str(esp["nota"])])
 		if audio_valle:
-			audio_valle.reproducir_sfx("exito")
+			audio_valle.reproducir_sfx("ave")
 		if mundo:
 			mundo.lanzar_texto_flotante(cel, "✓ " + nom, Color("bfe8ff"))
 	else:
@@ -1318,6 +1444,12 @@ func procesar_atajo_tecla(keycode: int) -> bool:
 			return true
 		KEY_P:
 			alternar_panel_planificador(not panel_planificador.visible)
+			return true
+		KEY_Q:
+			girar_camara_paso(-1)
+			return true
+		KEY_G:
+			girar_camara_paso(1)
 			return true
 		KEY_M:
 			alternar_panel_mapa(not panel_mapa.visible)
@@ -1543,7 +1675,10 @@ func _pulsar_siembra_ui() -> void:
 	if p["estado"] == "esperando_agua":
 		ok_s = modelo.cancelar_espera_parcela(parcela_activa_idx, ahora)
 	else:
-		ok_s = modelo.sembrar_parcela(parcela_activa_idx, _receta_seleccionada(), ahora, true)
+		var rec_u: String = _receta_seleccionada()
+		ok_s = modelo.sembrar_parcela(parcela_activa_idx, rec_u, ahora, true)
+		if ok_s:
+			ultima_receta_siembra = rec_u
 	if ok_s and audio_valle:
 		audio_valle.reproducir_sfx("sembrar")
 	if ok_s:
@@ -1735,6 +1870,9 @@ func _actualizar_ficha_seleccion() -> void:
 
 	if botones.has("comprar_semilla"):
 		botones["comprar_semilla"].text = "+1 sem. %s ($R %d)" % [str(cult_info["name"]).to_lower(), int(cult_info["seed_cost"])]
+	if botones.has("mover"):
+		var movible: bool = (seleccion_actual == "gallinero" and modelo.tiene_edificio("gallinero") and not bool(d["gallinero_orden"]["activo"])) or (seleccion_actual == "horno" and modelo.tiene_edificio("horno") and not bool(d["horno_orden"]["activo"]))
+		botones["mover"].visible = movible
 
 
 func actualizar() -> void:
@@ -1888,6 +2026,8 @@ func actualizar() -> void:
 	if construyendo:
 		_refrescar_preview_construccion()
 
+	if mundo and mundo.protagonista:
+		mundo.protagonista.aplicar_perfil(d.get("perfil_granjero", SistemaPedidos.perfil_granjero_inicial()))
 	if mundo:
 		var parcelas_vista: Array = []
 		var alguna_activa := false

@@ -56,6 +56,13 @@ func centrar() -> void:
 	camara_movida.emit(position)
 
 
+func seguir_a(objetivo: Node2D) -> void:
+	siguiendo = objetivo
+	if siguiendo != null:
+		position = _acotar_posicion(siguiendo.global_position)
+		camara_movida.emit(position)
+
+
 func desplazar(delta_mundo: Vector2) -> void:
 	if delta_mundo == Vector2.ZERO:
 		return

@@ -1,11 +1,11 @@
 class_name Guardado
 extends RefCounted
 
-## Persistencia local versionada (esquema 10 · Edición 2.0.0: Equipo §14, Agro §15, Planificador §4 y Fauna §18).
-## Migra automáticamente desde Semilla v1 (semilla_v1.dat) y versiones v2..v9 conservando originales.
+## Persistencia local versionada (esquema 11 · Edición 2.1.0: Pedidos rotativos 6 h y Perfil del granjero).
+## Migra automáticamente desde Semilla v1 (semilla_v1.dat) y versiones v2..v10 conservando originales.
 ## Contrato: specifications/save_system.md
 
-const VERSION_ACTUAL: int = 10
+const VERSION_ACTUAL: int = 11
 const RUTA_V1: String = "user://semilla_v1.dat"
 const RUTA_ACTUAL: String = "user://la_chacra_v2.dat"
 const RUTA_RESPALDO: String = "user://la_chacra_v2.bak"
@@ -410,6 +410,22 @@ static func validar_estado(bruto: Variant, agua_max: int = 12) -> Dictionary:
 		limpio["agro"] = vag.datos
 	else:
 		limpio["agro"] = SistemaAgro.estado_inicial()
+
+	if origen.has("pedidos_opc"):
+		var vpo := SistemaPedidos.validar_estado(origen["pedidos_opc"])
+		if not vpo.ok:
+			return vpo
+		limpio["pedidos_opc"] = vpo.datos
+	else:
+		limpio["pedidos_opc"] = SistemaPedidos.estado_inicial()
+
+	if origen.has("perfil_granjero"):
+		var vpf := SistemaPedidos.validar_perfil(origen["perfil_granjero"])
+		if not vpf.ok:
+			return vpf
+		limpio["perfil_granjero"] = vpf.datos
+	else:
+		limpio["perfil_granjero"] = SistemaPedidos.perfil_granjero_inicial()
 
 	if origen.has("nombre_chacra"):
 		if typeof(origen["nombre_chacra"]) != TYPE_STRING:

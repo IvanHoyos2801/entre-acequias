@@ -517,10 +517,124 @@ def gen_estaciones() -> None:
     tc.save("tractor.png")
 
 
+def gen_v21_artesanales() -> None:
+    # 1. Torre del molino de piedra y madera (64x80, pivote 32,68) — aspas animadas giran en Terreno
+    wm = Canvas(64, 80)
+    wm.circle(32, 68, 16, (0, 0, 0, 56))
+    # Base de piedra del valle
+    wm.poly([(18, 66), (46, 66), (42, 46), (22, 46)], hex_rgba("8f887d"))
+    wm.poly([(32, 66), (46, 66), (42, 46), (32, 46)], hex_rgba("70695f"))
+    for py in range(50, 65, 5):
+        wm.line(22, py, 42, py, hex_rgba("5e574e"))
+    # Puerta criolla
+    wm.rect(28, 55, 8, 11, hex_rgba("5c3a1e"))
+    wm.rect(29, 56, 6, 9, hex_rgba("7a4e2a"))
+    # Torre de madera superior
+    wm.poly([(22, 46), (42, 46), (37, 20), (27, 20)], hex_rgba("d9c4a3"))
+    wm.poly([(32, 46), (42, 46), (37, 20), (32, 20)], hex_rgba("bca480"))
+    wm.line(23, 35, 40, 35, hex_rgba("785838"))
+    wm.rect(29, 27, 6, 6, hex_rgba("40342b"))
+    wm.rect(30, 28, 4, 4, hex_rgba("f6b94b"))
+    # Sombrero de chapa colorado
+    wm.poly([(24, 21), (40, 21), (32, 11)], hex_rgba("c84b31"))
+    wm.poly([(32, 21), (40, 21), (32, 11)], hex_rgba("96321e"))
+    wm.save("windmill_base.png")
+
+    # 2. Compostera de madera criolla (48x40, pivote 24,30)
+    cp = Canvas(48, 40)
+    cp.poly([(10, 30), (24, 37), (38, 30), (24, 23)], (0, 0, 0, 55))
+    cp.poly([(12, 28), (24, 34), (24, 20), (12, 14)], hex_rgba("8c5d36"))
+    cp.poly([(24, 34), (36, 28), (36, 14), (24, 20)], hex_rgba("694324"))
+    for dy in [18, 23, 28]:
+        cp.line(12, dy - 2, 24, dy + 4, hex_rgba("4a2e16"))
+        cp.line(24, dy + 4, 36, dy - 2, hex_rgba("3d2511"))
+    # Humus oscuro + brote verde
+    cp.poly([(14, 15), (24, 20), (34, 15), (24, 10)], hex_rgba("3d2a1a"))
+    cp.circle(24, 13, 5, hex_rgba("4e8a34"))
+    cp.circle(22, 11, 3, hex_rgba("7bc44c"))
+    cp.circle(27, 13, 2, hex_rgba("9de364"))
+    cp.save("composter.png")
+
+    # 3. Colmenar con dos cajones blancos y techos terracota (48x40, pivote 24,30)
+    ap = Canvas(48, 40)
+    ap.poly([(8, 30), (24, 37), (40, 30), (24, 23)], (0, 0, 0, 52))
+    for ox, oy in [(11, 14), (25, 16)]:
+        ap.rect(ox, oy + 4, 12, 12, hex_rgba("f4ead0"))
+        ap.rect(ox + 7, oy + 4, 5, 12, hex_rgba("d9ccb0"))
+        ap.rect(ox - 1, oy + 1, 14, 4, hex_rgba("c86b32"))
+        ap.line(ox, oy + 10, ox + 11, oy + 10, hex_rgba("b5a484"))
+        ap.rect(ox + 3, oy + 13, 5, 2, hex_rgba("2b241d"))
+        ap.line(ox + 1, oy + 16, ox + 1, oy + 19, hex_rgba("5e3e22"))
+        ap.line(ox + 10, oy + 16, ox + 10, oy + 19, hex_rgba("5e3e22"))
+    # Flores silvestres al pie
+    ap.p(10, 31, hex_rgba("f6b94b"))
+    ap.p(38, 30, hex_rgba("fff1d2"))
+    ap.save("apiary.png")
+
+    # 4. Cartel de entrada criollo (48x44, pivote 24,36)
+    sg = Canvas(48, 44)
+    sg.circle(24, 36, 10, (0, 0, 0, 48))
+    sg.rect(13, 18, 3, 19, hex_rgba("5e3b1e"))
+    sg.rect(32, 18, 3, 19, hex_rgba("4a2e16"))
+    sg.rect(8, 10, 32, 14, hex_rgba("8f5c30"))
+    sg.rect(9, 11, 30, 12, hex_rgba("a86f3e"))
+    sg.rect(10, 12, 28, 10, hex_rgba("fff1d2"))
+    sg.line(13, 15, 34, 15, hex_rgba("5e3b1e"))
+    sg.line(16, 19, 31, 19, hex_rgba("8c5d36"))
+    # Tejadito de madera arriba
+    sg.poly([(6, 11), (42, 11), (38, 7), (10, 7)], hex_rgba("c84b31"))
+    sg.save("sign_post.png")
+
+    # 5. Tero del camino (32x32, pivote 16,26)
+    tr = Canvas(32, 32)
+    tr.circle(16, 26, 6, (0, 0, 0, 45))
+    tr.line(14, 19, 13, 26, hex_rgba("c45448"))
+    tr.line(17, 19, 18, 26, hex_rgba("c45448"))
+    tr.circle(15, 16, 5, hex_rgba("a8adb5"))
+    tr.circle(15, 18, 3, hex_rgba("f6f4ee"))
+    tr.rect(14, 14, 4, 3, hex_rgba("242426"))
+    tr.circle(19, 12, 3, hex_rgba("d4d8de"))
+    tr.line(17, 10, 13, 6, hex_rgba("242426"))
+    tr.line(22, 12, 25, 13, hex_rgba("d66c44"))
+    tr.p(20, 11, hex_rgba("c43830"))
+    tr.save("fauna_tero.png")
+
+    # 6. Poste con nido de barro y pareja de horneros (36x44, pivote 18,38)
+    ho = Canvas(36, 44)
+    ho.circle(18, 38, 7, (0, 0, 0, 48))
+    ho.rect(16, 18, 4, 21, hex_rgba("634024"))
+    ho.line(17, 18, 17, 38, hex_rgba("825734"))
+    # Hornito de barro redondeado
+    ho.circle(18, 13, 7, hex_rgba("b57645"))
+    ho.circle(16, 11, 5, hex_rgba("cc8a56"))
+    ho.circle(21, 14, 3, hex_rgba("3b2412"))
+    # Pareja de horneros
+    ho.circle(10, 15, 3, hex_rgba("a86132"))
+    ho.p(8, 14, hex_rgba("242426"))
+    ho.circle(26, 14, 3, hex_rgba("ba6e3c"))
+    ho.p(28, 13, hex_rgba("242426"))
+    ho.save("fauna_hornero.png")
+
+    # 7. Choiques en la barda (44x36, pivote 22,30)
+    ch = Canvas(44, 36)
+    for ox, oy in [(14, 18), (28, 15)]:
+        ch.circle(ox, oy + 11, 5, (0, 0, 0, 42))
+        ch.line(ox - 2, oy + 4, ox - 3, oy + 12, hex_rgba("706556"))
+        ch.line(ox + 2, oy + 4, ox + 3, oy + 12, hex_rgba("706556"))
+        ch.circle(ox, oy + 1, 5, hex_rgba("8d877a"))
+        ch.circle(ox - 1, oy, 3, hex_rgba("a8a192"))
+        ch.line(ox + 3, oy - 1, ox + 6, oy - 8, hex_rgba("9c9586"))
+        ch.line(ox + 4, oy - 1, ox + 7, oy - 8, hex_rgba("857e70"))
+        ch.circle(ox + 7, oy - 9, 2, hex_rgba("b8b1a2"))
+        ch.p(ox + 9, oy - 9, hex_rgba("635748"))
+    ch.save("fauna_choique.png")
+
+
 if __name__ == "__main__":
     gen_terrenos()
     gen_cultivos()
     gen_arquitectura()
     gen_personajes()
     gen_estaciones()
+    gen_v21_artesanales()
     print("Sprites generados:", len(list(OUT.glob("*.png"))))

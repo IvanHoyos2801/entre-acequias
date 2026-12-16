@@ -22,6 +22,13 @@ var fletes: Dictionary = {}         # flete_id -> Dictionary (Fletes EA-024)
 var cooperativas: Dictionary = {}   # coop_id -> Dictionary (Cooperativas EA-025 + Sede §31-32)
 var remates: Dictionary = {}        # remate_id -> Dictionary (Remate hacienda §27)
 var contratistas: Dictionary = {}   # serv_id -> Dictionary (Contratistas rurales §33)
+var embarques: Dictionary = {}      # emb_id -> Dictionary (Exportación peras §29)
+var prestamos_maq: Dictionary = {}  # prest_id -> Dictionary (Préstamo maquinaria §32)
+var historial_bolsa: Dictionary = { # Serie para gráfico 24h / 7d / 28d (GDD §26 y §38)
+	"24h": [11, 12, 12, 11, 12, 13],
+	"7d": [10, 11, 10, 12, 11, 12, 12],
+	"28d": [9, 10, 11, 10, 11, 12, 12, 13],
+}
 var feria: Dictionary = {           # Feria/Copa aislada (EA-026)
 	"remitos_registrados": {},      # remito_id -> true
 	"cuentas": {},                  # cuenta_id -> {"presupuesto_copa": 100, "puntos": 0}
@@ -30,7 +37,7 @@ var feria: Dictionary = {           # Feria/Copa aislada (EA-026)
 
 static func crear_demo() -> ServicioConectado:
 	var srv := ServicioConectado.new()
-	srv.registrar_cuenta("la_vuelta", "tok_vuelta", "La Vuelta", 120, {"valle": {"harina": 10, "trigo": 12}})
+	srv.registrar_cuenta("la_vuelta", "tok_vuelta", "La Vuelta", 120, {"valle": {"harina": 10, "trigo": 12}, "puerto_sauzal": {"pera": 16}})
 	srv.registrar_cuenta("el_sauzal", "tok_sauzal", "El Sauzal", 200, {"valle": {"harina": 6}, "puerto_sauzal": {"trigo": 8}})
 	srv.registrar_cuenta("la_espiga", "tok_espiga", "La Espiga", 180, {"valle": {"harina": 4, "trigo": 10}})
 	return srv
@@ -97,6 +104,8 @@ func avanzar_reloj(t_nuevo: int) -> void:
 	_procesar_vencimientos_bolsa()
 	_procesar_llegadas_fletes()
 	_procesar_cierres_remates()
+	_procesar_embarques()
+	_procesar_prestamos_maq()
 
 
 func procesar_comando(
@@ -185,6 +194,14 @@ func procesar_comando(
 			res = _cmd_iniciar_viaje_contratista(cuenta_id, args)
 		"entregar_contratista":
 			res = _cmd_entregar_contratista(cuenta_id, args)
+		"reservar_embarque":
+			res = _cmd_reservar_embarque(cuenta_id, args)
+		"cargar_embarque":
+			res = _cmd_cargar_embarque(cuenta_id, args)
+		"publicar_prestamo_maquinaria":
+			res = _cmd_publicar_prestamo_maquinaria(cuenta_id, args)
+		"reservar_prestamo_maquinaria":
+			res = _cmd_reservar_prestamo_maquinaria(cuenta_id, args)
 		_:
 			res = {"ok": false, "codigo": "ACCION_DESCONOCIDA", "mensaje": "Acción no soportada."}
 
@@ -1066,3 +1083,138 @@ func _cmd_entregar_contratista(_cuenta_id: String, args: Dictionary) -> Dictiona
 	s["pagado"] = true
 	s["estado"] = "devuelto"
 	return {"ok": true, "servicio_id": serv_id, "estado": "devuelto", "pagado": precio, "proveedor": prov}
+
+
+# --- Embarque internacional de peras en Puerto Sauzal (GDD §29 y §30) ---
+
+func _cmd_reservar_embarque(cuenta_id: String, args: Dictionary) -> Dictionary:
+	var meta: int = maxi(1, int(args.get("meta_cajones", 16)))
+	var precio_u: int = maxi(1, int(args.get("precio_u", 18)))
+	var tarifa: int = maxi(0, int(args.get("tarifa_embarque", 16)))
+	var turno_seg: int = maxi(60, int(args.get("turno_seg", 86400)))
+	var viaje_seg: int = maxi(60, int(args.get("viaje_seg", 21600)))
+	if saldo_disponible(cuenta_id) < tarifa:
+		return {"ok": false, "codigo": "SALDO_INSUFICIENTE", "mensaje": "Necesitás $R %d libres para reservar el turno de embarque." % tarifa}
+	cuentas[cuenta_id]["reservado"] = int(cuentas[cuenta_id]["reservado"]) + tarifa
+	_seq += 1
+	var emb_id: String = "emb_%04d" % _seq
+	embarques[emb_id] = {
+		"id": emb_id,
+		"exportador": cuenta_id,
+		"producto": "pera",
+		"meta": meta,
+		"cargado": 0,
+		"precio_u": precio_u,
+		"tarifa": tarifa,
+		"vence_turno_en": reloj_servidor + turno_seg,
+		"viaje_seg": viaje_seg,
+		"llegada_en": 0,
+		"estado": "reservado", # reservado -> zarpado -> liquidado | vencido
+	}
+	return {"ok": true, "embarque_id": emb_id, "vence_turno_en": reloj_servidor + turno_seg, "tarifa_reservada": tarifa}
+
+
+func _cmd_cargar_embarque(cuenta_id: String, args: Dictionary) -> Dictionary:
+	var emb_id: String = str(args.get("embarque_id", ""))
+	var cantidad: int = int(args.get("cantidad", 0))
+	if not embarques.has(emb_id) or cantidad <= 0:
+		return {"ok": false, "codigo": "CARGA_INVALIDA", "mensaje": "Embarque o cantidad inválida."}
+	var emb: Dictionary = embarques[emb_id]
+	if str(emb["exportador"]) != cuenta_id or str(emb["estado"]) != "reservado":
+		return {"ok": false, "codigo": "NO_DISPONIBLE", "mensaje": "El turno de embarque ya no acepta carga."}
+	if reloj_servidor >= int(emb["vence_turno_en"]):
+		_procesar_embarques()
+		return {"ok": false, "codigo": "TURNO_VENCIDO", "mensaje": "El turno venció; la carga queda en puerto sin cobrar embarque."}
+	var faltan: int = int(emb["meta"]) - int(emb["cargado"])
+	if cantidad > faltan:
+		return {"ok": false, "codigo": "EXCEDE_META", "mensaje": "Solo faltan %d cajones para completar el embarque." % faltan}
+	if stock_en_plaza(cuenta_id, "puerto_sauzal", "pera") < cantidad:
+		return {"ok": false, "codigo": "STOCK_INSUFICIENTE", "mensaje": "Necesitás %d cajones de pera en Puerto Sauzal." % cantidad}
+	cuentas[cuenta_id]["plazas"]["puerto_sauzal"]["pera"] = stock_en_plaza(cuenta_id, "puerto_sauzal", "pera") - cantidad
+	emb["cargado"] = int(emb["cargado"]) + cantidad
+	var zarpo: bool = false
+	if int(emb["cargado"]) == int(emb["meta"]):
+		var tar: int = int(emb["tarifa"])
+		cuentas[cuenta_id]["reservado"] = maxi(0, int(cuentas[cuenta_id]["reservado"]) - tar)
+		cuentas[cuenta_id]["pesos"] = int(cuentas[cuenta_id]["pesos"]) - tar
+		emb["estado"] = "zarpado"
+		emb["llegada_en"] = reloj_servidor + int(emb["viaje_seg"])
+		zarpo = true
+	return {"ok": true, "embarque_id": emb_id, "cargado": int(emb["cargado"]), "zarpo": zarpo, "llegada_en": int(emb["llegada_en"])}
+
+
+func _procesar_embarques() -> void:
+	for eid in embarques:
+		var emb: Dictionary = embarques[eid]
+		var est: String = str(emb["estado"])
+		var exp_id: String = str(emb["exportador"])
+		if est == "zarpado" and reloj_servidor >= int(emb["llegada_en"]):
+			var bruto: int = int(emb["meta"]) * int(emb["precio_u"])
+			cuentas[exp_id]["pesos"] = int(cuentas[exp_id]["pesos"]) + bruto
+			cuentas[exp_id]["revision"] = int(cuentas[exp_id]["revision"]) + 1
+			emb["estado"] = "liquidado"
+		elif est == "reservado" and reloj_servidor >= int(emb["vence_turno_en"]):
+			var tar: int = int(emb["tarifa"])
+			cuentas[exp_id]["reservado"] = maxi(0, int(cuentas[exp_id]["reservado"]) - tar)
+			var dev: int = int(emb["cargado"])
+			if dev > 0:
+				cuentas[exp_id]["plazas"]["puerto_sauzal"]["pera"] = stock_en_plaza(exp_id, "puerto_sauzal", "pera") + dev
+			emb["cargado"] = 0
+			emb["estado"] = "vencido"
+
+
+# --- Préstamo de maquinaria cooperativa (GDD §32) ---
+
+func _cmd_publicar_prestamo_maquinaria(dueno_id: String, args: Dictionary) -> Dictionary:
+	var maq_id: String = str(args.get("maquina_id", "surco_65"))
+	var f_ini: int = int(args.get("franja_inicio", reloj_servidor))
+	var f_fin: int = int(args.get("franja_fin", reloj_servidor + 7200))
+	var max_usos: int = maxi(1, int(args.get("max_usos", 3)))
+	var usos_rev: int = maxi(0, int(args.get("usos_hasta_revision", 10)))
+	if f_fin <= f_ini:
+		return {"ok": false, "codigo": "FRANJA_INVALIDA", "mensaje": "Indicá una franja horaria válida."}
+	_seq += 1
+	var pid: String = "prest_%04d" % _seq
+	prestamos_maq[pid] = {
+		"id": pid,
+		"dueno": dueno_id,
+		"maquina_id": maq_id,
+		"franja_inicio": f_ini,
+		"franja_fin": f_fin,
+		"max_usos": max_usos,
+		"usos_hasta_revision": usos_rev,
+		"usos_autorizados": mini(max_usos, usos_rev),
+		"acortado_por_revision": usos_rev < max_usos,
+		"prestatario": "",
+		"estado": "disponible", # disponible -> prestada -> devuelta
+	}
+	return {"ok": true, "prestamo_id": pid, "usos_autorizados": int(prestamos_maq[pid]["usos_autorizados"]), "acortado": bool(prestamos_maq[pid]["acortado_por_revision"])}
+
+
+func _cmd_reservar_prestamo_maquinaria(socio_id: String, args: Dictionary) -> Dictionary:
+	var pid: String = str(args.get("prestamo_id", ""))
+	if not prestamos_maq.has(pid):
+		return {"ok": false, "codigo": "NO_ENCONTRADO", "mensaje": "Préstamo inexistente."}
+	var pr: Dictionary = prestamos_maq[pid]
+	if str(pr["estado"]) != "disponible" or int(pr["usos_autorizados"]) <= 0:
+		return {"ok": false, "codigo": "NO_DISPONIBLE", "mensaje": "La máquina no está disponible o requiere revisión."}
+	if str(pr["dueno"]) == socio_id:
+		return {"ok": false, "codigo": "ES_DUENO", "mensaje": "Sos el propietario de esta máquina."}
+	for otro_id in prestamos_maq:
+		if str(otro_id) == pid:
+			continue
+		var o: Dictionary = prestamos_maq[otro_id]
+		if str(o["maquina_id"]) == str(pr["maquina_id"]) and str(o["estado"]) == "prestada":
+			if int(pr["franja_inicio"]) < int(o["franja_fin"]) and int(o["franja_inicio"]) < int(pr["franja_fin"]):
+				return {"ok": false, "codigo": "SUPERPOSICION", "mensaje": "El calendario de préstamo ya tiene una reserva superpuesta."}
+	pr["prestatario"] = socio_id
+	pr["estado"] = "prestada"
+	return {"ok": true, "prestamo_id": pid, "dueno": str(pr["dueno"]), "usos_autorizados": int(pr["usos_autorizados"]), "acortado_por_revision": bool(pr["acortado_por_revision"])}
+
+
+func _procesar_prestamos_maq() -> void:
+	for pid in prestamos_maq:
+		var pr: Dictionary = prestamos_maq[pid]
+		if str(pr["estado"]) == "prestada" and reloj_servidor >= int(pr["franja_fin"]):
+			pr["estado"] = "devuelta"
+			pr["prestatario"] = ""

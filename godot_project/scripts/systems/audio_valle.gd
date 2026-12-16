@@ -28,7 +28,7 @@ func _ready() -> void:
 		_streams_musica[est] = load(r_est) if ResourceLoader.exists(r_est) else base_st
 	_reproductor_musica.stream = _streams_musica.get(estacion_actual, base_st)
 
-	for clave in ["sembrar", "moneda", "construir", "clic", "agua", "exito"]:
+	for clave in ["sembrar", "moneda", "construir", "clic", "agua", "exito", "ave", "lluvia"]:
 		var ruta: String = "res://assets/audio/sfx_%s.wav" % clave
 		if ResourceLoader.exists(ruta):
 			_streams_sfx[clave] = load(ruta)

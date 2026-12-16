@@ -16,6 +16,10 @@ var ruta: Array[Vector2i] = []
 var mirando_derecha: bool = true
 var direccion_cardinal: String = "s" # "n" | "s" | "e" | "o"
 var movimiento_reducido: bool = false
+var orientacion_vista: int = 0
+var color_camisa: String = "crema"
+var tipo_sombrero: String = "paja"
+var nombre_granjero: String = "Granjero"
 var fase_paso: float = 0.0
 var _tex_avatar: Texture2D = null
 var _tex_dirs: Dictionary = {}
@@ -42,7 +46,20 @@ func configurar(celda_inicial: Vector2i, origen: Vector2) -> void:
 	origen_grilla = origen
 	celda_actual = celda_inicial
 	ruta.clear()
-	position = Grilla.celda_a_mundo(celda_actual, origen_grilla)
+	position = Grilla.celda_a_mundo_orientada(celda_actual, origen_grilla, orientacion_vista)
+	queue_redraw()
+
+
+func sincronizar_orientacion(nueva_orientacion: int) -> void:
+	orientacion_vista = posmod(nueva_orientacion, 4)
+	position = Grilla.celda_a_mundo_orientada(celda_actual, origen_grilla, orientacion_vista)
+	queue_redraw()
+
+
+func aplicar_perfil(perfil: Dictionary) -> void:
+	nombre_granjero = str(perfil.get("nombre", "Granjero"))
+	color_camisa = str(perfil.get("camisa", "crema"))
+	tipo_sombrero = str(perfil.get("sombrero", "paja"))
 	queue_redraw()
 
 
@@ -68,7 +85,7 @@ func avanzar_paso(delta: float) -> void:
 	var restante: float = VELOCIDAD_PX * delta
 	while restante > 0.0 and not ruta.is_empty():
 		var siguiente: Vector2i = ruta[0]
-		var objetivo: Vector2 = Grilla.celda_a_mundo(siguiente, origen_grilla)
+		var objetivo: Vector2 = Grilla.celda_a_mundo_orientada(siguiente, origen_grilla, orientacion_vista)
 		var vector: Vector2 = objetivo - position
 		var dist: float = vector.length()
 		if absf(vector.x) > 0.5 or absf(vector.y) > 0.5:
@@ -110,7 +127,21 @@ func _draw() -> void:
 	var idx: int = cuadro_animacion()
 	var tex: Texture2D = cuadros[idx] if idx < cuadros.size() and cuadros[idx] != null else _tex_dirs.get(direccion_cardinal, _tex_avatar)
 	if tex:
-		draw_texture_rect(tex, Rect2(-24.0, -60.0 + balanceo, 48.0, 64.0), false)
+		var tinte: Color = Color.WHITE
+		match color_camisa:
+			"terracota":
+				tinte = Color(1.0, 0.86, 0.78, 1.0)
+			"azul":
+				tinte = Color(0.84, 0.92, 1.0, 1.0)
+			"oliva":
+				tinte = Color(0.88, 1.0, 0.84, 1.0)
+		draw_texture_rect(tex, Rect2(-24.0, -60.0 + balanceo, 48.0, 64.0), false, tinte)
+		if tipo_sombrero == "boina":
+			draw_circle(Vector2(0.0, -49.0 + balanceo), 7.5, Color("243b5a"))
+			draw_line(Vector2(-7.0, -48.0 + balanceo), Vector2(7.0, -48.0 + balanceo), Color("16263b"), 2.0)
+		elif tipo_sombrero == "gorra":
+			draw_rect(Rect2(-7.0, -53.0 + balanceo, 14.0, 5.0), Color("006b60"), true)
+			draw_line(Vector2(-3.0, -48.0 + balanceo), Vector2(10.0, -48.0 + balanceo), Color("f6b94b"), 2.0)
 		return
 	draw_circle(Vector2(0.0, 2.0), 8.0, Color(0.0, 0.0, 0.0, 0.28))
 	draw_rect(Rect2(-5.0, -13.0, 10.0, 10.0), Color("2f5373"), true)

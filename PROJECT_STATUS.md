@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 2.0.0 (Edición GDD Completo: Planificador §4, Equipo §14, Agro Avanzada §15, Cartel/Fauna §18, Remate §27, Sede Cooperativa §31–32 y Contratistas §33 · Guardado v10)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 2.1.0 (Pedidos Rotativos 6 h + Giro Cámara 90° + Mover Edificios + Exportación Peras + Gráfico Bolsa + 47 Sprites PNG y 13 Audios WAV · Guardado v11)**.
 
 ## Alcance completado en v1.5.0
 

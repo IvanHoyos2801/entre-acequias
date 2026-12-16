@@ -13,6 +13,8 @@ signal construccion_celda_cambiada(celda: Vector2i)
 signal construccion_rotar_solicitada()
 signal cartel_pulsado()
 signal fauna_pulsada(especie_id: String)
+signal orientacion_cambiada(nueva_orientacion: int)
+signal seguir_protagonista_solicitado()
 
 const ORIGEN_GRILLA: Vector2 = Vector2(640.0, 128.0)
 const CARTEL_CELDA: Vector2i = Vector2i(2, 7)
@@ -77,6 +79,7 @@ var angulo_aspas: float = 0.0
 var estacion_actual: String = "primavera"
 var clima_actual: String = "despejado"
 var franja_horaria: String = "mediodia"
+var orientacion_vista: int = 0
 var movimiento_reducido: bool = false
 var modo_construccion: bool = false
 var preview_construccion: Dictionary = {}
@@ -132,6 +135,7 @@ func _cargar_sprites() -> void:
 		"crop_wheat_1", "crop_wheat_2", "crop_wheat_3", "crop_pea", "crop_sunflower", "crop_pumpkin",
 		"house_base", "house_roof", "shed", "cistern", "coop_hens", "oven_idle", "oven_lit", "worker_luz",
 		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno", "tractor",
+		"windmill_base", "composter", "apiary", "sign_post", "fauna_tero", "fauna_hornero", "fauna_choique",
 	]
 	for n in nombres:
 		var ruta: String = "res://assets/sprites/%s.png" % n
@@ -176,10 +180,31 @@ func _process(delta: float) -> void:
 		queue_redraw()
 
 
+func _cm(celda: Vector2i) -> Vector2:
+	return Grilla.celda_a_mundo_orientada(celda, ORIGEN_GRILLA, orientacion_vista)
+
+
+func _rc(celda: Vector2i) -> PackedVector2Array:
+	return Grilla.rombo_celda_orientada(celda, ORIGEN_GRILLA, orientacion_vista)
+
+
+func _rr(ini: Vector2i, w: int, h: int) -> PackedVector2Array:
+	return Grilla.rombo_rectangulo_orientado(ini, w, h, ORIGEN_GRILLA, orientacion_vista)
+
+
+func girar_vista(delta: int) -> int:
+	orientacion_vista = posmod(orientacion_vista + delta, 4)
+	if protagonista:
+		protagonista.sincronizar_orientacion(orientacion_vista)
+	orientacion_cambiada.emit(orientacion_vista)
+	queue_redraw()
+	return orientacion_vista
+
+
 func lanzar_texto_flotante(celda: Vector2i, texto: String, color: Color = COLOR_RESALTADO) -> void:
 	if texto.is_empty():
 		return
-	var pos: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA) + Vector2(0.0, -34.0)
+	var pos: Vector2 = _cm(celda) + Vector2(0.0, -34.0)
 	textos_flotantes.append({
 		"pos": pos,
 		"texto": texto,
@@ -204,13 +229,13 @@ func configurar_preview_construccion(activo: bool, datos: Dictionary = {}) -> vo
 func obtener_celda_en_pantalla(pos_pantalla: Vector2) -> Vector2i:
 	if camara:
 		var punto_mundo: Vector2 = camara.pantalla_a_mundo(pos_pantalla)
-		return Grilla.mundo_a_celda(punto_mundo, ORIGEN_GRILLA)
+		return Grilla.mundo_a_celda_orientada(punto_mundo, ORIGEN_GRILLA, orientacion_vista)
 	var inv_transform: Transform2D = get_global_transform_with_canvas().affine_inverse()
-	return Grilla.pantalla_a_celda(pos_pantalla, inv_transform, ORIGEN_GRILLA)
+	return Grilla.mundo_a_celda_orientada(inv_transform * pos_pantalla, ORIGEN_GRILLA, orientacion_vista)
 
 
 func obtener_pantalla_de_celda(celda: Vector2i) -> Vector2:
-	var punto_mundo: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA)
+	var punto_mundo: Vector2 = _cm(celda)
 	if camara:
 		return camara.mundo_a_pantalla(punto_mundo)
 	return get_global_transform_with_canvas() * punto_mundo
@@ -340,6 +365,13 @@ func _unhandled_input(event: InputEvent) -> void:
 			if Grilla.en_limites(celda_c):
 				construccion_celda_cambiada.emit(celda_c)
 			return
+		if event.double_click and protagonista:
+			var cel_dc: Vector2i = obtener_celda_en_pantalla(event.position)
+			if cel_dc == protagonista.celda_actual:
+				if camara:
+					camara.seguir_a(protagonista)
+				seguir_protagonista_solicitado.emit()
+				return
 		procesar_clic_pantalla(event.position)
 
 
@@ -392,7 +424,7 @@ func _dibujar_maquinaria() -> void:
 	var cant: int = int(estado_vista.get("maquinaria_cantidad", 0))
 	if cant <= 0:
 		return
-	var c_tr: Vector2 = Grilla.celda_a_mundo(Vector2i(5, 2), ORIGEN_GRILLA)
+	var c_tr: Vector2 = _cm(Vector2i(5, 2))
 	var tex_tr := _spr("tractor")
 	if tex_tr:
 		draw_texture(tex_tr, c_tr - Vector2(32.0, 36.0))
@@ -430,8 +462,8 @@ func _dibujar_iluminacion_dia() -> void:
 		"noche":
 			draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 3200.0), Color(0.05, 0.09, 0.22, 0.42), true)
 			# Luces cálidas encendidas en la casa y farol junto al puente de la acequia
-			var c_casa: Vector2 = Grilla.celda_a_mundo(Vector2i(2, 1), ORIGEN_GRILLA)
-			var c_puente: Vector2 = Grilla.celda_a_mundo(PUENTE_CELDA, ORIGEN_GRILLA)
+			var c_casa: Vector2 = _cm(Vector2i(2, 1))
+			var c_puente: Vector2 = _cm(PUENTE_CELDA)
 			var pulso: float = 1.0 if movimiento_reducido else (0.90 + 0.10 * sin(anim_tiempo * 3.5))
 			draw_circle(c_casa + Vector2(-28.0, -24.0), 22.0 * pulso, Color(1.0, 0.80, 0.35, 0.28))
 			draw_circle(c_casa + Vector2(-28.0, -24.0), 7.0, Color(1.0, 0.90, 0.55, 0.85))
@@ -489,7 +521,7 @@ func _dibujar_alamos_estacionales() -> void:
 	for cel in ALAMOS_BORDE:
 		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
 			continue
-		var c: Vector2 = Grilla.celda_a_mundo(cel, ORIGEN_GRILLA)
+		var c: Vector2 = _cm(cel)
 		var vaiven: float = sin(anim_tiempo * 2.1 + float(cel.x + cel.y)) * amp_viento
 		draw_texture(tex_arbol, c - Vector2(16.0 - vaiven, 56.0))
 
@@ -499,7 +531,7 @@ func _dibujar_ruta_protagonista() -> void:
 		return
 	var previo: Vector2 = protagonista.position
 	for paso in protagonista.ruta:
-		var punto: Vector2 = Grilla.celda_a_mundo(paso, ORIGEN_GRILLA)
+		var punto: Vector2 = _cm(paso)
 		draw_dashed_line(previo, punto, Color(1.0, 0.95, 0.82, 0.72), 2.0, 5.0)
 		draw_circle(punto, 3.0, COLOR_CREMA)
 		previo = punto
@@ -524,7 +556,7 @@ func _dibujar_grilla() -> void:
 	for y in range(Grilla.ALTO):
 		for x in range(Grilla.ANCHO):
 			var celda := Vector2i(x, y)
-			var poly: PackedVector2Array = Grilla.rombo_celda(celda, ORIGEN_GRILLA)
+			var poly: PackedVector2Array = _rc(celda)
 			if es_acequia(celda):
 				_dibujar_baldosa_acequia(celda, poly)
 			elif es_puente(celda):
@@ -532,7 +564,7 @@ func _dibujar_grilla() -> void:
 				_dibujar_puente(celda)
 			else:
 				if tex_pasto:
-					var c: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA)
+					var c: Vector2 = _cm(celda)
 					var tinte: Color = Color.WHITE if ((x + y) % 2 == 0) else Color(0.95, 0.97, 0.95, 1.0)
 					draw_texture(tex_pasto, c - Vector2(32.0, 16.0), tinte)
 				else:
@@ -543,7 +575,7 @@ func _dibujar_grilla() -> void:
 
 
 func _dibujar_baldosa_acequia(celda: Vector2i, poly: PackedVector2Array) -> void:
-	var c: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA)
+	var c: Vector2 = _cm(celda)
 	var tex_agua := _spr("terrain_water")
 	if tex_agua:
 		draw_texture(tex_agua, c - Vector2(32.0, 16.0))
@@ -584,7 +616,7 @@ func _dibujar_baldosa_acequia(celda: Vector2i, poly: PackedVector2Array) -> void
 
 
 func _dibujar_puente(celda: Vector2i) -> void:
-	var c: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA)
+	var c: Vector2 = _cm(celda)
 	var tex_puente := _spr("terrain_bridge")
 	if tex_puente:
 		draw_texture(tex_puente, c - Vector2(32.0, 16.0))
@@ -603,7 +635,7 @@ func _dibujar_detalle_pasto(celda: Vector2i) -> void:
 	if indice_parcela_en_celda(celda) >= 0 or edificio_en_celda(celda) != "":
 		return
 	var hash_v: int = (celda.x * 37 + celda.y * 17) % 11
-	var c: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA)
+	var c: Vector2 = _cm(celda)
 	if hash_v == 0:
 		draw_circle(c + Vector2(-6.0, -2.0), 1.8, Color("fff6cc"))
 		draw_circle(c + Vector2(-2.0, 3.0), 1.5, Color("f6b94b"))
@@ -615,7 +647,7 @@ func _dibujar_edificios() -> void:
 	for ed in EDIFICIOS:
 		var ini: Vector2i = ed["inicio"]
 		var tam: Vector2i = ed["tam"]
-		var base: PackedVector2Array = Grilla.rombo_rectangulo(ini, tam.x, tam.y, ORIGEN_GRILLA)
+		var base: PackedVector2Array = _rr(ini, tam.x, tam.y)
 		var centro: Vector2 = (base[0] + base[2]) * 0.5
 		match ed["id"]:
 			"casa":
@@ -671,23 +703,27 @@ func _dibujar_bloque_iso(
 func _dibujar_molino(base: PackedVector2Array, centro: Vector2) -> void:
 	draw_colored_polygon(base, Color("688f38"))
 	draw_polyline(_cerrar_poligono(base), Color("486924"), 1.2)
-	var pie_izq := centro + Vector2(-14.0, 6.0)
-	var pie_der := centro + Vector2(14.0, 6.0)
 	var cima := centro + Vector2(0.0, -44.0)
-	draw_line(pie_izq, cima, Color("5a4e44"), 3.0)
-	draw_line(pie_der, cima, Color("5a4e44"), 3.0)
-	draw_line(centro + Vector2(-8.0, -10.0), centro + Vector2(8.0, -10.0), Color("5a4e44"), 2.0)
-	draw_line(centro + Vector2(-5.0, -24.0), centro + Vector2(5.0, -24.0), Color("5a4e44"), 2.0)
+	var tex_wm := _spr("windmill_base")
+	if tex_wm:
+		draw_texture(tex_wm, centro - Vector2(32.0, 62.0))
+	else:
+		var pie_izq := centro + Vector2(-14.0, 6.0)
+		var pie_der := centro + Vector2(14.0, 6.0)
+		draw_line(pie_izq, cima, Color("5a4e44"), 3.0)
+		draw_line(pie_der, cima, Color("5a4e44"), 3.0)
+		draw_line(centro + Vector2(-8.0, -10.0), centro + Vector2(8.0, -10.0), Color("5a4e44"), 2.0)
+		draw_line(centro + Vector2(-5.0, -24.0), centro + Vector2(5.0, -24.0), Color("5a4e44"), 2.0)
 	var activo: bool = bool(estado_vista.get("molino_activo", false))
 	var color_aspa: Color = COLOR_RESALTADO if activo else Color("c9b99b")
 	for i in range(4):
 		var ang: float = angulo_aspas + float(i) * (PI * 0.5)
-		var punta: Vector2 = cima + Vector2(cos(ang) * 18.0, sin(ang) * 18.0)
+		var punta: Vector2 = cima + Vector2(cos(ang) * 19.0, sin(ang) * 19.0)
 		draw_line(cima, punta, color_aspa, 3.0)
 	draw_circle(cima, 4.0, Color("3c332c"))
 	var nombre_m: String = str(estado_vista.get("molino_nombre", ""))
 	var texto_m: String = "Molino · %s %s" % [nombre_m, str(estado_vista.get("molino_texto", ""))] if activo else "Molino · libre"
-	_dibujar_etiqueta_mundo(cima + Vector2(18.0, -20.0), texto_m.strip_edges(), COLOR_RESALTADO if activo else COLOR_CREMA)
+	_dibujar_etiqueta_mundo(cima + Vector2(18.0, -22.0), texto_m.strip_edges(), COLOR_RESALTADO if activo else COLOR_CREMA)
 
 
 func _dibujar_cisterna(base: PackedVector2Array, centro: Vector2) -> void:
@@ -720,8 +756,8 @@ func _dibujar_parcelas() -> void:
 
 
 func _dibujar_parcela_individual(idx: int, celda: Vector2i, info: Dictionary) -> void:
-	var poly: PackedVector2Array = Grilla.rombo_celda(celda, ORIGEN_GRILLA)
-	var c: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA)
+	var poly: PackedVector2Array = _rc(celda)
+	var c: Vector2 = _cm(celda)
 	var est: String = str(info.get("estado", "libre"))
 	var cultivo: String = str(info.get("cultivo", ""))
 	var nombre: String = str(info.get("nombre", cultivo.capitalize()))
@@ -780,7 +816,7 @@ func _dibujar_edificios_extra() -> void:
 		var ini := Vector2i(int(ext["x"]), int(ext["y"]))
 		var w: int = int(ext["ancho"])
 		var h: int = int(ext["alto"])
-		var base: PackedVector2Array = Grilla.rombo_rectangulo(ini, w, h, ORIGEN_GRILLA)
+		var base: PackedVector2Array = _rr(ini, w, h)
 		var centro: Vector2 = (base[0] + base[2]) * 0.5
 		if id_ext == "gallinero":
 			var tex_coop := _spr("coop_hens")
@@ -823,8 +859,8 @@ func _dibujar_preview_construccion() -> void:
 	var bloqueadas: Array = preview_construccion.get("celdas_bloqueadas", [])
 	for c_var in celdas:
 		var c: Vector2i = c_var
-		var poly: PackedVector2Array = Grilla.rombo_celda(c, ORIGEN_GRILLA)
-		var centro_c: Vector2 = Grilla.celda_a_mundo(c, ORIGEN_GRILLA)
+		var poly: PackedVector2Array = _rc(c)
+		var centro_c: Vector2 = _cm(c)
 		var esta_bloq: bool = bloqueadas.has(c)
 		var col_fill: Color = Color(0.90, 0.24, 0.20, 0.42) if (esta_bloq or not ok) else Color(0.24, 0.88, 0.56, 0.36)
 		var col_borde: Color = Color("ff5c5c") if (esta_bloq or not ok) else Color("4bf29c")
@@ -834,50 +870,52 @@ func _dibujar_preview_construccion() -> void:
 			draw_line(centro_c + Vector2(-8.0, -5.0), centro_c + Vector2(8.0, 5.0), Color.WHITE, 2.0)
 			draw_line(centro_c + Vector2(8.0, -5.0), centro_c + Vector2(-8.0, 5.0), Color.WHITE, 2.0)
 	if not celdas.is_empty():
-		var c0: Vector2 = Grilla.celda_a_mundo(celdas[0], ORIGEN_GRILLA)
+		var c0: Vector2 = _cm(celdas[0])
 		var etiqueta_prev: String = "✓ Válido · R: girar" if ok else "✕ %s" % str(preview_construccion.get("motivo", "Bloqueado"))
 		_dibujar_etiqueta_mundo(c0 + Vector2(0.0, -24.0), etiqueta_prev, Color("7dffb8") if ok else Color("ff9e9e"))
 
 
 func _dibujar_instalaciones_agro() -> void:
-	# GDD §15: Compostera (1,4) y Colmenar (6,6) con abejitas sutiles cuando se habilitan
+	# GDD §15: Compostera (1,4) y Colmenar (6,7) con sprites artesanales pixel art
 	var t_a: float = 0.0 if movimiento_reducido else anim_tiempo
 	if bool(estado_vista.get("agro_compostera", false)):
-		var cc: Vector2 = Grilla.celda_a_mundo(Vector2i(1, 4), ORIGEN_GRILLA)
-		draw_rect(Rect2(cc.x - 14.0, cc.y - 16.0, 28.0, 14.0), Color("6e4a2c"), true)
-		draw_rect(Rect2(cc.x - 14.0, cc.y - 16.0, 28.0, 14.0), Color("422b18"), false, 1.5)
-		draw_circle(cc + Vector2(0.0, -14.0), 7.0, Color("4c7830"))
-		_dibujar_etiqueta_mundo(cc + Vector2(0.0, -26.0), "Compostera", Color("b5e89a"))
+		var cc: Vector2 = _cm(Vector2i(1, 4))
+		var tex_cp := _spr("composter")
+		if tex_cp:
+			draw_texture(tex_cp, cc - Vector2(24.0, 30.0))
+		else:
+			draw_rect(Rect2(cc.x - 14.0, cc.y - 16.0, 28.0, 14.0), Color("6e4a2c"), true)
+		_dibujar_etiqueta_mundo(cc + Vector2(0.0, -28.0), "Compostera", Color("b5e89a"))
 	if bool(estado_vista.get("agro_colmenar", false)):
-		var cb: Vector2 = Grilla.celda_a_mundo(Vector2i(6, 7), ORIGEN_GRILLA)
-		for bi in range(2):
-			var bx: float = cb.x - 12.0 + float(bi) * 14.0
-			draw_rect(Rect2(bx, cb.y - 16.0, 11.0, 13.0), Color("f5ebd2"), true)
-			draw_rect(Rect2(bx, cb.y - 18.0, 11.0, 3.0), Color("c87b32"), true)
-			draw_rect(Rect2(bx, cb.y - 16.0, 11.0, 13.0), Color("5b4a36"), false, 1.0)
+		var cb: Vector2 = _cm(Vector2i(6, 7))
+		var tex_ap := _spr("apiary")
+		if tex_ap:
+			draw_texture(tex_ap, cb - Vector2(24.0, 30.0))
+		else:
+			draw_rect(Rect2(cb.x - 12.0, cb.y - 16.0, 24.0, 13.0), Color("f5ebd2"), true)
 		for ai in range(3):
 			var ax: float = cb.x + sin(t_a * (3.2 + float(ai)) + float(ai) * 2.0) * 14.0
 			var ay: float = cb.y - 22.0 + cos(t_a * 4.5 + float(ai)) * 5.0
 			draw_circle(Vector2(ax, ay), 1.6, Color("ffd24c"))
-		_dibujar_etiqueta_mundo(cb + Vector2(0.0, -28.0), "Colmenar (+1 girasol)", COLOR_RESALTADO)
+		_dibujar_etiqueta_mundo(cb + Vector2(0.0, -30.0), "Colmenar (+1 girasol)", COLOR_RESALTADO)
 
 
 func _dibujar_cartel_entrada() -> void:
-	# GDD §18: Cartel de entrada editable ("Chacra La Vuelta" por defecto)
-	var c: Vector2 = Grilla.celda_a_mundo(CARTEL_CELDA, ORIGEN_GRILLA)
-	draw_line(c + Vector2(-11.0, 2.0), c + Vector2(-11.0, -18.0), Color("5b3b1e"), 2.5)
-	draw_line(c + Vector2(11.0, 2.0), c + Vector2(11.0, -18.0), Color("5b3b1e"), 2.5)
-	var tabla := Rect2(c.x - 16.0, c.y - 26.0, 32.0, 13.0)
-	draw_rect(tabla, Color("8a5a32"), true)
-	draw_rect(tabla, COLOR_RESALTADO, false, 1.2)
-	draw_line(c + Vector2(-12.0, -21.0), c + Vector2(12.0, -21.0), COLOR_CREMA, 1.2)
-	draw_line(c + Vector2(-9.0, -17.0), c + Vector2(9.0, -17.0), Color("e6d0a4"), 1.0)
+	# GDD §18: Cartel de entrada editable con sprite artesanal pixel art
+	var c: Vector2 = _cm(CARTEL_CELDA)
+	var tex_sg := _spr("sign_post")
+	if tex_sg:
+		draw_texture(tex_sg, c - Vector2(24.0, 36.0))
+	else:
+		draw_line(c + Vector2(-11.0, 2.0), c + Vector2(-11.0, -18.0), Color("5b3b1e"), 2.5)
+		draw_line(c + Vector2(11.0, 2.0), c + Vector2(11.0, -18.0), Color("5b3b1e"), 2.5)
+		draw_rect(Rect2(c.x - 16.0, c.y - 26.0, 32.0, 13.0), Color("8a5a32"), true)
 	var nom: String = str(estado_vista.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO))
-	_dibujar_etiqueta_mundo(c + Vector2(0.0, -32.0), nom, COLOR_CREMA)
+	_dibujar_etiqueta_mundo(c + Vector2(0.0, -36.0), nom, COLOR_CREMA)
 
 
 func _dibujar_fauna_silvestre() -> void:
-	# GDD §18: Tero, pareja de horneros en el poste y choiques en la barda (observación pura)
+	# GDD §18: Tero, pareja de horneros en el poste y choiques en la barda (sprites pixel art)
 	var libreta: Dictionary = estado_vista.get("libreta_fauna", {})
 	var t_f: float = 0.0 if movimiento_reducido else anim_tiempo
 	for esp in SistemaFauna.ESPECIES:
@@ -885,39 +923,18 @@ func _dibujar_fauna_silvestre() -> void:
 		var cel: Vector2i = esp["celda"]
 		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
 			continue
-		var c: Vector2 = Grilla.celda_a_mundo(cel, ORIGEN_GRILLA)
+		var c: Vector2 = _cm(cel)
 		var avistado: bool = bool(libreta.get(eid, false))
-		match eid:
-			"tero":
-				var salto: float = absf(sin(t_f * 2.8)) * (-3.0 if not movimiento_reducido else 0.0)
-				var p_t := c + Vector2(sin(t_f * 1.1) * 3.0, salto - 4.0)
-				draw_line(p_t + Vector2(-1.5, 2.0), p_t + Vector2(-2.0, 7.0), Color("c45448"), 1.2)
-				draw_line(p_t + Vector2(1.5, 2.0), p_t + Vector2(2.0, 7.0), Color("c45448"), 1.2)
-				draw_circle(p_t, 4.2, Color("b8bcc2"))
-				draw_circle(p_t + Vector2(3.0, -3.0), 2.6, Color("f5f3ec"))
-				draw_line(p_t + Vector2(1.0, -5.0), p_t + Vector2(-2.0, -9.0), Color("242426"), 1.4)
-				draw_line(p_t + Vector2(5.0, -3.0), p_t + Vector2(8.0, -2.5), Color("d66c44"), 1.3)
-			"hornero":
-				# Poste con nido de barro redondeado y parejita de horneros
-				draw_line(c + Vector2(0.0, 4.0), c + Vector2(0.0, -22.0), Color("664428"), 3.2)
-				draw_circle(c + Vector2(0.0, -24.0), 6.2, Color("b87a4b"))
-				draw_circle(c + Vector2(2.5, -23.5), 2.3, Color("3c2614"))
-				var b1 := c + Vector2(-7.0, -24.0 + sin(t_f * 3.0) * 1.5)
-				var b2 := c + Vector2(8.0, -25.0 + cos(t_f * 2.6) * 1.5)
-				draw_circle(b1, 2.8, Color("a96638"))
-				draw_circle(b2, 2.6, Color("b97546"))
-			"choique":
-				# Dos choiques a distancia en el borde de la barda
-				for ci in range(2):
-					var px := c + Vector2(-7.0 + float(ci) * 14.0 + sin(t_f * 0.9 + float(ci)) * 2.5, -5.0 - float(ci) * 3.0)
-					draw_line(px + Vector2(-1.5, 2.0), px + Vector2(-2.0, 9.0), Color("7a6e60"), 1.2)
-					draw_line(px + Vector2(1.5, 2.0), px + Vector2(2.0, 9.0), Color("7a6e60"), 1.2)
-					draw_circle(px, 5.2, Color("8d877a"))
-					draw_line(px + Vector2(3.0, -2.0), px + Vector2(6.0, -10.0), Color("9e9788"), 1.8)
-					draw_circle(px + Vector2(6.5, -10.5), 2.1, Color("b4ad9e"))
+		var tex_f := _spr("fauna_" + eid)
+		var salto: float = 0.0 if movimiento_reducido else (absf(sin(t_f * 2.6)) * -2.0 if eid == "tero" else 0.0)
+		if tex_f:
+			var piv := Vector2(16.0, 26.0) if eid == "tero" else (Vector2(18.0, 38.0) if eid == "hornero" else Vector2(22.0, 30.0))
+			draw_texture(tex_f, c - piv + Vector2(0.0, salto))
+		else:
+			draw_circle(c + Vector2(0.0, -6.0), 5.0, COLOR_CREMA)
 		var marca_col: Color = Color("7dffb8") if avistado else COLOR_RESALTADO
 		var pulso_f: float = 1.0 if (movimiento_reducido or avistado) else (0.75 + 0.25 * sin(t_f * 4.0))
-		draw_circle(c + Vector2(0.0, -34.0 if eid == "hornero" else -19.0), 3.0 * pulso_f, marca_col)
+		draw_circle(c + Vector2(0.0, -38.0 if eid == "hornero" else -24.0), 3.0 * pulso_f, marca_col)
 
 
 func _dibujar_vinculo_luz() -> void:
@@ -925,10 +942,10 @@ func _dibujar_vinculo_luz() -> void:
 		return
 	var idx: int = clampi(int(estado_vista.get("luz_parcela", 0)), 0, PARCELAS_CELDAS.size() - 1)
 	var est_luz: String = str(estado_vista.get("luz_estado", "vigilando"))
-	var p_origen: Vector2 = Grilla.celda_a_mundo(PARCELAS_CELDAS[idx], ORIGEN_GRILLA) + Vector2(0.0, -6.0)
+	var p_origen: Vector2 = _cm(PARCELAS_CELDAS[idx]) + Vector2(0.0, -6.0)
 	if est_luz == "esperando_molino":
-		p_origen = Grilla.celda_a_mundo(Vector2i(5, 1), ORIGEN_GRILLA) + Vector2(0.0, -10.0)
-	var p_molino: Vector2 = Grilla.celda_a_mundo(Vector2i(7, 1), ORIGEN_GRILLA) + Vector2(0.0, -10.0)
+		p_origen = _cm(Vector2i(5, 1)) + Vector2(0.0, -10.0)
+	var p_molino: Vector2 = _cm(Vector2i(7, 1)) + Vector2(0.0, -10.0)
 	draw_dashed_line(p_origen, p_molino, COLOR_RESALTADO, 2.2, 6.0)
 	var medio: Vector2 = p_origen.lerp(p_molino, 0.5)
 	var vaiven_luz: Vector2 = Vector2.ZERO if movimiento_reducido else Vector2(sin(anim_tiempo * 2.4) * 4.0, -absf(cos(anim_tiempo * 4.8)) * 1.5)
@@ -941,12 +958,12 @@ func _dibujar_vinculo_luz() -> void:
 
 func _dibujar_hover_y_seleccion() -> void:
 	if Grilla.en_limites(celda_hover) and celda_hover != celda_seleccionada:
-		var poly_h: PackedVector2Array = Grilla.rombo_celda(celda_hover, ORIGEN_GRILLA)
+		var poly_h: PackedVector2Array = _rc(celda_hover)
 		draw_colored_polygon(poly_h, Color(1.0, 0.95, 0.82, 0.16))
 		draw_polyline(_cerrar_poligono(poly_h), Color(1.0, 0.95, 0.82, 0.65), 1.5)
 
 	if Grilla.en_limites(celda_seleccionada):
-		var poly_s: PackedVector2Array = Grilla.rombo_celda(celda_seleccionada, ORIGEN_GRILLA)
+		var poly_s: PackedVector2Array = _rc(celda_seleccionada)
 		var es_parcela: bool = indice_parcela_en_celda(celda_seleccionada) >= 0
 		var color_borde: Color = COLOR_RESALTADO if es_parcela else COLOR_SELECCION
 		draw_colored_polygon(poly_s, Color(color_borde.r, color_borde.g, color_borde.b, 0.22))

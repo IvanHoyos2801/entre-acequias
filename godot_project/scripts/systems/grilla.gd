@@ -67,3 +67,58 @@ static func rombo_rectangulo(
 	var inf: Vector2 = celda_a_mundo(celda_inicio + Vector2i(ancho_celdas - 1, alto_celdas - 1), origen) + Vector2(0.0, MEDIA_ALTO)
 	var izq: Vector2 = celda_a_mundo(celda_inicio + Vector2i(0, alto_celdas - 1), origen) + Vector2(-MEDIA_ANCHO, 0.0)
 	return PackedVector2Array([sup, der, inf, izq])
+
+
+static func rotar_celda_vista(celda: Vector2i, orientacion: int) -> Vector2i:
+	match posmod(orientacion, 4):
+		1:
+			return Vector2i(ALTO - 1 - celda.y, celda.x)
+		2:
+			return Vector2i(ANCHO - 1 - celda.x, ALTO - 1 - celda.y)
+		3:
+			return Vector2i(celda.y, ANCHO - 1 - celda.x)
+		_:
+			return celda
+
+
+static func desrotar_celda_vista(celda_v: Vector2i, orientacion: int) -> Vector2i:
+	var ori: int = posmod(orientacion, 4)
+	if ori == 0:
+		return celda_v
+	return rotar_celda_vista(celda_v, 4 - ori)
+
+
+static func celda_a_mundo_orientada(celda: Vector2i, origen: Vector2 = Vector2.ZERO, orientacion: int = 0) -> Vector2:
+	return celda_a_mundo(rotar_celda_vista(celda, orientacion), origen)
+
+
+static func mundo_a_celda_orientada(punto: Vector2, origen: Vector2 = Vector2.ZERO, orientacion: int = 0) -> Vector2i:
+	var cv: Vector2i = mundo_a_celda(punto, origen)
+	if cv == CELDA_INVALIDA:
+		return CELDA_INVALIDA
+	return desrotar_celda_vista(cv, orientacion)
+
+
+static func rombo_celda_orientada(celda: Vector2i, origen: Vector2 = Vector2.ZERO, orientacion: int = 0) -> PackedVector2Array:
+	return rombo_celda(rotar_celda_vista(celda, orientacion), origen)
+
+
+static func rombo_rectangulo_orientado(
+	celda_inicio: Vector2i,
+	ancho_celdas: int,
+	alto_celdas: int,
+	origen: Vector2 = Vector2.ZERO,
+	orientacion: int = 0
+) -> PackedVector2Array:
+	var min_x: int = 999
+	var max_x: int = -999
+	var min_y: int = 999
+	var max_y: int = -999
+	for dy in range(alto_celdas):
+		for dx in range(ancho_celdas):
+			var r: Vector2i = rotar_celda_vista(celda_inicio + Vector2i(dx, dy), orientacion)
+			min_x = mini(min_x, r.x)
+			max_x = maxi(max_x, r.x)
+			min_y = mini(min_y, r.y)
+			max_y = maxi(max_y, r.y)
+	return rombo_rectangulo(Vector2i(min_x, min_y), max_x - min_x + 1, max_y - min_y + 1, origen)

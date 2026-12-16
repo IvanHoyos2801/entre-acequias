@@ -153,6 +153,8 @@ func _init(cat: Catalogo = null) -> void:
 		"eventos": SistemaEventos.estado_inicial(),
 		"equipo": SistemaEquipo.estado_inicial(),
 		"agro": SistemaAgro.estado_inicial(),
+		"pedidos_opc": SistemaPedidos.estado_inicial(),
+		"perfil_granjero": SistemaPedidos.perfil_granjero_inicial(),
 		"nombre_chacra": SistemaFauna.NOMBRE_CHACRA_DEFECTO,
 		"libreta_fauna": {},
 		"seq": 0,
@@ -293,6 +295,10 @@ func _asegurar_estructura() -> void:
 		d["equipo"] = SistemaEquipo.estado_inicial()
 	if not d.has("agro") or typeof(d["agro"]) != TYPE_DICTIONARY:
 		d["agro"] = SistemaAgro.estado_inicial()
+	if not d.has("pedidos_opc") or typeof(d["pedidos_opc"]) != TYPE_DICTIONARY:
+		d["pedidos_opc"] = SistemaPedidos.estado_inicial()
+	if not d.has("perfil_granjero") or typeof(d["perfil_granjero"]) != TYPE_DICTIONARY:
+		d["perfil_granjero"] = SistemaPedidos.perfil_granjero_inicial()
 	if not d.has("nombre_chacra") or typeof(d["nombre_chacra"]) != TYPE_STRING:
 		d["nombre_chacra"] = SistemaFauna.NOMBRE_CHACRA_DEFECTO
 	if not d.has("libreta_fauna") or typeof(d["libreta_fauna"]) != TYPE_DICTIONARY:
@@ -2244,3 +2250,62 @@ func alternar_semilla_seleccionada(activar: bool) -> bool:
 		return false
 	d["agro"]["usar_seleccionada_proxima"] = activar
 	return true
+
+
+# --- Pedidos opcionales cada 6 h y Perfil del granjero (GDD §7, §8 y §28 · v2.1.0) ---
+
+func refrescar_pedidos_opcionales(t: int) -> Array:
+	avanzar(t)
+	SistemaPedidos.asegurar_ofertas(d["pedidos_opc"], int(d["ultimo"]), catalogo, tiene_edificio("gallinero"), tiene_edificio("horno"))
+	return d["pedidos_opc"]["ofertas"]
+
+
+func aceptar_pedido_opcional(pedido_id: String, t: int) -> bool:
+	avanzar(t)
+	SistemaPedidos.asegurar_ofertas(d["pedidos_opc"], int(d["ultimo"]), catalogo, tiene_edificio("gallinero"), tiene_edificio("horno"))
+	var po: Dictionary = d["pedidos_opc"]
+	if not (po["activo"] as Dictionary).is_empty():
+		return false
+	for of_var in po["ofertas"]:
+		var of_d: Dictionary = of_var
+		if str(of_d["id"]) == pedido_id:
+			po["activo"] = of_d.duplicate(true)
+			_sincronizar_hacia_espejos()
+			return true
+	return false
+
+
+func abandonar_pedido_opcional(t: int) -> bool:
+	avanzar(t)
+	var po: Dictionary = d["pedidos_opc"]
+	if (po["activo"] as Dictionary).is_empty():
+		return false
+	po["activo"] = {}
+	_sincronizar_hacia_espejos()
+	return true
+
+
+func entregar_pedido_opcional(t: int) -> bool:
+	avanzar(t)
+	var po: Dictionary = d["pedidos_opc"]
+	var act: Dictionary = po["activo"]
+	if act.is_empty():
+		return false
+	var prod: String = str(act["producto"])
+	var cant: int = int(act["cantidad"])
+	if _cantidad_libre_interna(prod) < cant:
+		return false
+	d["inv"][prod] = int(d["inv"][prod]) - cant
+	d["pesos"] = int(d["pesos"]) + int(act["premio"])
+	po["activo"] = {}
+	po["completados"] = int(po["completados"]) + 1
+	d["seq"] = int(d["seq"]) + 1
+	_sincronizar_hacia_espejos()
+	return true
+
+
+func configurar_perfil_granjero(nombre: String, camisa: String, sombrero: String) -> Dictionary:
+	_sincronizar_desde_espejos()
+	var val: Dictionary = SistemaPedidos.validar_perfil({"nombre": nombre, "camisa": camisa, "sombrero": sombrero})
+	d["perfil_granjero"] = val["datos"]
+	return d["perfil_granjero"]

@@ -169,6 +169,33 @@ def gen_sfx() -> None:
                 ex[i0 + k] += v
     guardar_wav("sfx_exito.wav", ex)
 
+    # 7. Canto de ave del valle (trino suave al avistar fauna en la libreta · v2.1.0)
+    av = [0.0] * int(SR * 0.42)
+    for off, f0, f1, dur in [(0.00, 1480.0, 2120.0, 0.12), (0.15, 1760.0, 2480.0, 0.16)]:
+        i0 = int(off * SR)
+        m_len = int(dur * SR)
+        for k in range(m_len):
+            t = k / SR
+            frac = t / max(0.001, dur)
+            freq = f0 + (f1 - f0) * math.sin(math.pi * frac)
+            env = math.sin(math.pi * frac) * math.exp(-3.5 * t)
+            if i0 + k < len(av):
+                av[i0 + k] += math.sin(2.0 * math.pi * freq * t) * env * 0.28
+    guardar_wav("sfx_ave.wav", av)
+
+    # 8. Lluvia mansa sobre la acequia (v2.1.0)
+    ll = []
+    sem_l = 77321
+    prev_l = 0.0
+    for i in range(int(SR * 0.65)):
+        t = i / SR
+        sem_l = (1103515245 * sem_l + 12345) & 0x7FFFFFFF
+        r = (sem_l / 0x7FFFFFFF) * 2.0 - 1.0
+        prev_l = prev_l * 0.80 + r * 0.20
+        env = min(1.0, t / 0.08) * math.exp(-2.8 * max(0.0, t - 0.12))
+        ll.append(prev_l * env * 0.30)
+    guardar_wav("sfx_lluvia.wav", ll)
+
 
 if __name__ == "__main__":
     gen_musica_valle()

@@ -4,24 +4,24 @@
 
 **Entre Acequias** es un videojuego rural argentino de gestión agropecuaria en pixel art isométrico (`2:1`), ambientado en **La Vuelta** (Alto Valle de Río Negro) y expandido hacia las seis regiones productivas de Argentina. Desarrollado en **Godot 4.7.2** (GDScript) + **Python 3** estándar (simulaciones económicas, verificación automatizada y servidor D2 aislado).
 
-## Características principales (v2.0.0 · Edición GDD Completo)
+## Características principales (v2.1.0 · Edición Completa y Pulida)
 
 - **Chacra en tiempo real con progreso offline exacto** (`EA-001` a `EA-021`):
-  - Grilla isométrica `12×12`, cámara con zoom entero (`1×/2×/3×`), protagonista con navegación BFS cruzando la acequia por el puente y caminata multi-cuadro en 4 direcciones.
+  - Grilla isométrica `12×12`, cámara con zoom entero (`1×/2×/3×`), **giro de vista en 90° (`Q`/`G` y `↶`/`↷`)**, seguimiento con doble clic, reubicación gratuita de edificios libres (**Mover**) y protagonista personalizable (nombre, camisa y sombrero) con navegación BFS.
   - Dos/tres parcelas bajo un reloj único en segundos enteros, riego compartido con prioridad, galpón con reservas y venta parcial, 4 cultivos con rotación (`+1`) y trigo de recuperación gratis.
   - Molino compartido (harina y aceite), horno de barro (pan), gallinero `2×2` con postura, delegación en Luz Ferreyra, colas de espera, cría, maquinaria con CV y mantenimiento, energía/investigación y automatización con reservas mínimas.
-  - **Franja lateral de escritorio** (`720×120`) con botón **Fijar** (`always_on_top`) y **Planificador «¿Cuándo volvés?»** (`P` · `15 min / 2 h / 8 h / Mañana 24 h`).
+  - **Franja lateral de escritorio** (`720×120`) con botón **Fijar** (`always_on_top`), **Planificador «¿Cuándo volvés?»** (`P`), **Pedidos rotativos cada 6 h** (`+15%..+30%`) y botón **Repetir** última siembra.
 - **El Equipo de la Chacra y Agricultura Avanzada (GDD §14–15 y §18)**:
   - Energía (`4/4`) y descanso real (`30 min` o `20 min` con 1 Pan del horno), tablón con **Malena** (horticultora), **Ramiro** (molinero hornero) y **Nadia** (transportista), felicidad y foto del club.
   - Suelos (`franco`, `arenoso`, `arcilloso`), **Compostera**, **Colmenar** (`+1 girasol`), **Vivero** (semilla seleccionada), ahorro por lluvia, salud vegetal, **Cartel personalizable** y **Libreta de Fauna Silvestre** (`tero`, `hornero`, `choique` sin captura).
 - **6 Regiones Productivas de Argentina y 4 Estaciones Australes**:
   - Valle de los Sauces, Pampa húmeda (Tambo Holando en Colonia La Espiga), Patagonia (Puesto La Jarilla), Cuyo (Vista del Parral), Litoral (Puerto Lapacho) y Noroeste (Quebrada del Molle).
-  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con álamos columnares, partículas climáticas y **9+ pistas WAV** de guitarra criolla y acequia (`11` audios WAV totales).
+  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con **47 sprites pixel art artesanales** y **13 pistas WAV** (guitarra criolla por estación, acequia, canto de ave y lluvia mansa).
 - **Eventos del Valle, Clima Dinámico y Cuaderno de Logros**:
   - **Fiesta de la Acequia** (`7 días`, 3 hitos únicos y medalla del valle), **Copa Nacional de Productores** (`24 h` con récord), selector de clima (`Despejado`, `Brisa`, `Lluvia mansa`, `Helada suave`) y **10 Logros del Valle**.
   - **Guía Interactiva 1/5..5/5**, persistencia independiente de ajustes (`100%/125%/150%`, `movimiento_reducido`, volumen), **restauración segura de respaldo `.bak`** y registrador local offline del Hito 6.
 - **Economía Conectada D2 (100% aislada del saldo local · `EA-022` a `EA-026`)**:
-  - Bolsa con comisión `divmod/20`, fletes offline, cooperativas por mayores restos, **Remate de hacienda de Puesto La Jarilla** (extensión anti-sniping `+2 min`), **Sede de Cooperativa con doble aprobación**, **Contratistas rurales (Fletes El Hornero)**, visitas de solo lectura y feria aislada.
+  - Bolsa con comisión `divmod/20` y **gráfico interactivo de precios (`24h/7d/28d`)**, fletes offline, **Embarque internacional de peras en Puerto Sauzal**, cooperativas por mayores restos, **Remate de hacienda de Puesto La Jarilla** (extensión anti-sniping `+2 min`), **Sede de Cooperativa con doble aprobación**, **Préstamo de maquinaria cooperativa**, **Contratistas rurales (Fletes El Hornero)**, visitas de solo lectura y feria aislada.
   - Servidor Python puro [server/servidor_d2.py](server/servidor_d2.py) con **SQLite**, registro/login **PBKDF2-SHA256**, `GET /salud`, soporte **TLS/HTTPS** (`--cert`/`--key`) y [server/Dockerfile](server/Dockerfile).
 
 ## Jugar en el navegador (GitHub Pages) y descargas
@@ -35,7 +35,7 @@
 python3 tests/verify.py
 ```
 
-Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + Auth PBKDF2 + Remates + Contratistas`) y las **27 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
+Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + Auth PBKDF2 + Remates + Contratistas`) y las **30 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
 
 ## Servidor D2 y Empaquetado Release
 
@@ -44,7 +44,7 @@ Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 
 python3 server/servidor_d2.py --host 127.0.0.1 --port 8765 --db server/servidor_d2.sqlite
 
 # Empaquetar release Windows reproducible + checksum SHA-256
-python3 tools/empaquetar_release.py --version 2.0.0
+python3 tools/empaquetar_release.py --version 2.1.0
 ```
 
 ## Documentación clave

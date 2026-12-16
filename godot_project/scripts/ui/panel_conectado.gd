@@ -37,6 +37,52 @@ var _remate_demo_id: String = ""
 var _sede_coop_id: String = ""
 var _prop_gasto_id: String = ""
 var _serv_cont_id: String = ""
+var _emb_demo_id: String = ""
+var _prest_demo_id: String = ""
+var _periodo_grafico: String = "24h"
+var _grafico_bolsa: Control
+
+
+class GraficoBolsa extends Control:
+	var serie: Array = [11, 12, 12, 11, 12, 13]
+	var periodo: String = "24h"
+
+	func _draw() -> void:
+		var r := Rect2(Vector2.ZERO, size)
+		draw_rect(r, Color("1a1b1e"), true)
+		draw_rect(r, Color("5a503a"), false, 1.0)
+		var f: Font = ThemeDB.fallback_font
+		if serie.is_empty():
+			return
+		var min_v: float = 999.0
+		var max_v: float = 0.0
+		for v in serie:
+			min_v = minf(min_v, float(v))
+			max_v = maxf(max_v, float(v))
+		min_v = maxf(0.0, min_v - 1.0)
+		max_v = maxf(min_v + 2.0, max_v + 1.0)
+		var pts := PackedVector2Array()
+		var pad_x: float = 42.0
+		var pad_y: float = 16.0
+		var w_g: float = maxf(20.0, size.x - pad_x - 16.0)
+		var h_g: float = maxf(20.0, size.y - pad_y * 2.0)
+		for i in range(serie.size()):
+			var x: float = pad_x + (float(i) / maxf(1.0, float(serie.size() - 1))) * w_g
+			var y: float = size.y - pad_y - ((float(serie[i]) - min_v) / (max_v - min_v)) * h_g
+			pts.append(Vector2(x, y))
+		draw_line(Vector2(pad_x, size.y - pad_y), Vector2(size.x - 12.0, size.y - pad_y), Color("4a4c52"), 1.0)
+		draw_line(Vector2(pad_x, pad_y), Vector2(pad_x, size.y - pad_y), Color("4a4c52"), 1.0)
+		if pts.size() >= 2:
+			draw_polyline(pts, Color("4bf29c"), 2.2)
+		for p in pts:
+			draw_circle(p, 3.2, Color("f6b94b"))
+		if f:
+			draw_string(f, Vector2(6.0, pad_y + 6.0), "$R %d" % int(round(max_v)), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("d4ccb8"))
+			draw_string(f, Vector2(6.0, size.y - pad_y), "$R %d" % int(round(min_v)), HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("d4ccb8"))
+			var ord_s: Array = serie.duplicate()
+			ord_s.sort()
+			var med: int = int(ord_s[ord_s.size() / 2])
+			draw_string(f, Vector2(pad_x + 6.0, 14.0), "Harina (%s) · Mediana $R %d/u · 8 bolsas: Pueblo $R 80 vs Puerto $R 88 (+$R 8)" % [periodo, med], HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color("f6b94b"))
 
 
 func _ready() -> void:
@@ -236,6 +282,18 @@ func _tab_bolsa(tabs: TabContainer) -> void:
 	)
 	h.add_child(b1)
 	h.add_child(b2)
+	for per in ["24h", "7d", "28d"]:
+		var bp := _boton(per, 52.0)
+		bp.size_flags_horizontal = 0
+		bp.pressed.connect(func() -> void:
+			_periodo_grafico = per
+			refrescar()
+		)
+		h.add_child(bp)
+	_grafico_bolsa = GraficoBolsa.new()
+	_grafico_bolsa.custom_minimum_size = Vector2(0.0, 96.0)
+	_grafico_bolsa.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	box.add_child(_grafico_bolsa)
 
 
 func _tab_fletes(tabs: TabContainer) -> void:
@@ -261,6 +319,17 @@ func _tab_fletes(tabs: TabContainer) -> void:
 	)
 	h.add_child(b1)
 	h.add_child(b2)
+	var b3 := _boton("Embarque 16 peras ($R 288 · tar. $R 16)", 230.0)
+	b3.pressed.connect(func() -> void:
+		var r1 := _enviar("tok_vuelta", "reservar_embarque", {"meta_cajones": 16, "precio_u": 18, "tarifa_embarque": 16})
+		if bool(r1.get("ok", false)):
+			_emb_demo_id = str(r1["embarque_id"])
+			var r2 := _enviar("tok_vuelta", "cargar_embarque", {"embarque_id": _emb_demo_id, "cantidad": 16})
+			_informar(r2, "Embarque zarpó con 16 cajones de pera (llegada 6 h → +$R 288 bruto vs $R 240 local).")
+		else:
+			_informar(r1, "")
+	)
+	h.add_child(b3)
 
 
 func _tab_coop(tabs: TabContainer) -> void:
@@ -373,6 +442,20 @@ func _tab_sede_contratistas(tabs: TabContainer) -> void:
 	)
 	for b in [b_sede, b_prop, b_aprob, b_bal, b_of, b_res]:
 		g.add_child(b)
+	var h_pr := HBoxContainer.new()
+	h_pr.add_theme_constant_override("separation", 6)
+	box.add_child(h_pr)
+	var b_pr := _boton("Prestar Surco 65 (calendario coop.)", 240.0)
+	b_pr.pressed.connect(func() -> void:
+		var rp := _enviar("tok_vuelta", "publicar_prestamo_maquinaria", {"maquina_id": "surco_65", "max_usos": 3, "usos_hasta_revision": 2})
+		if bool(rp.get("ok", false)):
+			_prest_demo_id = str(rp["prestamo_id"])
+			var rr := _enviar("tok_sauzal", "reservar_prestamo_maquinaria", {"prestamo_id": _prest_demo_id})
+			_informar(rr, "Préstamo reservado por El Sauzal (acortado a %d usos por revisión; propiedad intacta)." % int(rr.get("usos_autorizados", 2)))
+		else:
+			_informar(rp, "")
+	)
+	h_pr.add_child(b_pr)
 
 
 func _tab_social(tabs: TabContainer) -> void:
@@ -467,11 +550,16 @@ func refrescar() -> void:
 			if bool(servicio.publicaciones[pid]["activa"]):
 				activas += 1
 		_lbl_bolsa.text = "Publicaciones activas en Bolsa: %d  ·  El Sauzal saldo: $R %d  ·  Comisión 5%% con arrastre exacto." % [activas, int(cs["pesos"])]
-	_lbl_fletes.text = "Fletes registrados: %d  ·  Stock en Valle: %d harinas  ·  Stock en Puerto Sauzal: %d harinas." % [
+	_lbl_fletes.text = "Fletes: %d  ·  Embarques peras: %d  ·  Puerto Sauzal: %d harinas, %d peras." % [
 		servicio.fletes.size(),
-		servicio.stock_en_plaza("la_vuelta", "valle", "harina"),
+		servicio.embarques.size(),
 		servicio.stock_en_plaza("la_vuelta", "puerto_sauzal", "harina"),
+		servicio.stock_en_plaza("la_vuelta", "puerto_sauzal", "pera"),
 	]
+	if _grafico_bolsa:
+		_grafico_bolsa.periodo = _periodo_grafico
+		_grafico_bolsa.serie = servicio.historial_bolsa.get(_periodo_grafico, [11, 12, 12])
+		_grafico_bolsa.queue_redraw()
 	_lbl_coop.text = "Cooperativas activas: %d  ·  Reparto por mayores restos (5/3/2 por $R 101 → 51/30/20)." % servicio.cooperativas.size()
 	if _lbl_remate:
 		if not _remate_demo_id.is_empty() and servicio.remates.has(_remate_demo_id):

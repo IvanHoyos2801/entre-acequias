@@ -94,7 +94,7 @@ func _init() -> void:
 	root.add_child(a)
 	await process_frame
 	a.alternar_panel_taller(true)
-	a.panel_taller.seleccionar_pestana(1)
+	a.panel_taller.seleccionar_pestana(2)
 	assert(a.panel_taller._lbl_equipo.text.contains("Luz Ferreyra"))
 	assert(a.panel_taller._lbl_equipo.text.contains("Malena"))
 	a.queue_free()

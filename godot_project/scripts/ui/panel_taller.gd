@@ -23,9 +23,11 @@ var _lbl_inv: Label
 var _lbl_auto: Label
 var _lbl_equipo: Label
 var _lbl_agro: Label
+var _lbl_pedidos: Label
 var _lbl_feedback: Label
 var _tabs: TabContainer
 var _botones: Dictionary = {}
+var _ofertas_ids: Array[String] = []
 
 
 func _ready() -> void:
@@ -55,6 +57,7 @@ func _ready() -> void:
 	raiz.add_child(_tabs)
 
 	_construir_tab_mejoras(_tabs)
+	_construir_tab_pedidos(_tabs)
 	_construir_tab_equipo(_tabs)
 	_construir_tab_agro(_tabs)
 	_construir_tab_cria(_tabs)
@@ -203,6 +206,36 @@ func _construir_tab_investigacion_auto(tabs: TabContainer) -> void:
 			"presupuesto_max": 6,
 		}, _ahora())
 		_ejecutar(bool(r["ok"]), "Regla de molienda automática activada.", str(r.get("motivo", "No se pudo agregar la regla.")))
+	)
+
+
+func _construir_tab_pedidos(tabs: TabContainer) -> void:
+	var box := VBoxContainer.new()
+	box.name = "Pedidos 6h"
+	box.add_theme_constant_override("separation", 6)
+	tabs.add_child(box)
+
+	_lbl_pedidos = _etiqueta()
+	box.add_child(_lbl_pedidos)
+
+	var h_of := HBoxContainer.new()
+	h_of.add_theme_constant_override("separation", 6)
+	box.add_child(h_of)
+	for i in range(3):
+		var idx: int = i
+		_registrar_boton(h_of, "ped_of_%d" % i, "Aceptar pedido %d" % (i + 1), func() -> void:
+			if idx < _ofertas_ids.size():
+				_ejecutar(modelo.aceptar_pedido_opcional(_ofertas_ids[idx], _ahora()), "Pedido opcional aceptado (sin vencimiento tras aceptar).", "Ya tenés un pedido opcional activo.")
+		)
+
+	var h_act := HBoxContainer.new()
+	h_act.add_theme_constant_override("separation", 6)
+	box.add_child(h_act)
+	_registrar_boton(h_act, "ped_entregar", "Entregar pedido activo", func() -> void:
+		_ejecutar(modelo.entregar_pedido_opcional(_ahora()), "Pedido opcional cumplido y cobrado.", "Te falta stock libre del producto pedido.")
+	)
+	_registrar_boton(h_act, "ped_abandonar", "Abandonar sin multa", func() -> void:
+		_ejecutar(modelo.abandonar_pedido_opcional(_ahora()), "Pedido abandonado sin multa. Podés elegir otro.", "No hay pedido opcional activo.")
 	)
 
 
@@ -375,6 +408,31 @@ func refrescar(mod, parcela_idx: int) -> void:
 	_botones["aplicar_compost"].text = "Compost en P%d" % (parcela_seleccionada_idx + 1)
 	_botones["colmenar"].disabled = bool(ag["colmenar"])
 	_botones["usar_sel"].text = "Desactivar sem. selec." if bool(ag["usar_seleccionada_proxima"]) else "Usar sem. seleccionada"
+
+	var ofertas: Array = modelo.refrescar_pedidos_opcionales(int(d["ultimo"]))
+	var po: Dictionary = d["pedidos_opc"]
+	var act: Dictionary = po.get("activo", {})
+	var ren_m: int = maxi(1, int(SistemaPedidos.proxima_renovacion_seg(int(d["ultimo"])) / 60))
+	var cab_p: String = "Pedidos opcionales cada 6 h (renueva en %d min · cumplidos: %d)\n" % [ren_m, int(po.get("completados", 0))]
+	if not act.is_empty():
+		cab_p += "ACTIVO: %s pide %d %s por $R %d (+%d%% sobre $R %d venta directa)." % [
+			str(act["cliente"]), int(act["cantidad"]), str(act["producto"]), int(act["premio"]), int(act["bono_pct"]), int(act["venta_directa"])
+		]
+	else:
+		cab_p += "Sin pedido opcional activo. Elegí uno abajo (un pedido activo a la vez; abandonar no tiene multa):"
+	_lbl_pedidos.text = cab_p
+	_ofertas_ids.clear()
+	for i in range(3):
+		var b_o: Button = _botones["ped_of_%d" % i]
+		if i < ofertas.size():
+			var of_d: Dictionary = ofertas[i]
+			_ofertas_ids.append(str(of_d["id"]))
+			b_o.text = "%s: %d %s → $R %d (+%d%%)" % [str(of_d["cliente"]).split(" ")[0], int(of_d["cantidad"]), str(of_d["producto"]), int(of_d["premio"]), int(of_d["bono_pct"])]
+			b_o.disabled = not act.is_empty()
+		else:
+			b_o.disabled = true
+	_botones["ped_entregar"].disabled = act.is_empty() or modelo.cantidad_libre(str(act.get("producto", ""))) < int(act.get("cantidad", 1))
+	_botones["ped_abandonar"].disabled = act.is_empty()
 
 
 func _ejecutar(ok: bool, msg_ok: String, msg_err: String) -> void:

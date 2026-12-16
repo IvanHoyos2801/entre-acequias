@@ -44,9 +44,9 @@ func _ready() -> void:
 
 	var lbl_atajos := Label.new()
 	lbl_atajos.text = (
-		"Atajos rápidos:  [1 / 2] Parcela activa  ·  [P] ¿Cuándo volvés?  ·  [M] Mapa  ·  [T] Taller\n"
-		+ "[E] Eventos/clima  ·  [L] Luz del día  ·  [B] Bolsa D2  ·  [F] Franja  ·  [R] Rotar  ·  [Espacio] Centrar\n"
-		+ "[F1] Ayuda/Libreta  ·  [Esc] Cerrar modal o Menú  ·  Clic en el cartel o en la fauna silvestre del mapa"
+		"Atajos:  [1/2] Parcela  ·  [P] ¿Cuándo volvés?  ·  [Q/G] Girar vista 90°  ·  [M] Mapa  ·  [T] Taller/Pedidos\n"
+		+ "[E] Eventos/clima  ·  [L] Luz día  ·  [B] Bolsa D2  ·  [F] Franja  ·  [R] Rotar obra  ·  [Espacio] Centrar\n"
+		+ "[F1] Ayuda/Libreta  ·  [Esc] Cerrar/Menú  ·  Doble clic en el granjero para seguirlo  ·  Clic en cartel/fauna"
 	)
 	lbl_atajos.add_theme_font_size_override("font_size", 13)
 	lbl_atajos.add_theme_color_override("font_color", COLOR_CREMA)
