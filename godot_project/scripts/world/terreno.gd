@@ -72,9 +72,16 @@ const ALAMOS_BORDE: Array[Vector2i] = [
 	Vector2i(10, 0), Vector2i(11, 0), Vector2i(11, 1), Vector2i(11, 3), Vector2i(11, 10), Vector2i(11, 11),
 ]
 const ALAMOS_EXTERIOR: Array[Vector2i] = [
-	Vector2i(-1, -1), Vector2i(0, -1), Vector2i(2, -1), Vector2i(4, -1), Vector2i(6, -1), Vector2i(8, -1),
-	Vector2i(-1, 1), Vector2i(-1, 3), Vector2i(-1, 6), Vector2i(-1, 9),
-	Vector2i(10, -2), Vector2i(10, -1), Vector2i(12, 0), Vector2i(12, 2), Vector2i(12, 5), Vector2i(12, 8),
+	Vector2i(-2, -1), Vector2i(-1, -1), Vector2i(0, -1), Vector2i(2, -1), Vector2i(4, -1), Vector2i(6, -1), Vector2i(8, -1),
+	Vector2i(-2, 2), Vector2i(-1, 1), Vector2i(-1, 3), Vector2i(-1, 6), Vector2i(-1, 9), Vector2i(-2, 7),
+	Vector2i(10, -2), Vector2i(10, -1), Vector2i(11, -2), Vector2i(12, 0), Vector2i(12, 2), Vector2i(12, 5), Vector2i(12, 8), Vector2i(13, 3),
+]
+const FRUTALES_VALLE: Array[Vector2i] = [
+	Vector2i(-2, 0), Vector2i(-1, 4), Vector2i(-2, 5), Vector2i(-1, 7),
+	Vector2i(11, 2), Vector2i(12, 4), Vector2i(11, 7), Vector2i(12, 9),
+]
+const JUNCOS_ACEQUIA: Array[Vector2i] = [
+	Vector2i(9, -2), Vector2i(9, 1), Vector2i(9, 3), Vector2i(9, 8), Vector2i(9, 10), Vector2i(9, 13),
 ]
 const CAMINO_LAJAS: Array[Vector2i] = [
 	Vector2i(2, 2), Vector2i(3, 2), Vector2i(3, 3), Vector2i(3, 4), Vector2i(3, 5),
@@ -142,6 +149,9 @@ func _cargar_sprites() -> void:
 		"terrain_grass", "terrain_grass_v2", "terrain_grass_v3",
 		"terrain_grass_verano", "terrain_grass_otono", "terrain_grass_invierno",
 		"terrain_soil", "terrain_soil_wet", "terrain_water", "terrain_bridge", "sluice_gate", "bush_flowers",
+		"shrub_valley", "lavender_clump", "daisy_patch", "rock_valley",
+		"reeds_bank", "woodpile_bench", "hay_bales", "water_trough",
+		"apple_tree_primavera", "apple_tree_verano", "apple_tree_otono", "apple_tree_invierno",
 		"crop_wheat_1", "crop_wheat_2", "crop_wheat_3", "crop_pea", "crop_sunflower", "crop_pumpkin",
 		"house_base", "house_roof", "shed", "cistern", "coop_hens", "oven_idle", "oven_lit", "worker_luz",
 		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno", "tractor",
@@ -415,8 +425,10 @@ func _draw() -> void:
 	_dibujar_grilla()
 	_dibujar_camino_y_cercos()
 	_dibujar_alamos_estacionales()
+	_dibujar_juncos_acequia()
 	_dibujar_ruta_protagonista()
 	_dibujar_edificios()
+	_dibujar_props_chacra()
 	_dibujar_humo_chimenea()
 	_dibujar_maquinaria()
 	_dibujar_edificios_extra()
@@ -428,9 +440,76 @@ func _draw() -> void:
 	_dibujar_preview_construccion()
 	_dibujar_hover_y_seleccion()
 	_dibujar_sombras_nubes()
+	_dibujar_fauna_aerea()
 	_dibujar_clima_estacional()
 	_dibujar_iluminacion_dia()
 	_dibujar_textos_flotantes()
+
+
+func _sombra_dia_datos() -> Dictionary:
+	match franja_horaria:
+		"manana":
+			return {"off": Vector2(-13.0, 5.0), "col": Color(0.11, 0.16, 0.24, 0.21)}
+		"atardecer":
+			return {"off": Vector2(17.0, 6.0), "col": Color(0.10, 0.13, 0.24, 0.26)}
+		"noche":
+			return {"off": Vector2(0.0, 4.0), "col": Color(0.03, 0.05, 0.12, 0.14)}
+		_:
+			return {"off": Vector2(6.0, 6.0), "col": Color(0.09, 0.16, 0.19, 0.22)}
+
+
+func _dibujar_sombra_proyectada(centro: Vector2, rx: float, ry: float) -> void:
+	var sd: Dictionary = _sombra_dia_datos()
+	var c_s: Vector2 = centro + (sd["off"] as Vector2)
+	var col_s: Color = sd["col"]
+	var pts := PackedVector2Array()
+	for k in range(12):
+		var a: float = float(k) * TAU / 12.0
+		pts.append(c_s + Vector2(cos(a) * rx, sin(a) * ry))
+	draw_colored_polygon(pts, col_s)
+
+
+func _celda_en_foco(celda: Vector2i) -> bool:
+	return modo_construccion or celda == celda_hover or celda == celda_seleccionada
+
+
+func _area_en_foco(ini: Vector2i, tam: Vector2i) -> bool:
+	if modo_construccion:
+		return true
+	for c in [celda_hover, celda_seleccionada]:
+		if c.x >= ini.x and c.x < ini.x + tam.x and c.y >= ini.y and c.y < ini.y + tam.y:
+			return true
+	return false
+
+
+func _dibujar_fauna_aerea() -> void:
+	if franja_horaria == "noche" or estacion_actual == "invierno" or clima_actual == "lluvia":
+		return
+	var t_a: float = 0.0 if movimiento_reducido else anim_tiempo
+	# Mariposas suaves sobre prado y parcelas en primavera/verano
+	if estacion_actual == "primavera" or estacion_actual == "verano":
+		var bases: Array[Vector2] = [
+			_cm(Vector2i(3, 4)),
+			_cm(Vector2i(6, 6)),
+			_cm(Vector2i(8, 3)),
+			_cm(Vector2i(4, 8)),
+		]
+		for bi in range(bases.size()):
+			var b0: Vector2 = bases[bi]
+			var bx: float = b0.x + sin(t_a * (1.1 + float(bi) * 0.25) + float(bi) * 2.1) * 28.0
+			var by: float = b0.y - 16.0 + cos(t_a * (1.6 + float(bi) * 0.2) + float(bi)) * 12.0
+			var aleteo: float = 2.2 if movimiento_reducido else (1.0 + absf(sin(t_a * 11.0 + float(bi))) * 2.4)
+			var col_m: Color = Color("ffe67a") if bi % 2 == 0 else Color("fff8e6")
+			draw_line(Vector2(bx - aleteo, by - 1.5), Vector2(bx, by), col_m, 1.8)
+			draw_line(Vector2(bx, by), Vector2(bx + aleteo, by - 1.5), col_m, 1.8)
+	# Dos pajaritos planeando alto sobre la chacra
+	if not movimiento_reducido:
+		for pi in range(2):
+			var px: float = ORIGEN_GRILLA.x + fmod(float(pi * 460) + t_a * (34.0 + float(pi) * 9.0), 1200.0) - 600.0
+			var py: float = ORIGEN_GRILLA.y + 35.0 + float(pi * 95) + sin(t_a * 2.2 + float(pi)) * 8.0
+			var ala: float = sin(t_a * 7.5 + float(pi) * 2.0) * 2.5
+			draw_line(Vector2(px - 4.5, py + ala), Vector2(px, py), Color(0.18, 0.20, 0.24, 0.65), 1.4)
+			draw_line(Vector2(px, py), Vector2(px + 4.5, py + ala), Color(0.18, 0.20, 0.24, 0.65), 1.4)
 
 
 func _dibujar_maquinaria() -> void:
@@ -470,17 +549,26 @@ func _dibujar_iluminacion_dia() -> void:
 	match franja_horaria:
 		"manana":
 			draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 3200.0), Color(1.0, 0.90, 0.78, 0.08), true)
+			draw_circle(ORIGEN_GRILLA + Vector2(-420.0, -160.0), 460.0, Color(1.0, 0.95, 0.80, 0.07))
+		"mediodia":
+			# Baño cálido de sol patagónico entrando suave desde arriba-izquierda
+			draw_circle(ORIGEN_GRILLA + Vector2(-380.0, -170.0), 480.0, Color(1.0, 0.97, 0.86, 0.055))
+			draw_circle(ORIGEN_GRILLA + Vector2(-320.0, -110.0), 280.0, Color(1.0, 0.96, 0.82, 0.045))
 		"atardecer":
-			draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 3200.0), Color(0.95, 0.48, 0.14, 0.19), true)
+			draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 3200.0), Color(0.95, 0.48, 0.14, 0.18), true)
+			draw_circle(ORIGEN_GRILLA + Vector2(-440.0, -140.0), 520.0, Color(1.0, 0.74, 0.30, 0.12))
+			draw_circle(ORIGEN_GRILLA + Vector2(360.0, 220.0), 340.0, Color(0.28, 0.18, 0.42, 0.08))
 		"noche":
 			draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 3200.0), Color(0.05, 0.09, 0.22, 0.42), true)
-			# Luces cálidas encendidas en la casa y farol junto al puente de la acequia
+			# Luces cálidas encendidas en la casa, galpón y farol junto al puente de la acequia
 			var c_casa: Vector2 = _cm(Vector2i(2, 1))
+			var c_galp: Vector2 = _cm(Vector2i(5, 1))
 			var c_puente: Vector2 = _cm(PUENTE_CELDA)
 			var pulso: float = 1.0 if movimiento_reducido else (0.90 + 0.10 * sin(anim_tiempo * 3.5))
-			draw_circle(c_casa + Vector2(-28.0, -24.0), 22.0 * pulso, Color(1.0, 0.80, 0.35, 0.28))
+			draw_circle(c_casa + Vector2(-28.0, -24.0), 26.0 * pulso, Color(1.0, 0.80, 0.35, 0.28))
 			draw_circle(c_casa + Vector2(-28.0, -24.0), 7.0, Color(1.0, 0.90, 0.55, 0.85))
-			draw_circle(c_casa + Vector2(22.0, -12.0), 20.0 * pulso, Color(1.0, 0.78, 0.32, 0.24))
+			draw_circle(c_casa + Vector2(22.0, -12.0), 22.0 * pulso, Color(1.0, 0.78, 0.32, 0.24))
+			draw_circle(c_galp + Vector2(20.0, -18.0), 18.0 * pulso, Color(1.0, 0.82, 0.42, 0.22))
 			draw_circle(c_puente + Vector2(-10.0, -14.0), 24.0 * pulso, Color(1.0, 0.84, 0.42, 0.26))
 			draw_circle(c_puente + Vector2(-10.0, -14.0), 4.5, Color(1.0, 0.95, 0.70, 0.92))
 			if not movimiento_reducido:
@@ -488,6 +576,117 @@ func _dibujar_iluminacion_dia() -> void:
 					var lx: float = c_puente.x + sin(anim_tiempo * (0.9 + float(li) * 0.2) + float(li) * 1.7) * 90.0
 					var ly: float = c_puente.y - 20.0 + cos(anim_tiempo * 1.3 + float(li) * 2.1) * 55.0
 					draw_circle(Vector2(lx, ly), 2.0, Color(0.95, 1.0, 0.55, 0.65))
+	# Baño cálido y bruma sutil del horizonte superior
+	var col_bruma: Color = Color(1.0, 0.94, 0.80, 0.06) if franja_horaria == "atardecer" else (Color(0.08, 0.14, 0.30, 0.12) if franja_horaria == "noche" else Color(0.95, 0.98, 0.90, 0.04))
+	draw_rect(Rect2(-1600.0, ORIGEN_GRILLA.y - 340.0, 4800.0, 160.0), col_bruma, true)
+
+
+func _dibujar_horizonte_patagonico() -> void:
+	# Bardas mesetarias del Alto Valle de Río Negro en el fondo superior (Nivel 3/5)
+	var cielo_col: Color
+	var barda_lejana: Color
+	var barda_media: Color
+	match franja_horaria:
+		"manana":
+			cielo_col = Color("a9d6e8")
+			barda_lejana = Color("c9a892")
+			barda_media = Color("a88a68")
+		"atardecer":
+			cielo_col = Color("e89154")
+			barda_lejana = Color("a85942")
+			barda_media = Color("7d4134")
+		"noche":
+			cielo_col = Color("131d38")
+			barda_lejana = Color("1f2b4d")
+			barda_media = Color("1a263d")
+		_:
+			cielo_col = Color("89c7e6")
+			barda_lejana = Color("c4a682")
+			barda_media = Color("968c5e")
+	var y_h: float = ORIGEN_GRILLA.y - 38.0
+	draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 1200.0 + y_h), cielo_col, true)
+	# Sol suave o luna creciente con estrellas
+	if franja_horaria == "noche":
+		for si in range(32):
+			var sx: float = ORIGEN_GRILLA.x - 620.0 + fmod(float(si * 137 + 29) * 19.0, 1240.0)
+			var sy: float = y_h - 115.0 + fmod(float(si * 71 + 13) * 11.0, 88.0)
+			var br: float = 0.55 if movimiento_reducido else (0.45 + 0.45 * absf(sin(anim_tiempo * 1.4 + float(si))))
+			draw_circle(Vector2(sx, sy), 1.3 if si % 3 != 0 else 2.0, Color(0.95, 0.97, 1.0, br))
+		draw_circle(Vector2(ORIGEN_GRILLA.x + 290.0, y_h - 68.0), 15.0, Color(0.96, 0.94, 0.80, 0.92))
+		draw_circle(Vector2(ORIGEN_GRILLA.x + 297.0, y_h - 72.0), 13.0, cielo_col)
+	elif franja_horaria == "atardecer":
+		draw_circle(Vector2(ORIGEN_GRILLA.x - 290.0, y_h - 36.0), 54.0, Color(1.0, 0.78, 0.36, 0.28))
+		draw_circle(Vector2(ORIGEN_GRILLA.x - 290.0, y_h - 36.0), 21.0, Color(1.0, 0.88, 0.56, 0.82))
+	else:
+		draw_circle(Vector2(ORIGEN_GRILLA.x - 310.0, y_h - 64.0), 42.0, Color(1.0, 0.98, 0.86, 0.24))
+	# Capa 1: mesetas patagónicas lejanas (perfil horizontal clásico de barda del Alto Valle)
+	var poly_b1 := PackedVector2Array([
+		Vector2(-1400.0, y_h + 36.0),
+		Vector2(-900.0, y_h - 24.0),
+		Vector2(-320.0, y_h - 28.0),
+		Vector2(-120.0, y_h - 6.0),
+		Vector2(180.0, y_h - 32.0),
+		Vector2(690.0, y_h - 30.0),
+		Vector2(860.0, y_h - 10.0),
+		Vector2(1180.0, y_h - 26.0),
+		Vector2(2400.0, y_h - 20.0),
+		Vector2(2400.0, y_h + 36.0),
+	])
+	draw_colored_polygon(poly_b1, barda_lejana)
+	# Capa 2: terrazas intermedias suavizando el paso hacia el prado verde
+	var poly_b2 := PackedVector2Array([
+		Vector2(-1400.0, y_h + 44.0),
+		Vector2(-650.0, y_h - 6.0),
+		Vector2(-160.0, y_h - 10.0),
+		Vector2(40.0, y_h + 6.0),
+		Vector2(340.0, y_h - 12.0),
+		Vector2(920.0, y_h - 10.0),
+		Vector2(1380.0, y_h + 2.0),
+		Vector2(2400.0, y_h - 6.0),
+		Vector2(2400.0, y_h + 44.0),
+	])
+	draw_colored_polygon(poly_b2, barda_media)
+
+
+func _dibujar_juncos_acequia() -> void:
+	var tex_junco := _spr("reeds_bank")
+	if not tex_junco:
+		return
+	var amp: float = 0.0 if movimiento_reducido else (2.0 if clima_actual == "brisa" else 0.7)
+	for cel in JUNCOS_ACEQUIA:
+		if cel == PUENTE_CELDA or cel == Vector2i(ACEQUIA_COLUMNA, PUENTE_CELDA.y + 1):
+			continue
+		if edificio_en_celda(Vector2i(cel.x + 1, cel.y)) != "":
+			continue
+		var c: Vector2 = _cm(cel)
+		var v: float = sin(anim_tiempo * 2.5 + float(cel.y) * 1.3) * amp
+		draw_texture(tex_junco, c + Vector2(-22.0 + v, -22.0))
+		draw_texture(tex_junco, c + Vector2(-4.0 - v * 0.7, -14.0))
+
+
+func _dibujar_props_chacra() -> void:
+	# Props narrativos de vida cotidiana en chacra (Nivel 3/5)
+	var cel_lena := Vector2i(4, 2)
+	if edificio_en_celda(cel_lena) == "" and indice_parcela_en_celda(cel_lena) < 0:
+		var tex_l := _spr("woodpile_bench")
+		if tex_l:
+			var cl: Vector2 = _cm(cel_lena)
+			_dibujar_sombra_proyectada(cl + Vector2(0.0, 2.0), 17.0, 6.5)
+			draw_texture(tex_l, cl - Vector2(22.0, 26.0))
+	var cel_heno := Vector2i(5, 3)
+	if edificio_en_celda(cel_heno) == "" and indice_parcela_en_celda(cel_heno) < 0:
+		var tex_h := _spr("hay_bales")
+		if tex_h:
+			var ch: Vector2 = _cm(cel_heno)
+			_dibujar_sombra_proyectada(ch + Vector2(0.0, 2.0), 18.0, 6.5)
+			draw_texture(tex_h, ch - Vector2(22.0, 25.0))
+	var cel_beb := Vector2i(10, 6)
+	if edificio_en_celda(cel_beb) == "" and indice_parcela_en_celda(cel_beb) < 0:
+		var tex_b := _spr("water_trough")
+		if tex_b:
+			var cb: Vector2 = _cm(cel_beb)
+			_dibujar_sombra_proyectada(cb + Vector2(0.0, 2.0), 14.0, 5.5)
+			draw_texture(tex_b, cb - Vector2(18.0, 19.0))
 
 
 func _dibujar_clima_estacional() -> void:
@@ -533,14 +732,40 @@ func _dibujar_alamos_estacionales() -> void:
 	var amp_viento: float = 0.0 if movimiento_reducido else (2.4 if clima_actual == "brisa" else 0.6)
 	for cel in ALAMOS_EXTERIOR:
 		var ce: Vector2 = _cm(cel)
+		_dibujar_sombra_proyectada(ce + Vector2(0.0, 2.0), 14.0, 6.5)
 		var vaiv_e: float = sin(anim_tiempo * 1.9 + float(cel.x * 2 + cel.y)) * amp_viento
 		draw_texture(tex_arbol, ce - Vector2(16.0 - vaiv_e, 56.0))
 	for cel in ALAMOS_BORDE:
 		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
 			continue
 		var c: Vector2 = _cm(cel)
+		_dibujar_sombra_proyectada(c + Vector2(0.0, 2.0), 14.0, 6.5)
+		if estacion_actual == "otono":
+			draw_circle(c + Vector2(-6.0, 3.0), 2.0, Color("e68a28"))
+			draw_circle(c + Vector2(7.0, 2.0), 1.8, Color("f6b94b"))
 		var vaiven: float = sin(anim_tiempo * 2.1 + float(cel.x + cel.y)) * amp_viento
 		draw_texture(tex_arbol, c - Vector2(16.0 - vaiven, 56.0))
+	# Monte frutal típico del Alto Valle (manzanos/perales estacionales · Nivel 3/5)
+	var tex_frutal := _spr("apple_tree_" + estacion_actual)
+	if tex_frutal:
+		var t_p: float = 0.0 if movimiento_reducido else anim_tiempo
+		for cel_f in FRUTALES_VALLE:
+			if Grilla.en_limites(cel_f) and (edificio_en_celda(cel_f) != "" or indice_parcela_en_celda(cel_f) >= 0):
+				continue
+			var cf: Vector2 = _cm(cel_f)
+			_dibujar_sombra_proyectada(cf + Vector2(0.0, 2.0), 18.0, 7.5)
+			if estacion_actual == "otono":
+				draw_circle(cf + Vector2(-9.0, 4.0), 2.2, Color("de7e26"))
+				draw_circle(cf + Vector2(8.0, 3.0), 1.9, Color("f7c64d"))
+				draw_circle(cf + Vector2(1.0, 6.0), 1.7, Color("c45420"))
+			var vf: float = sin(anim_tiempo * 1.7 + float(cel_f.x * 3 + cel_f.y)) * (amp_viento * 0.75)
+			draw_texture(tex_frutal, cf - Vector2(24.0 - vf, 50.0))
+			if estacion_actual == "primavera" and not movimiento_reducido:
+				for pi in range(2):
+					var fp: float = fmod(t_p * 0.45 + float(pi) * 0.5 + float(cel_f.x + cel_f.y) * 0.17, 1.0)
+					var px: float = cf.x - 10.0 + float(pi) * 16.0 + sin(fp * 5.0) * 6.0
+					var py: float = cf.y - 34.0 + fp * 34.0
+					draw_circle(Vector2(px, py), 1.7, Color(1.0, 0.88, 0.92, (1.0 - fp) * 0.85))
 
 
 func _dibujar_camino_y_cercos() -> void:
@@ -637,6 +862,10 @@ func _dibujar_fondo_valle() -> void:
 	var tex_p3 := _spr("terrain_grass_v3") if estacion_actual == "primavera" else tex_p0
 	var tex_agua := _spr("terrain_water")
 	var tex_flor := _spr("bush_flowers")
+	var tex_arb := _spr("shrub_valley")
+	var tex_lav := _spr("lavender_clump")
+	var tex_marg := _spr("daisy_patch")
+	var tex_roca := _spr("rock_valley")
 	for y in range(-10, Grilla.ALTO + 10):
 		for x in range(-10, Grilla.ANCHO + 10):
 			if x >= 0 and x < Grilla.ANCHO and y >= 0 and y < Grilla.ALTO:
@@ -649,8 +878,19 @@ func _dibujar_fondo_valle() -> void:
 				var hv: int = posmod(x * 19 + y * 31, 7)
 				var tex_sel := tex_p2 if hv == 0 else (tex_p3 if hv == 3 else tex_p0)
 				draw_texture(tex_sel, c - Vector2(32.0, 16.0))
-				if tex_flor and estacion_actual != "invierno" and posmod(x * 43 + y * 17, 19) == 0:
+				var hf: int = posmod(x * 43 + y * 17 + 5, 29)
+				if hf == 0 and tex_arb and estacion_actual != "invierno":
+					_dibujar_sombra_proyectada(c + Vector2(0.0, 2.0), 13.0, 5.5)
+					draw_texture(tex_arb, c - Vector2(18.0, 26.0))
+				elif hf == 4 and tex_flor and estacion_actual != "invierno":
 					draw_texture(tex_flor, c - Vector2(16.0, 18.0))
+				elif hf == 9 and tex_lav and (estacion_actual == "primavera" or estacion_actual == "verano"):
+					draw_texture(tex_lav, c - Vector2(14.0, 27.0))
+				elif hf == 15 and tex_marg and estacion_actual != "invierno":
+					draw_texture(tex_marg, c - Vector2(16.0, 18.0))
+				elif hf == 22 and tex_roca:
+					draw_texture(tex_roca, c - Vector2(16.0, 18.0))
+	_dibujar_horizonte_patagonico()
 	# Sutil marco perimetral orgánico únicamente al construir
 	if modo_construccion:
 		var contorno: PackedVector2Array = _rr(Vector2i(0, 0), Grilla.ANCHO, Grilla.ALTO)
@@ -712,16 +952,23 @@ func _dibujar_baldosa_acequia(celda: Vector2i, poly: PackedVector2Array) -> void
 		draw_colored_polygon(agua, COLOR_ACEQUIA)
 	var fase: float = 0.0 if movimiento_reducido else fmod(anim_tiempo * 14.0 + float(celda.y) * 5.0, 16.0)
 	var fase2: float = 0.0 if movimiento_reducido else fmod(anim_tiempo * 14.0 + float(celda.y) * 5.0 + 8.0, 16.0)
+	var col_ref: Color = COLOR_ACEQUIA_BRILLO
+	if franja_horaria == "atardecer":
+		col_ref = Color("ffcb75")
+	elif franja_horaria == "noche":
+		col_ref = Color("a6c8eb")
+	elif franja_horaria == "manana":
+		col_ref = Color("b8f0ff")
 	draw_line(
 		c + Vector2(-8.0 - fase * 0.45, -5.0 + fase * 0.25),
 		c + Vector2(2.0 - fase * 0.45, 0.0 + fase * 0.25),
-		COLOR_ACEQUIA_BRILLO,
+		col_ref,
 		1.5
 	)
 	draw_line(
 		c + Vector2(4.0 - fase2 * 0.45, -2.0 + fase2 * 0.25),
 		c + Vector2(12.0 - fase2 * 0.45, 2.0 + fase2 * 0.25),
-		Color(COLOR_ACEQUIA_BRILLO.r, COLOR_ACEQUIA_BRILLO.g, COLOR_ACEQUIA_BRILLO.b, 0.72),
+		Color(col_ref.r, col_ref.g, col_ref.b, 0.72),
 		1.2
 	)
 	# GDD §37: la lluvia dibuja ondas sobre la acequia
@@ -758,16 +1005,26 @@ func _dibujar_detalle_pasto(celda: Vector2i) -> void:
 		return
 	if celda == CARTEL_CELDA or not SistemaFauna.especie_en_celda(celda).is_empty():
 		return
-	var hash_v: int = (celda.x * 37 + celda.y * 17) % 13
+	if celda == Vector2i(1, 4) or celda == Vector2i(6, 7) or celda == Vector2i(5, 2):
+		return
+	var hash_v: int = posmod(celda.x * 37 + celda.y * 17, 23)
 	var c: Vector2 = _cm(celda)
 	var tex_flor := _spr("bush_flowers")
+	var tex_marg := _spr("daisy_patch")
+	var tex_lav := _spr("lavender_clump")
+	var tex_arb := _spr("shrub_valley")
+	var tex_roca := _spr("rock_valley")
 	if hash_v == 0 and tex_flor and estacion_actual != "invierno":
 		draw_texture(tex_flor, c - Vector2(16.0, 18.0))
-	elif hash_v == 5:
-		draw_circle(c + Vector2(-5.0, -1.0), 1.6, Color("fff6d2"))
-		draw_circle(c + Vector2(-1.0, 2.5), 1.4, Color("f6b94b"))
-	elif hash_v == 9:
-		draw_circle(c + Vector2(6.0, -1.0), 1.8, Color("b8ad9c"))
+	elif hash_v == 4 and tex_marg and estacion_actual != "invierno":
+		draw_texture(tex_marg, c - Vector2(16.0, 18.0))
+	elif hash_v == 9 and tex_lav and (estacion_actual == "primavera" or estacion_actual == "verano") and (celda.y >= 8 or celda.x <= 1 or celda.x >= 10):
+		draw_texture(tex_lav, c - Vector2(14.0, 27.0))
+	elif hash_v == 14 and tex_arb and estacion_actual != "invierno" and (celda.y >= 9 or celda.x == 0 or celda.x == 11):
+		_dibujar_sombra_proyectada(c + Vector2(0.0, 2.0), 12.0, 5.0)
+		draw_texture(tex_arb, c - Vector2(18.0, 26.0))
+	elif hash_v == 19 and tex_roca and (celda.x >= 10 or celda.y >= 9):
+		draw_texture(tex_roca, c - Vector2(16.0, 18.0))
 
 
 func _dibujar_edificios() -> void:
@@ -778,6 +1035,7 @@ func _dibujar_edificios() -> void:
 		var centro: Vector2 = (base[0] + base[2]) * 0.5
 		match ed["id"]:
 			"casa":
+				_dibujar_sombra_proyectada(centro + Vector2(0.0, 10.0), 66.0, 28.0)
 				var tex_base := _spr("house_base")
 				var tex_techo := _spr("house_roof")
 				if tex_base and tex_techo:
@@ -787,8 +1045,10 @@ func _dibujar_edificios() -> void:
 					draw_texture(tex_techo, pos_c, Color(1.0, 1.0, 1.0, alfa_techo))
 				else:
 					_dibujar_bloque_iso(base, 26.0, Color("efe3c8"), Color("d7c7a7"), Color("c84b31"), Color("8f2d1b"))
-				_dibujar_etiqueta_mundo(centro + Vector2(0.0, -56.0), "Casa", COLOR_CREMA)
+				if _area_en_foco(ini, tam):
+					_dibujar_etiqueta_mundo(centro + Vector2(0.0, -56.0), "Casa", COLOR_CREMA)
 			"galpon":
+				_dibujar_sombra_proyectada(centro + Vector2(0.0, 10.0), 62.0, 26.0)
 				var tex_galp := _spr("shed")
 				if tex_galp:
 					draw_texture(tex_galp, centro - Vector2(96.0, 68.0))
@@ -796,11 +1056,14 @@ func _dibujar_edificios() -> void:
 					_dibujar_bloque_iso(base, 22.0, Color("8a6544"), Color("6c4d32"), Color("737e86"), Color("495259"))
 				var usado: int = int(estado_vista.get("espacio_usado", 0))
 				var cap: int = int(estado_vista.get("espacio_max", 40))
-				_dibujar_etiqueta_mundo(centro + Vector2(-12.0, -48.0), "Galpón %d/%d" % [usado, cap], COLOR_CREMA)
+				if _area_en_foco(ini, tam) or usado >= cap - 4:
+					_dibujar_etiqueta_mundo(centro + Vector2(-12.0, -48.0), "Galpón %d/%d" % [usado, cap], COLOR_CREMA)
 			"molino":
-				_dibujar_molino(base, centro)
+				_dibujar_sombra_proyectada(centro + Vector2(0.0, 6.0), 26.0, 12.0)
+				_dibujar_molino(base, centro, ini, tam)
 			"cisterna":
-				_dibujar_cisterna(base, centro)
+				_dibujar_sombra_proyectada(centro + Vector2(0.0, 6.0), 28.0, 13.0)
+				_dibujar_cisterna(base, centro, ini, tam)
 
 
 func _dibujar_bloque_iso(
@@ -827,7 +1090,7 @@ func _dibujar_bloque_iso(
 	draw_polyline(_cerrar_poligono(techo_poly), borde, 1.5)
 
 
-func _dibujar_molino(base: PackedVector2Array, centro: Vector2) -> void:
+func _dibujar_molino(base: PackedVector2Array, centro: Vector2, ini: Vector2i = Vector2i(7, 0), tam: Vector2i = Vector2i(2, 2)) -> void:
 	var cima := centro + Vector2(0.0, -44.0)
 	var tex_wm := _spr("windmill_base")
 	if tex_wm:
@@ -851,12 +1114,13 @@ func _dibujar_molino(base: PackedVector2Array, centro: Vector2) -> void:
 		var punta: Vector2 = cima + Vector2(cos(ang) * 17.5, sin(ang) * 17.5)
 		draw_line(cima, punta, color_aspa, 2.0)
 	draw_circle(cima, 3.8, Color("c84b31") if activo else Color("4a3d34"))
-	var nombre_m: String = str(estado_vista.get("molino_nombre", ""))
-	var texto_m: String = "Molino · %s %s" % [nombre_m, str(estado_vista.get("molino_texto", ""))] if activo else "Molino · libre"
-	_dibujar_etiqueta_mundo(cima + Vector2(18.0, -24.0), texto_m.strip_edges(), COLOR_RESALTADO if activo else COLOR_CREMA)
+	if activo or _area_en_foco(ini, tam):
+		var nombre_m: String = str(estado_vista.get("molino_nombre", ""))
+		var texto_m: String = "Molino · %s %s" % [nombre_m, str(estado_vista.get("molino_texto", ""))] if activo else "Molino · libre"
+		_dibujar_etiqueta_mundo(cima + Vector2(18.0, -24.0), texto_m.strip_edges(), COLOR_RESALTADO if activo else COLOR_CREMA)
 
 
-func _dibujar_cisterna(base: PackedVector2Array, centro: Vector2) -> void:
+func _dibujar_cisterna(base: PackedVector2Array, centro: Vector2, ini: Vector2i = Vector2i(7, 2), tam: Vector2i = Vector2i(2, 2)) -> void:
 	var tex_cis := _spr("cistern")
 	if tex_cis:
 		draw_texture(tex_cis, centro - Vector2(64.0, 74.0))
@@ -871,7 +1135,8 @@ func _dibujar_cisterna(base: PackedVector2Array, centro: Vector2) -> void:
 	draw_rect(Rect2(centro.x - 18.0, centro.y - 49.0, 4.0, 22.0), Color(0.10, 0.14, 0.18, 0.85), true)
 	var alto_n: float = 20.0 * ratio
 	draw_rect(Rect2(centro.x - 17.0, centro.y - 28.0 - alto_n, 2.0, alto_n), Color("4ed4ed"), true)
-	_dibujar_etiqueta_mundo(centro + Vector2(0.0, -58.0), "Agua %d/%d" % [agua_actual, agua_max], Color("bfefff"))
+	if _area_en_foco(ini, tam) or agua_actual <= 2:
+		_dibujar_etiqueta_mundo(centro + Vector2(0.0, -58.0), "Agua %d/%d" % [agua_actual, agua_max], Color("bfefff"))
 
 
 func _dibujar_parcelas() -> void:
@@ -900,10 +1165,16 @@ func _dibujar_parcela_individual(idx: int, celda: Vector2i, info: Dictionary) ->
 		draw_texture(tex_tierra, c - Vector2(32.0, 16.0))
 	else:
 		draw_colored_polygon(poly, COLOR_TIERRA_HUMEDA if est == "activa" else COLOR_TIERRA_SECA)
-		draw_polyline(_cerrar_poligono(poly), Color("3f2614"), 2.0)
+	# Borde rústico sutil de tierra/madera que enmarca la parcela sobre el prado
+	draw_polyline(_cerrar_poligono(poly), Color(0.32, 0.20, 0.10, 0.65), 1.6)
 
 	if est == "activa":
 		_dibujar_cultivo_parcela(c, cultivo, progreso)
+		if progreso >= 0.85 and not movimiento_reducido:
+			for di in range(3):
+				var fd: float = fmod(anim_tiempo * 1.1 + float(di) * 0.33, 1.0)
+				var dp := c + Vector2(-12.0 + float(di) * 12.0, -10.0 - fd * 20.0)
+				draw_circle(dp, 1.8 * (1.0 - fd * 0.5), Color(1.0, 0.92, 0.48, (1.0 - fd) * 0.90))
 		var barra_pos := c + Vector2(-24.0, -26.0)
 		draw_rect(Rect2(barra_pos, Vector2(48.0, 6.0)), COLOR_CARBON, true)
 		draw_rect(Rect2(barra_pos + Vector2(1.0, 1.0), Vector2(46.0 * progreso, 4.0)), COLOR_RESALTADO, true)
@@ -914,12 +1185,19 @@ func _dibujar_parcela_individual(idx: int, celda: Vector2i, info: Dictionary) ->
 		_dibujar_etiqueta_mundo(c + Vector2(0.0, -24.0), "P%d · Espera agua (%s)" % [idx + 1, texto], COLOR_ACEQUIA_BRILLO)
 	else:
 		var fam: String = str(info.get("familia_previa", ""))
-		var sufijo := ""
-		if fam == "cereal":
-			sufijo = " · +1 arveja"
-		elif fam == "legumbre":
-			sufijo = " · +1 trigo"
-		_dibujar_etiqueta_mundo(c + Vector2(0.0, -24.0), "Parcela %d · Libre%s" % [idx + 1, sufijo], COLOR_CREMA)
+		if _celda_en_foco(celda):
+			var sufijo := ""
+			if fam == "cereal":
+				sufijo = " · +1 arveja"
+			elif fam == "legumbre":
+				sufijo = " · +1 trigo"
+			_dibujar_etiqueta_mundo(c + Vector2(0.0, -24.0), "Parcela %d · Libre%s" % [idx + 1, sufijo], COLOR_CREMA)
+		else:
+			# Marcador sutil sobre el borde sin tapar el terreno
+			var fuente_m: Font = ThemeDB.fallback_font
+			if fuente_m:
+				var m_txt: String = "P%d" % (idx + 1)
+				draw_string(fuente_m, c + Vector2(-6.0, 4.0), m_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.96, 0.85, 0.72))
 
 
 func _dibujar_cultivo_parcela(c: Vector2, cultivo: String, progreso: float) -> void:
@@ -935,7 +1213,8 @@ func _dibujar_cultivo_parcela(c: Vector2, cultivo: String, progreso: float) -> v
 			clave = "crop_wheat_1" if progreso < 0.33 else ("crop_wheat_2" if progreso < 0.85 else "crop_wheat_3")
 	var tex := _spr(clave)
 	if tex:
-		draw_texture(tex, c - Vector2(32.0, 48.0))
+		var brisa: float = 0.0 if movimiento_reducido else sin(anim_tiempo * 2.3 + c.x * 0.05) * (1.8 if clima_actual == "brisa" else 0.7)
+		draw_texture(tex, c - Vector2(32.0 - brisa, 48.0))
 		return
 	var alto: float = 5.0 if progreso < 0.33 else (10.0 if progreso < 0.85 else 14.0)
 	draw_line(c, c + Vector2(0.0, -alto), Color("f4c44e"), 2.5)
@@ -950,6 +1229,7 @@ func _dibujar_edificios_extra() -> void:
 		var base: PackedVector2Array = _rr(ini, w, h)
 		var centro: Vector2 = (base[0] + base[2]) * 0.5
 		if id_ext == "gallinero":
+			_dibujar_sombra_proyectada(centro + Vector2(0.0, 6.0), 42.0, 18.0)
 			var tex_coop := _spr("coop_hens")
 			if tex_coop:
 				draw_texture(tex_coop, centro - Vector2(64.0, 66.0))
@@ -965,9 +1245,11 @@ func _dibujar_edificios_extra() -> void:
 				var gp := centro + Vector2(off_x, off_y)
 				draw_circle(gp, 3.2, Color("fff6e0") if gi == 0 else (Color("e6b86a") if gi == 1 else Color("d97a4a")))
 				draw_circle(gp + Vector2(2.5, -2.0), 1.4, Color("c84b31"))
-			var txt_g: String = "Gallinero · %s" % (str(estado_vista.get("gallinero_texto", "")) if activo_g else "libre")
-			_dibujar_etiqueta_mundo(centro + Vector2(0.0, -44.0), txt_g, COLOR_RESALTADO if activo_g else COLOR_CREMA)
+			if activo_g or _area_en_foco(ini, Vector2i(w, h)):
+				var txt_g: String = "Gallinero · %s" % (str(estado_vista.get("gallinero_texto", "")) if activo_g else "libre")
+				_dibujar_etiqueta_mundo(centro + Vector2(0.0, -44.0), txt_g, COLOR_RESALTADO if activo_g else COLOR_CREMA)
 		elif id_ext == "horno":
+			_dibujar_sombra_proyectada(centro + Vector2(0.0, 6.0), 38.0, 17.0)
 			var activo_h: bool = bool(estado_vista.get("horno_activo", false))
 			var tex_ov := _spr("oven_lit" if activo_h else "oven_idle")
 			if tex_ov:
@@ -978,8 +1260,14 @@ func _dibujar_edificios_extra() -> void:
 			if activo_h:
 				var pulso_h: float = 0.22 if movimiento_reducido else (0.18 + 0.12 * sin(anim_tiempo * 5.0))
 				draw_circle(centro + Vector2(-8.0, -10.0), 14.0, Color(1.0, 0.56, 0.18, pulso_h))
-			var txt_h: String = "Horno · Pan %s" % str(estado_vista.get("horno_texto", "")) if activo_h else "Horno · libre"
-			_dibujar_etiqueta_mundo(centro + Vector2(0.0, -44.0), txt_h, COLOR_RESALTADO if activo_h else COLOR_CREMA)
+				if not movimiento_reducido:
+					for hi in range(3):
+						var fh: float = fmod(anim_tiempo * 0.65 + float(hi) * 0.33, 1.0)
+						draw_circle(centro + Vector2(8.0 + fh * 10.0, -46.0 - fh * 22.0), 2.2 + fh * 3.0, Color(0.98, 0.95, 0.90, (1.0 - fh) * 0.45))
+						draw_circle(centro + Vector2(-8.0 + sin(fh * 6.0) * 5.0, -14.0 - fh * 18.0), 1.5, Color(1.0, 0.74, 0.22, (1.0 - fh) * 0.85))
+			if activo_h or _area_en_foco(ini, Vector2i(w, h)):
+				var txt_h: String = "Horno · Pan %s" % str(estado_vista.get("horno_texto", "")) if activo_h else "Horno · libre"
+				_dibujar_etiqueta_mundo(centro + Vector2(0.0, -44.0), txt_h, COLOR_RESALTADO if activo_h else COLOR_CREMA)
 
 
 func _dibujar_preview_construccion() -> void:
@@ -1011,14 +1299,17 @@ func _dibujar_instalaciones_agro() -> void:
 	var t_a: float = 0.0 if movimiento_reducido else anim_tiempo
 	if bool(estado_vista.get("agro_compostera", false)):
 		var cc: Vector2 = _cm(Vector2i(1, 4))
+		_dibujar_sombra_proyectada(cc + Vector2(0.0, 2.0), 16.0, 7.0)
 		var tex_cp := _spr("composter")
 		if tex_cp:
 			draw_texture(tex_cp, cc - Vector2(24.0, 30.0))
 		else:
 			draw_rect(Rect2(cc.x - 14.0, cc.y - 16.0, 28.0, 14.0), Color("6e4a2c"), true)
-		_dibujar_etiqueta_mundo(cc + Vector2(0.0, -28.0), "Compostera", Color("b5e89a"))
+		if _celda_en_foco(Vector2i(1, 4)):
+			_dibujar_etiqueta_mundo(cc + Vector2(0.0, -28.0), "Compostera", Color("b5e89a"))
 	if bool(estado_vista.get("agro_colmenar", false)):
 		var cb: Vector2 = _cm(Vector2i(6, 7))
+		_dibujar_sombra_proyectada(cb + Vector2(0.0, 2.0), 15.0, 6.5)
 		var tex_ap := _spr("apiary")
 		if tex_ap:
 			draw_texture(tex_ap, cb - Vector2(24.0, 30.0))
@@ -1028,12 +1319,14 @@ func _dibujar_instalaciones_agro() -> void:
 			var ax: float = cb.x + sin(t_a * (3.2 + float(ai)) + float(ai) * 2.0) * 14.0
 			var ay: float = cb.y - 22.0 + cos(t_a * 4.5 + float(ai)) * 5.0
 			draw_circle(Vector2(ax, ay), 1.6, Color("ffd24c"))
-		_dibujar_etiqueta_mundo(cb + Vector2(0.0, -30.0), "Colmenar (+1 girasol)", COLOR_RESALTADO)
+		if _celda_en_foco(Vector2i(6, 7)):
+			_dibujar_etiqueta_mundo(cb + Vector2(0.0, -30.0), "Colmenar (+1 girasol)", COLOR_RESALTADO)
 
 
 func _dibujar_cartel_entrada() -> void:
 	# GDD §18: Cartel de entrada editable con sprite artesanal pixel art
 	var c: Vector2 = _cm(CARTEL_CELDA)
+	_dibujar_sombra_proyectada(c + Vector2(0.0, 2.0), 14.0, 6.0)
 	var tex_sg := _spr("sign_post")
 	if tex_sg:
 		draw_texture(tex_sg, c - Vector2(24.0, 36.0))
@@ -1041,8 +1334,9 @@ func _dibujar_cartel_entrada() -> void:
 		draw_line(c + Vector2(-11.0, 2.0), c + Vector2(-11.0, -18.0), Color("5b3b1e"), 2.5)
 		draw_line(c + Vector2(11.0, 2.0), c + Vector2(11.0, -18.0), Color("5b3b1e"), 2.5)
 		draw_rect(Rect2(c.x - 16.0, c.y - 26.0, 32.0, 13.0), Color("8a5a32"), true)
-	var nom: String = str(estado_vista.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO))
-	_dibujar_etiqueta_mundo(c + Vector2(0.0, -36.0), nom, COLOR_CREMA)
+	if _celda_en_foco(CARTEL_CELDA):
+		var nom: String = str(estado_vista.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO))
+		_dibujar_etiqueta_mundo(c + Vector2(0.0, -36.0), nom, COLOR_CREMA)
 
 
 func _dibujar_fauna_silvestre() -> void:

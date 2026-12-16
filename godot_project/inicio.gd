@@ -5,6 +5,11 @@ var estado: Label = Label.new()
 var ayuda: Label = Label.new()
 var encabezado_izq: Label = Label.new()
 var encabezado_der: Label = Label.new()
+var lbl_hud_pesos: Label = Label.new()
+var lbl_hud_agua: Label = Label.new()
+var lbl_hud_galpon: Label = Label.new()
+var btn_luz_hud: Button = null
+var _iconos_hud: Dictionary = {}
 var ficha_seleccion: Label = Label.new()
 var prevision_label: Label = Label.new()
 var barra_parcela: ProgressBar = ProgressBar.new()
@@ -151,8 +156,13 @@ func _construir_interfaz() -> void:
 	hud.add_child(barra_sup)
 
 	var hbox_sup := HBoxContainer.new()
+	hbox_sup.add_theme_constant_override("separation", 10)
 	hbox_sup.mouse_filter = Control.MOUSE_FILTER_PASS
 	barra_sup.add_child(hbox_sup)
+
+	var ico_flor := _crear_icono_rect("icon_blossom", 22.0)
+	if ico_flor:
+		hbox_sup.add_child(ico_flor)
 
 	encabezado_izq.text = "LA VUELTA  ·  Primavera"
 	encabezado_izq.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -161,10 +171,26 @@ func _construir_interfaz() -> void:
 	encabezado_izq.add_theme_color_override("font_color", COLOR_RESALTADO)
 	hbox_sup.add_child(encabezado_izq)
 
-	encabezado_der.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	encabezado_der.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	encabezado_der.add_theme_font_size_override("font_size", 17)
-	encabezado_der.add_theme_color_override("font_color", COLOR_CREMA)
+	# Botón rápido para ciclar franja horaria (Mañana / Mediodía / Atardecer / Noche · tecla L)
+	btn_luz_hud = _crear_boton("BtnLuzDia", "☀ Mediodía", 104.0, 26.0)
+	btn_luz_hud.size_flags_horizontal = 0
+	btn_luz_hud.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	btn_luz_hud.tooltip_text = "Cambiar luz del día (L): Mañana · Mediodía · Atardecer · Noche"
+	btn_luz_hud.pressed.connect(ciclar_luz_dia)
+	hbox_sup.add_child(btn_luz_hud)
+	botones["luz_dia"] = btn_luz_hud
+
+	# Píldoras visuales con íconos pixel art (Nivel 2/5) + encabezado_der sincronizado para compatibilidad
+	var box_recursos := HBoxContainer.new()
+	box_recursos.name = "RecursosHud"
+	box_recursos.add_theme_constant_override("separation", 8)
+	hbox_sup.add_child(box_recursos)
+
+	box_recursos.add_child(_crear_pildora_recurso("icon_coin", lbl_hud_pesos, COLOR_RESALTADO))
+	box_recursos.add_child(_crear_pildora_recurso("icon_water", lbl_hud_agua, Color("8be6ff")))
+	box_recursos.add_child(_crear_pildora_recurso("icon_crate", lbl_hud_galpon, COLOR_CREMA))
+
+	encabezado_der.visible = false
 	hbox_sup.add_child(encabezado_der)
 
 	# Controles superiores izquierdos: Construir gallinero / Postura y Taller/Mejoras
@@ -176,7 +202,7 @@ func _construir_interfaz() -> void:
 	panel_obra.anchor_bottom = 0.0
 	panel_obra.offset_left = 14.0
 	panel_obra.offset_top = 64.0
-	panel_obra.offset_right = 876.0
+	panel_obra.offset_right = 884.0
 	panel_obra.offset_bottom = 106.0
 	panel_obra.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel_obra.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.90), COLOR_RESALTADO, 8))
@@ -186,43 +212,55 @@ func _construir_interfaz() -> void:
 	hbox_obra.add_theme_constant_override("separation", 6)
 	panel_obra.add_child(hbox_obra)
 
-	var btn_menu := _crear_boton("Btn_menu", "Menú", 66.0, 28.0)
+	var btn_menu := _crear_boton("Btn_menu", "Menú", 58.0, 28.0)
 	btn_menu.size_flags_horizontal = 0
 	btn_menu.pressed.connect(mostrar_menu_inicio)
 	hbox_obra.add_child(btn_menu)
 	botones["menu"] = btn_menu
 
-	var btn_gallinero := _crear_boton("Btn_gallinero", "Construir gallinero ($R 70)", 184.0, 28.0)
+	var btn_gallinero := _crear_boton("Btn_gallinero", "Construir gallinero ($R 70)", 192.0, 28.0)
+	btn_gallinero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn_gallinero.icon = _cargar_icono_hud("icon_hammer")
 	btn_gallinero.pressed.connect(_pulsar_boton_gallinero)
 	hbox_obra.add_child(btn_gallinero)
 	botones["gallinero"] = btn_gallinero
 
-	var btn_plan := _crear_boton("Btn_planificador", "¿Cuándo volvés?", 132.0, 28.0)
+	var btn_plan := _crear_boton("Btn_planificador", "Plan", 68.0, 28.0)
+	btn_plan.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn_plan.icon = _cargar_icono_hud("icon_clock")
+	btn_plan.tooltip_text = "¿Cuándo volvés? Planificador de ausencia (P)"
 	btn_plan.pressed.connect(func() -> void: alternar_panel_planificador(not panel_planificador.visible))
 	hbox_obra.add_child(btn_plan)
 	botones["planificador"] = btn_plan
 
-	var btn_taller := _crear_boton("Btn_taller", "Taller", 70.0, 28.0)
+	var btn_taller := _crear_boton("Btn_taller", "Taller", 76.0, 28.0)
+	btn_taller.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn_taller.icon = _cargar_icono_hud("icon_wrench")
 	btn_taller.pressed.connect(func() -> void: alternar_panel_taller(not panel_taller.visible))
 	hbox_obra.add_child(btn_taller)
 	botones["taller"] = btn_taller
 
-	var btn_mapa := _crear_boton("Btn_mapa", "Mapa", 64.0, 28.0)
+	var btn_mapa := _crear_boton("Btn_mapa", "Mapa", 72.0, 28.0)
+	btn_mapa.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn_mapa.icon = _cargar_icono_hud("icon_map")
 	btn_mapa.pressed.connect(func() -> void: alternar_panel_mapa(not panel_mapa.visible))
 	hbox_obra.add_child(btn_mapa)
 	botones["mapa"] = btn_mapa
 
-	var btn_eventos := _crear_boton("Btn_eventos", "Eventos", 74.0, 28.0)
+	var btn_eventos := _crear_boton("Btn_eventos", "Eventos", 68.0, 28.0)
 	btn_eventos.pressed.connect(func() -> void: alternar_panel_eventos(not panel_eventos.visible))
 	hbox_obra.add_child(btn_eventos)
 	botones["eventos"] = btn_eventos
 
-	var btn_d2 := _crear_boton("Btn_conectado", "Bolsa D2", 78.0, 28.0)
+	var btn_d2 := _crear_boton("Btn_conectado", "Bolsa", 74.0, 28.0)
+	btn_d2.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn_d2.icon = _cargar_icono_hud("icon_market")
+	btn_d2.tooltip_text = "Bolsa D2, Remates y Cooperativa (B)"
 	btn_d2.pressed.connect(func() -> void: alternar_panel_conectado(not panel_conectado.visible))
 	hbox_obra.add_child(btn_d2)
 	botones["conectado"] = btn_d2
 
-	var btn_cartel := _crear_boton("Btn_cartel", "Cartel", 62.0, 28.0)
+	var btn_cartel := _crear_boton("Btn_cartel", "Cartel", 58.0, 28.0)
 	btn_cartel.tooltip_text = "Pintar y renombrar el cartel de entrada de la chacra"
 	btn_cartel.pressed.connect(func() -> void: alternar_panel_cartel(not panel_cartel.visible))
 	hbox_obra.add_child(btn_cartel)
@@ -351,7 +389,9 @@ func _construir_interfaz() -> void:
 	btn_rotar.pressed.connect(rotar_preview_construccion)
 	hbox_const.add_child(btn_rotar)
 
-	btn_confirmar_const = _crear_boton("Btn_confirmar_const", "Construir", 108.0, 32.0)
+	btn_confirmar_const = _crear_boton("Btn_confirmar_const", "Construir", 122.0, 32.0)
+	btn_confirmar_const.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn_confirmar_const.icon = _cargar_icono_hud("icon_hammer")
 	btn_confirmar_const.size_flags_horizontal = 0
 	btn_confirmar_const.pressed.connect(confirmar_construccion)
 	hbox_const.add_child(btn_confirmar_const)
@@ -468,6 +508,8 @@ func _construir_interfaz() -> void:
 	col_acciones.add_child(grilla_botones)
 
 	var btn_sembrar := _crear_boton("Btn_sembrar", "Sembrar trigo", 200.0, 38.0)
+	btn_sembrar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn_sembrar.icon = _cargar_icono_hud("icon_seed")
 	btn_sembrar.add_theme_stylebox_override("normal", _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 7, 2))
 	btn_sembrar.add_theme_stylebox_override("hover", _crear_estilo_panel(Color("008275"), Color("ffd470"), 7, 2))
 	btn_sembrar.pressed.connect(_pulsar_siembra_ui)
@@ -848,6 +890,55 @@ func _construir_interfaz() -> void:
 	btn_seg_reg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	btn_seg_reg.pressed.connect(func() -> void: panel_bienvenida.visible = false)
 	vb_reg.add_child(btn_seg_reg)
+
+
+func _cargar_icono_hud(nombre: String) -> Texture2D:
+	if _iconos_hud.has(nombre):
+		return _iconos_hud[nombre]
+	var ruta: String = "res://assets/sprites/%s.png" % nombre
+	if ResourceLoader.exists(ruta):
+		var tex: Texture2D = load(ruta)
+		_iconos_hud[nombre] = tex
+		return tex
+	return null
+
+
+func _crear_icono_rect(nombre: String, tam: float = 20.0) -> TextureRect:
+	var tex := _cargar_icono_hud(nombre)
+	if tex == null:
+		return null
+	var tr := TextureRect.new()
+	tr.name = "Ico_" + nombre
+	tr.texture = tex
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.custom_minimum_size = Vector2(tam, tam)
+	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	tr.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	return tr
+
+
+func _crear_pildora_recurso(icono_nombre: String, lbl: Label, color_texto: Color) -> PanelContainer:
+	var p := PanelContainer.new()
+	p.name = "Pildora_" + icono_nombre
+	var st := _crear_estilo_panel(Color("1a1b1f"), Color("6e5d40"), 6)
+	st.shadow_size = 0
+	st.content_margin_left = 8.0
+	st.content_margin_right = 9.0
+	st.content_margin_top = 3.0
+	st.content_margin_bottom = 3.0
+	p.add_theme_stylebox_override("panel", st)
+	var hb := HBoxContainer.new()
+	hb.add_theme_constant_override("separation", 6)
+	p.add_child(hb)
+	var ico := _crear_icono_rect(icono_nombre, 18.0)
+	if ico:
+		hb.add_child(ico)
+	lbl.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	lbl.add_theme_font_size_override("font_size", 15)
+	lbl.add_theme_color_override("font_color", color_texto)
+	hb.add_child(lbl)
+	return p
 
 
 func _crear_boton(nombre: String, texto: String, ancho_min: float, alto_min: float) -> Button:
@@ -1380,10 +1471,19 @@ func mostrar_toast(texto: String, duracion: float = 3.5) -> void:
 	panel_toast.visible = true
 
 
+func _actualizar_boton_luz_hud() -> void:
+	if btn_luz_hud == null or mundo == null:
+		return
+	var pref: Dictionary = {"manana": "🌤 ", "mediodia": "☀ ", "atardecer": "🌅 ", "noche": "🌙 "}
+	var nom: String = str(Terreno.NOMBRES_FRANJA.get(mundo.franja_horaria, "Mediodía"))
+	btn_luz_hud.text = str(pref.get(mundo.franja_horaria, "☀ ")) + nom
+
+
 func ciclar_luz_dia() -> String:
 	if mundo == null:
 		return "mediodia"
 	var nueva: String = mundo.ciclar_franja_horaria()
+	_actualizar_boton_luz_hud()
 	var nom: String = str(Terreno.NOMBRES_FRANJA.get(nueva, nueva))
 	mostrar_toast("Luz del día: %s" % nom)
 	if panel_eventos and panel_eventos.visible:
@@ -1920,6 +2020,10 @@ func actualizar() -> void:
 		modelo.espacio(),
 		modelo.capacidad_actual(),
 	]
+	lbl_hud_pesos.text = "$R %d%s" % [modelo.disponible(), texto_reserva]
+	lbl_hud_agua.text = "%d/%d%s" % [int(d["agua"]), modelo.agua_max_actual(), texto_rec]
+	lbl_hud_galpon.text = "%d/%d" % [modelo.espacio(), modelo.capacidad_actual()]
+	_actualizar_boton_luz_hud()
 
 	var inv: Dictionary = d["inv"]
 	estado.text = "Semillas T:%d A:%d G:%d Z:%d  ·  Cosecha T:%d A:%d G:%d Z:%d  ·  H:%d Ac:%d Hv:%d Pan:%d" % [
@@ -1987,11 +2091,13 @@ func actualizar() -> void:
 	# Botón de gallinero / postura
 	if not modelo.tiene_edificio("gallinero"):
 		botones["gallinero"].disabled = false
+		botones["gallinero"].icon = _cargar_icono_hud("icon_hammer")
 		botones["gallinero"].text = "Cerrar construcción" if construyendo else "Construir gallinero ($R %d)" % modelo.costo_gallinero
 	else:
 		var pr_post = preload("res://chacra.gd").new(modelo.catalogo)
 		pr_post.d = d.duplicate(true)
 		botones["gallinero"].disabled = not pr_post.iniciar_postura(reloj)
+		botones["gallinero"].icon = null
 		botones["gallinero"].text = "Postura activa (%s)" % tiempo(int(d["gallinero_orden"]["fin"])) if bool(d["gallinero_orden"]["activo"]) else "Iniciar postura (2T + 1A → 3 Hv)"
 
 	var prod_v: String = _producto_venta_seleccionado()

@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 2.2.0 (Gran Renovación Visual Pixel Art con Hue-Shifting, 51 Sprites PNG, Prado Continuo, Compuerta de Acequia y HUD Cozy · 31 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 2.4.0 (Upgrades Visuales Nivel 2 y Nivel 3 de 5 · 73 Sprites PNG con Dithering Bayer, Monte Frutal Estacional, Sombras Direccionales, Horizonte Patagónico, Juncos/Props y HUD con 10 Íconos Pixel Art · 33 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

@@ -85,6 +85,32 @@ class Canvas:
                 if (x - cx) * (x - cx) + (y - cy) * (y - cy) <= r2:
                     self.p(x, y, col)
 
+    def dither_poly(
+        self,
+        pts: list[tuple[int, int]],
+        col_a: tuple[int, int, int, int],
+        col_b: tuple[int, int, int, int],
+        ratio: float = 0.25,
+    ) -> None:
+        """Relleno con dithering Bayer 2x2 para riqueza artesanal sin planos lisos."""
+        ys = [y for _, y in pts]
+        ymin, ymax = max(0, min(ys)), min(self.h - 1, max(ys))
+        n = len(pts)
+        bayer = ((0, 2), (3, 1))
+        thr = int(ratio * 4.0)
+        for y in range(ymin, ymax + 1):
+            xs = []
+            for i in range(n):
+                x1, y1 = pts[i]
+                x2, y2 = pts[(i + 1) % n]
+                if (y1 <= y < y2) or (y2 <= y < y1):
+                    xs.append(x1 + (y - y1) * (x2 - x1) / (y2 - y1))
+            xs.sort()
+            for i in range(0, len(xs) - 1, 2):
+                for x in range(int(xs[i]), int(xs[i + 1]) + 1):
+                    col = col_b if bayer[y & 1][x & 1] < thr else col_a
+                    self.p(x, y, col)
+
     def ellipse(self, cx: int, cy: int, rx: int, ry: int, col: tuple[int, int, int, int]) -> None:
         if rx <= 0 or ry <= 0:
             return
@@ -384,11 +410,14 @@ def gen_arquitectura() -> None:
     for lx in range(100, 160, 10):
         ly = 102 - int((lx - 96) * 0.5)
         base.line(lx, ly, lx + 8, ly - 4, hex_rgba("9e8c72"))
-    # Paredes crema con hue-shifting y ladrillos sutiles
+    # Paredes crema con hue-shifting, dithering Bayer sutil y ladrillos envejecidos
     p_izq = [(32, 72), (96, 104), (96, 68), (32, 36)]
     p_der = [(96, 104), (156, 74), (156, 38), (96, 68)]
-    base.poly(p_izq, hex_rgba("f5ead3"))
-    base.poly(p_der, hex_rgba("d8c3a0"))
+    base.dither_poly(p_izq, hex_rgba("f7ecd6"), hex_rgba("ebd9b7"), 0.28)
+    base.dither_poly(p_der, hex_rgba("dac4a0"), hex_rgba("c7ae87"), 0.30)
+    # Oclusión ambiental suave en la unión pared-piso
+    base.poly([(32, 72), (96, 104), (96, 101), (32, 69)], (42, 30, 22, 65))
+    base.poly([(96, 104), (156, 74), (156, 71), (96, 101)], (36, 26, 20, 75))
     # Textura sutil de revoque antiguo
     for rx, ry in [(44, 58), (62, 76), (78, 84), (112, 82), (138, 68)]:
         base.rect(rx, ry, 5, 2, hex_rgba("e2cfa9"))
@@ -443,11 +472,11 @@ def gen_arquitectura() -> None:
         base.line(a[0], a[1], b[0], b[1], borde)
     base.save("house_base.png")
 
-    # Techo separado de tejas terracota acanaladas (192x112)
+    # Techo separado de tejas terracota acanaladas con textura Bayer (192x112)
     roof = Canvas(192, 112)
     t_poly = [(96, 4), (164, 38), (96, 72), (28, 38)]
-    roof.poly(t_poly, hex_rgba("d45335"))
-    roof.poly([(96, 4), (164, 38), (96, 72)], hex_rgba("b53e24"))
+    roof.dither_poly(t_poly, hex_rgba("d95838"), hex_rgba("e6704c"), 0.32)
+    roof.dither_poly([(96, 4), (164, 38), (96, 72)], hex_rgba("b53e24"), hex_rgba("9e321b"), 0.30)
     for k in range(1, 14):
         ox = int(96 - k * 4.9)
         oy = int(6 + k * 2.45)
@@ -473,14 +502,14 @@ def gen_arquitectura() -> None:
     # Galpón artesanal (192x104) — madera cálida, chapa acanalada, leña y cajones de fruta
     sh = Canvas(192, 104)
     sh.poly([(28, 72), (98, 103), (170, 71), (100, 39)], (22, 34, 48, 60))
-    sh.poly([(34, 68), (96, 98), (96, 66), (34, 36)], hex_rgba("966a44"))
-    sh.poly([(96, 98), (158, 68), (158, 36), (96, 66)], hex_rgba("6e4b2e"))
+    sh.dither_poly([(34, 68), (96, 98), (96, 66), (34, 36)], hex_rgba("9e7048"), hex_rgba("875c39"), 0.30)
+    sh.dither_poly([(96, 98), (158, 68), (158, 36), (96, 66)], hex_rgba("755132"), hex_rgba("5e3e24"), 0.30)
     for tx in range(40, 94, 7):
         ty_b = 68 + int((tx - 34) * 0.48)
         sh.line(tx, ty_b, tx, ty_b - 30, hex_rgba("6e4a2b"))
         sh.line(tx + 1, ty_b, tx + 1, ty_b - 30, hex_rgba("ad7f54"))
-    sh.poly([(96, 8), (162, 38), (96, 68), (30, 38)], hex_rgba("8696a3"))
-    sh.poly([(96, 8), (162, 38), (96, 68)], hex_rgba("687785"))
+    sh.dither_poly([(96, 8), (162, 38), (96, 68), (30, 38)], hex_rgba("8fa0ad"), hex_rgba("798a99"), 0.30)
+    sh.dither_poly([(96, 8), (162, 38), (96, 68)], hex_rgba("6c7c8a"), hex_rgba("596773"), 0.30)
     for k in range(1, 12):
         sh.line(int(96 - k * 5.5), int(10 + k * 2.75), int(158 - k * 5.5), int(40 + k * 2.75), hex_rgba("4f5b66") if k % 2 == 0 else hex_rgba("b4c4d1"))
     sh.line(96, 8, 96, 68, hex_rgba("d6e4f0"))
@@ -528,13 +557,13 @@ def gen_arquitectura() -> None:
         co.rect(px - 1, py - 10, 2, 11, hex_rgba("6b4728"))
     co.line(18, 60, 64, 82, hex_rgba("dbe3e8", 185))
     co.line(64, 82, 110, 60, hex_rgba("dbe3e8", 185))
-    co.poly([(36, 56), (64, 70), (64, 47), (36, 33)], hex_rgba("c28951"))
-    co.poly([(64, 70), (92, 56), (92, 33), (64, 47)], hex_rgba("8f5d32"))
+    co.dither_poly([(36, 56), (64, 70), (64, 47), (36, 33)], hex_rgba("c99057"), hex_rgba("b37b46"), 0.28)
+    co.dither_poly([(64, 70), (92, 56), (92, 33), (64, 47)], hex_rgba("966337"), hex_rgba("7d4f28"), 0.28)
     co.poly([(46, 61), (56, 66), (56, 54), (46, 49)], hex_rgba("382110"))
     # Rampita
     co.poly([(44, 68), (52, 72), (56, 65), (48, 61)], hex_rgba("cfa068"))
-    co.poly([(64, 17), (97, 34), (64, 51), (31, 34)], hex_rgba("d45335"))
-    co.poly([(64, 17), (97, 34), (64, 51)], hex_rgba("ad3b23"))
+    co.dither_poly([(64, 17), (97, 34), (64, 51), (31, 34)], hex_rgba("d9593b"), hex_rgba("c7482c"), 0.30)
+    co.dither_poly([(64, 17), (97, 34), (64, 51)], hex_rgba("b33e25"), hex_rgba("99321c"), 0.30)
     co.line(64, 17, 64, 51, hex_rgba("f28d6b"))
     # Veleta de gallito arriba (detalle de 01-construccion.png!)
     co.line(64, 17, 64, 9, hex_rgba("3d3834"))
@@ -549,9 +578,9 @@ def gen_arquitectura() -> None:
     # Horno de barro tradicional (128x96)
     for fname, encendido in [("oven_idle.png", False), ("oven_lit.png", True)]:
         ov = Canvas(128, 96)
-        ov.poly([(64, 42), (114, 66), (64, 90), (14, 66)], hex_rgba("8c7d6b"))
-        ov.poly([(40, 62), (64, 74), (64, 52), (40, 40)], hex_rgba("c2744e"))
-        ov.poly([(64, 74), (88, 62), (88, 40), (64, 52)], hex_rgba("945134"))
+        ov.dither_poly([(64, 42), (114, 66), (64, 90), (14, 66)], hex_rgba("948572"), hex_rgba("7f705f"), 0.32)
+        ov.dither_poly([(40, 62), (64, 74), (64, 52), (40, 40)], hex_rgba("c97b53"), hex_rgba("b36640"), 0.28)
+        ov.dither_poly([(64, 74), (88, 62), (88, 40), (64, 52)], hex_rgba("9c5738"), hex_rgba("82452a"), 0.28)
         ov.poly([(69, 69), (83, 62), (83, 52), (69, 59)], hex_rgba("361e10"))
         for lx, ly in [(73, 64), (77, 62), (80, 60), (75, 59)]:
             ov.circle(lx, ly, 2, hex_rgba("b57a48"))
@@ -804,6 +833,267 @@ def gen_v21_artesanales() -> None:
     ch.save("fauna_choique.png")
 
 
+def gen_nivel2_flora_e_iconos() -> None:
+    # --- Flora y rocas ricas del Valle del Río Negro (Nivel 2/5) ---
+
+    # 1. Arbusto tupido con florecitas amarillas (36x32, pivote 18,26)
+    sh = Canvas(36, 32)
+    sh.ellipse(19, 26, 13, 5, (18, 32, 38, 64))
+    for cx, cy, r in [(12, 20, 7), (23, 20, 7), (18, 16, 8), (15, 22, 6)]:
+        sh.circle(cx + 1, cy + 1, r, hex_rgba("225426"))
+        sh.circle(cx, cy, r - 1, hex_rgba("3c822c"))
+        sh.circle(cx - 1, cy - 1, max(2, r - 2), hex_rgba("63b53c"))
+        sh.circle(cx - 2, cy - 2, max(1, r - 4), hex_rgba("96db56"))
+    for fx, fy in [(11, 16), (17, 11), (22, 17), (15, 20), (20, 14)]:
+        sh.p(fx, fy, hex_rgba("ffe059"))
+        sh.p(fx + 1, fy, hex_rgba("fff6b8"))
+    sh.save("shrub_valley.png")
+
+    # 2. Mata alta de lavanda patagónica (28x32, pivote 14,27)
+    lv = Canvas(28, 32)
+    lv.ellipse(15, 27, 9, 3, (18, 30, 38, 55))
+    for ox in range(-6, 7, 2):
+        h_s = 13 + (abs(ox) % 3) * 2
+        lv.line(14 + ox, 25, 14 + ox - (1 if ox < 0 else -1), 25 - h_s, hex_rgba("457d34"))
+        for fy in range(25 - h_s, 25 - h_s + 7, 2):
+            lv.rect(13 + ox, fy, 2, 2, hex_rgba("8c54c7") if fy % 4 == 0 else hex_rgba("b685eb"))
+            lv.p(13 + ox, fy, hex_rgba("e0c4ff"))
+    lv.save("lavender_clump.png")
+
+    # 3. Parche de margaritas blancas con centro dorado (32x24, pivote 16,18)
+    ds = Canvas(32, 24)
+    ds.ellipse(16, 18, 11, 4, (18, 32, 28, 48))
+    for cx, cy in [(10, 15), (16, 13), (22, 16), (14, 18), (20, 19)]:
+        ds.circle(cx, cy, 3, hex_rgba("3f7a2a"))
+        ds.circle(cx, cy - 1, 2, hex_rgba("66b03c"))
+    for fx, fy in [(9, 12), (14, 10), (19, 11), (23, 14), (13, 15), (18, 16)]:
+        for dx, dy in [(-1, 0), (1, 0), (0, -1), (0, 1)]:
+            ds.p(fx + dx, fy + dy, hex_rgba("fffdf5"))
+        ds.p(fx, fy, hex_rgba("f6b94b"))
+    ds.save("daisy_patch.png")
+
+    # 4. Roca patagónica con musgo (32x24, pivote 16,18)
+    rk = Canvas(32, 24)
+    rk.ellipse(17, 19, 10, 4, (18, 28, 38, 56))
+    rk.poly([(7, 18), (11, 11), (20, 10), (25, 16), (22, 20), (10, 20)], hex_rgba("787066"))
+    rk.poly([(9, 16), (12, 11), (19, 11), (21, 15), (14, 17)], hex_rgba("a39b8e"))
+    rk.poly([(11, 12), (18, 11), (19, 13), (13, 14)], hex_rgba("c9c1b4"))
+    # Musgo verde cálido en un costado
+    rk.circle(10, 17, 2, hex_rgba("528c32"))
+    rk.p(11, 16, hex_rgba("8cd152"))
+    rk.save("rock_valley.png")
+
+    # --- 6 Íconos pixel art 20x20 para el HUD (estilo 01-construccion.png) ---
+
+    # 5. Flor de peral/manzano del valle (emblema de La Vuelta · 20x20)
+    ib = Canvas(20, 20)
+    ib.line(4, 16, 15, 6, hex_rgba("784d2a"))
+    ib.line(5, 16, 15, 7, hex_rgba("a67142"))
+    ib.ellipse(13, 13, 3, 2, hex_rgba("52a338"))
+    ib.ellipse(6, 9, 2, 2, hex_rgba("74c74c"))
+    for dx, dy in [(0, -3), (3, -1), (2, 3), (-2, 3), (-3, -1)]:
+        ib.circle(10 + dx, 9 + dy, 2, hex_rgba("fff7eb"))
+        ib.p(10 + dx, 9 + dy, hex_rgba("ffd9de"))
+    ib.circle(10, 9, 2, hex_rgba("f6b94b"))
+    ib.p(9, 8, hex_rgba("fff2a6"))
+    ib.save("icon_blossom.png")
+
+    # 6. Moneda Peso Rural ($R · 20x20)
+    ic = Canvas(20, 20)
+    ic.circle(10, 10, 8, hex_rgba("7a4c14"))
+    ic.circle(10, 10, 7, hex_rgba("e09c24"))
+    ic.circle(9, 9, 5, hex_rgba("ffd24c"))
+    ic.circle(8, 8, 2, hex_rgba("fff6b8"))
+    ic.rect(9, 6, 2, 8, hex_rgba("9e6214"))
+    ic.rect(7, 8, 6, 1, hex_rgba("9e6214"))
+    ic.rect(7, 11, 6, 1, hex_rgba("9e6214"))
+    ic.save("icon_coin.png")
+
+    # 7. Gota de agua de acequia (20x20)
+    iw = Canvas(20, 20)
+    iw.poly([(10, 2), (16, 11), (10, 17), (4, 11)], hex_rgba("146b87"))
+    iw.circle(10, 12, 6, hex_rgba("146b87"))
+    iw.circle(10, 12, 5, hex_rgba("22b0d1"))
+    iw.poly([(10, 4), (14, 11), (10, 15), (6, 11)], hex_rgba("3ccceb"))
+    iw.circle(8, 11, 2, hex_rgba("b8f3ff"))
+    iw.p(8, 9, hex_rgba("ffffff"))
+    iw.save("icon_water.png")
+
+    # 8. Cajón de galpón con fruta (20x20)
+    ik = Canvas(20, 20)
+    ik.rect(3, 6, 14, 11, hex_rgba("4a2e16"))
+    ik.rect(4, 7, 12, 9, hex_rgba("b57c45"))
+    ik.line(4, 10, 15, 10, hex_rgba("6e4524"))
+    ik.line(4, 13, 15, 13, hex_rgba("6e4524"))
+    ik.rect(5, 7, 10, 1, hex_rgba("deb078"))
+    for fx, col in [(6, "e64937"), (10, "9de058"), (13, "f6b94b")]:
+        ik.circle(fx, 6, 2, hex_rgba(col))
+    ik.save("icon_crate.png")
+
+    # 9. Espiga de trigo / semilla (20x20)
+    isd = Canvas(20, 20)
+    isd.line(6, 16, 14, 4, hex_rgba("8f5d1a"))
+    for ox, oy in [(13, 5), (11, 7), (13, 8), (9, 10), (11, 11), (8, 13)]:
+        isd.circle(ox, oy, 2, hex_rgba("f2c444"))
+        isd.p(ox, oy - 1, hex_rgba("fff2a6"))
+    isd.save("icon_seed.png")
+
+    # 10. Martillo de construcción (20x20)
+    ih = Canvas(20, 20)
+    ih.line(5, 16, 13, 8, hex_rgba("6b4222"))
+    ih.line(6, 16, 14, 8, hex_rgba("b57c45"))
+    ih.poly([(9, 5), (15, 3), (17, 7), (13, 10)], hex_rgba("5e6b75"))
+    ih.poly([(10, 5), (15, 4), (16, 6), (12, 8)], hex_rgba("b4c4d1"))
+    ih.save("icon_hammer.png")
+
+
+def gen_nivel3_valle_y_ui() -> None:
+    # --- Nivel 3/5: Frutales del Alto Valle, orilla viva, props de chacra y 4 íconos HUD ---
+
+    # 1-4. Manzanos / Perales estacionales del Alto Valle (48x56, pivote 24,50)
+    paletas_frutal = {
+        "primavera": ("255928", "418c34", "6abf45", "9ee362", "fff2f5", "ffc2d1"),
+        "verano":    ("1d4f22", "347a2c", "55a638", "82cc4e", "d93829", "ff7a5c"),
+        "otono":     ("6e3518", "ad5820", "de8d28", "f7c64d", "f29f33", "ffe073"),
+        "invierno":  ("4a382c", "695244", "877061", "b8c4cc", "e8f2fa", "ffffff"),
+    }
+    for est, (c1, c2, c3, c4, det1, det2) in paletas_frutal.items():
+        fr = Canvas(48, 56)
+        fr.ellipse(25, 50, 14, 5, (18, 30, 38, 62))
+        # Tronco nudoso con raíces
+        fr.poly([(21, 50), (27, 50), (26, 30), (22, 30)], hex_rgba("5e3b22"))
+        fr.line(22, 49, 22, 31, hex_rgba("875a36"))
+        fr.line(24, 34, 15, 25, hex_rgba("5e3b22"))
+        fr.line(24, 34, 33, 24, hex_rgba("5e3b22"))
+        fr.line(24, 31, 24, 20, hex_rgba("4a2e1a"))
+        if est == "invierno":
+            # Ramas finas con rocío / escarcha suave
+            for a, b in [((15, 25), (10, 19)), ((15, 25), (18, 17)), ((33, 24), (38, 18)), ((33, 24), (29, 16)), ((24, 20), (20, 13)), ((24, 20), (28, 12))]:
+                fr.line(a[0], a[1], b[0], b[1], hex_rgba(c2))
+                fr.p(b[0], b[1], hex_rgba(det1))
+            for sx, sy in [(15, 24), (24, 19), (32, 23), (20, 14), (28, 13)]:
+                fr.rect(sx - 1, sy - 1, 3, 2, hex_rgba(det1))
+        else:
+            # Copa frondosa en capas con hue-shifting y dithering natural
+            clusters = [(16, 25, 9), (32, 24, 9), (24, 18, 11), (19, 19, 8), (29, 19, 8), (24, 26, 9)]
+            for cx, cy, r in clusters:
+                fr.circle(cx + 1, cy + 2, r, hex_rgba(c1))
+            for cx, cy, r in clusters:
+                fr.circle(cx, cy, r - 1, hex_rgba(c2))
+            for cx, cy, r in [(17, 22, 6), (29, 21, 6), (23, 15, 8), (21, 22, 6)]:
+                fr.circle(cx, cy, r, hex_rgba(c3))
+            for cx, cy, r in [(18, 17, 4), (25, 12, 5), (29, 16, 4)]:
+                fr.circle(cx, cy, r, hex_rgba(c4))
+            # Flores en primavera / Manzanas rojas en verano / Hojas doradas brillantes en otoño
+            for fx, fy in [(14, 23), (21, 14), (28, 18), (33, 23), (23, 24), (17, 18), (26, 12)]:
+                fr.circle(fx, fy, 2 if est == "verano" else 1, hex_rgba(det1))
+                fr.p(fx - 1, fy - 1, hex_rgba(det2))
+        fr.save(f"apple_tree_{est}.png")
+
+    # 5. Juncos y totoras de acequia (28x28, pivote 14,24)
+    rd = Canvas(28, 28)
+    for ox, h in [(-8, 14), (-5, 18), (-2, 16), (1, 19), (4, 15), (7, 17)]:
+        tilt = -2 if ox < 0 else 2
+        rd.line(14 + ox, 24, 14 + ox + tilt, 24 - h, hex_rgba("2e6b29"))
+        rd.line(14 + ox + 1, 24, 14 + ox + tilt + 1, 24 - h + 2, hex_rgba("58a83c"))
+        if abs(ox) in (5, 1, 7):
+            # Espiga de totora marrón aterciopelada
+            rd.rect(14 + ox + tilt - 1, 24 - h + 1, 3, 5, hex_rgba("6e3f20"))
+            rd.p(14 + ox + tilt, 24 - h + 2, hex_rgba("a6693a"))
+    rd.save("reeds_bank.png")
+
+    # 6. Pila de leña rajada y banquito de campo (44x32, pivote 22,26)
+    wp = Canvas(44, 32)
+    wp.ellipse(23, 26, 16, 5, (18, 28, 38, 60))
+    # Troncos apilados en perspectiva isométrica
+    for row in range(3):
+        for col in range(4 - row):
+            lx = 10 + col * 6 + row * 3
+            ly = 23 - row * 4
+            wp.rect(lx, ly - 3, 7, 4, hex_rgba("6e4423"))
+            wp.line(lx, ly - 3, lx + 6, ly - 3, hex_rgba("9c663a"))
+            wp.circle(lx + 7, ly - 1, 2, hex_rgba("e3be8a"))
+            wp.p(lx + 7, ly - 1, hex_rgba("a67642"))
+    # Tocón con hacha clavada al costado derecho
+    wp.rect(31, 19, 7, 7, hex_rgba("784c28"))
+    wp.ellipse(34, 19, 4, 2, hex_rgba("ebd0a0"))
+    wp.line(35, 18, 40, 10, hex_rgba("a67142"))
+    wp.poly([(33, 15), (37, 13), (38, 17), (34, 18)], hex_rgba("9aaab8"))
+    wp.save("woodpile_bench.png")
+
+    # 7. Fardos de alfalfa / heno dorados (44x30, pivote 22,25)
+    hb = Canvas(44, 30)
+    hb.ellipse(23, 25, 17, 5, (18, 28, 38, 58))
+    def _fardo(fx: int, fy: int) -> None:
+        hb.dither_poly([(fx, fy), (fx + 12, fy - 6), (fx + 20, fy - 2), (fx + 8, fy + 4)], hex_rgba("f2c852"), hex_rgba("deb03a"), 0.32)
+        hb.dither_poly([(fx, fy), (fx + 8, fy + 4), (fx + 8, fy + 10), (fx, fy + 6)], hex_rgba("c99628"), hex_rgba("b07e1c"), 0.30)
+        hb.dither_poly([(fx + 8, fy + 4), (fx + 20, fy - 2), (fx + 20, fy + 4), (fx + 8, fy + 10)], hex_rgba("a37218"), hex_rgba("8a5d12"), 0.30)
+        # Piolas de atado
+        hb.line(fx + 5, fy - 2, fx + 13, fy + 2, hex_rgba("6e4722"))
+        hb.line(fx + 13, fy + 2, fx + 13, fy + 8, hex_rgba("523418"))
+    _fardo(6, 17)
+    _fardo(18, 19)
+    _fardo(12, 11)
+    hb.save("hay_bales.png")
+
+    # 8. Bebedero rústico con agua brillante (36x24, pivote 18,19)
+    wt = Canvas(36, 24)
+    wt.ellipse(19, 19, 13, 4, (18, 28, 38, 54))
+    wt.poly([(6, 14), (18, 20), (30, 14), (30, 19), (18, 23), (6, 19)], hex_rgba("6e492b"))
+    wt.poly([(6, 14), (18, 20), (18, 23), (6, 19)], hex_rgba("8c5f3a"))
+    wt.poly([(6, 14), (18, 8), (30, 14), (18, 20)], hex_rgba("a67448"))
+    wt.poly([(9, 14), (18, 10), (27, 14), (18, 18)], hex_rgba("22b0d1"))
+    wt.line(13, 13, 21, 13, hex_rgba("9ef0ff"))
+    wt.p(16, 15, hex_rgba("ffffff"))
+    wt.save("water_trough.png")
+
+    # --- 4 Íconos pixel art 20x20 adicionales para la barra superior ---
+
+    # 9. Reloj de bolsillo / Planificador (20x20)
+    ick = Canvas(20, 20)
+    ick.rect(8, 2, 4, 2, hex_rgba("b87b22"))
+    ick.circle(10, 11, 7, hex_rgba("784d18"))
+    ick.circle(10, 11, 6, hex_rgba("e6a632"))
+    ick.circle(10, 11, 5, hex_rgba("fff5db"))
+    ick.line(10, 11, 10, 7, hex_rgba("2b2623"))
+    ick.line(10, 11, 13, 12, hex_rgba("c84b31"))
+    ick.p(10, 11, hex_rgba("2b2623"))
+    ick.save("icon_clock.png")
+
+    # 10. Llave / Taller (20x20)
+    iwc = Canvas(20, 20)
+    iwc.line(5, 15, 13, 7, hex_rgba("52606b"))
+    iwc.line(6, 15, 14, 7, hex_rgba("b4c4d1"))
+    iwc.circle(14, 6, 3, hex_rgba("8696a3"))
+    iwc.circle(15, 5, 2, hex_rgba("1c1d20", 0))
+    iwc.rect(14, 4, 3, 2, hex_rgba("d6e4f0"))
+    iwc.circle(5, 15, 2, hex_rgba("8696a3"))
+    iwc.save("icon_wrench.png")
+
+    # 11. Mapa desplegado (20x20)
+    imp = Canvas(20, 20)
+    imp.poly([(3, 5), (8, 3), (8, 15), (3, 17)], hex_rgba("e8d6b3"))
+    imp.poly([(8, 3), (12, 5), (12, 17), (8, 15)], hex_rgba("cfb88e"))
+    imp.poly([(12, 5), (17, 3), (17, 15), (12, 17)], hex_rgba("f2e2c2"))
+    imp.line(5, 10, 10, 8, hex_rgba("34a3c4"))
+    imp.line(10, 8, 15, 11, hex_rgba("34a3c4"))
+    imp.circle(14, 7, 2, hex_rgba("d94534"))
+    imp.save("icon_map.png")
+
+    # 12. Balanza / Bolsa D2 (20x20)
+    imk = Canvas(20, 20)
+    imk.line(10, 4, 10, 16, hex_rgba("b87b22"))
+    imk.rect(6, 16, 8, 2, hex_rgba("784d18"))
+    imk.line(4, 6, 16, 6, hex_rgba("f6b94b"))
+    imk.line(5, 6, 4, 11, hex_rgba("d4c4a1"))
+    imk.line(5, 6, 7, 11, hex_rgba("d4c4a1"))
+    imk.line(15, 6, 13, 11, hex_rgba("d4c4a1"))
+    imk.line(15, 6, 16, 11, hex_rgba("d4c4a1"))
+    imk.rect(3, 11, 5, 2, hex_rgba("f2c444"))
+    imk.rect(12, 11, 5, 2, hex_rgba("f2c444"))
+    imk.save("icon_market.png")
+
+
 if __name__ == "__main__":
     gen_terrenos()
     gen_cultivos()
@@ -811,4 +1101,6 @@ if __name__ == "__main__":
     gen_personajes()
     gen_estaciones()
     gen_v21_artesanales()
+    gen_nivel2_flora_e_iconos()
+    gen_nivel3_valle_y_ui()
     print("Sprites generados:", len(list(OUT.glob("*.png"))))
