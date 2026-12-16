@@ -151,6 +151,8 @@ func _init(cat: Catalogo = null) -> void:
 		"automatizacion": SistemaAutomatizacion.estado_inicial(),
 		"regiones": SistemaRegiones.estado_inicial(),
 		"eventos": SistemaEventos.estado_inicial(),
+		"nombre_chacra": SistemaFauna.NOMBRE_CHACRA_DEFECTO,
+		"libreta_fauna": {},
 		"seq": 0,
 		"entregas": {},
 	}
@@ -283,6 +285,12 @@ func _asegurar_estructura() -> void:
 		d["automatizacion"] = SistemaAutomatizacion.estado_inicial()
 	if not d.has("regiones") or typeof(d["regiones"]) != TYPE_DICTIONARY:
 		d["regiones"] = SistemaRegiones.estado_inicial()
+	if not d.has("eventos") or typeof(d["eventos"]) != TYPE_DICTIONARY:
+		d["eventos"] = SistemaEventos.estado_inicial()
+	if not d.has("nombre_chacra") or typeof(d["nombre_chacra"]) != TYPE_STRING:
+		d["nombre_chacra"] = SistemaFauna.NOMBRE_CHACRA_DEFECTO
+	if not d.has("libreta_fauna") or typeof(d["libreta_fauna"]) != TYPE_DICTIONARY:
+		d["libreta_fauna"] = {}
 	if not d.has("seq"):
 		d["seq"] = 0
 	if not d.has("entregas") or typeof(d["entregas"]) != TYPE_DICTIONARY:
@@ -1996,3 +2004,22 @@ func actuar(id: String, t: int) -> bool:
 			return vendido
 		_:
 			return false
+
+
+# --- Cartel editable de la chacra y Libreta de Fauna Silvestre (GDD §18 · v1.9.0) ---
+
+func renombrar_chacra(nuevo_nombre: String) -> String:
+	_sincronizar_desde_espejos()
+	var limpio: String = SistemaFauna.normalizar_nombre_chacra(nuevo_nombre)
+	d["nombre_chacra"] = limpio
+	return limpio
+
+
+func registrar_avistamiento(especie_id: String) -> Dictionary:
+	_sincronizar_desde_espejos()
+	var esp: Dictionary = SistemaFauna.obtener_especie(especie_id)
+	if esp.is_empty():
+		return {"ok": false, "nuevo": false, "especie": {}}
+	var ya: bool = bool(d["libreta_fauna"].get(especie_id, false))
+	d["libreta_fauna"][especie_id] = true
+	return {"ok": true, "nuevo": not ya, "especie": esp}

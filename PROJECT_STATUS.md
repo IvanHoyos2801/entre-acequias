@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 1.8.0 (Mapa Visual Interactivo de Argentina + Resumen de Patrimonio Económico + Exportación macOS Universal Verificada)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 1.9.0 (Planificador «¿Cuándo volvés?» + Cartel Editable + Libreta de Fauna Silvestre + Acequia Animada + Guardado v9)**.
 
 ## Alcance completado en v1.5.0
 

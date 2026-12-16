@@ -1,11 +1,11 @@
 class_name Guardado
 extends RefCounted
 
-## Persistencia local versionada (esquema 8 · Eventos del Valle y Clima v1.1.0).
-## Migra automáticamente desde Semilla v1 (semilla_v1.dat) y versiones v2..v7 conservando originales.
+## Persistencia local versionada (esquema 9 · Planificador, Cartel editable y Libreta de Fauna v1.9.0).
+## Migra automáticamente desde Semilla v1 (semilla_v1.dat) y versiones v2..v8 conservando originales.
 ## Contrato: specifications/save_system.md
 
-const VERSION_ACTUAL: int = 8
+const VERSION_ACTUAL: int = 9
 const RUTA_V1: String = "user://semilla_v1.dat"
 const RUTA_ACTUAL: String = "user://la_chacra_v2.dat"
 const RUTA_RESPALDO: String = "user://la_chacra_v2.bak"
@@ -394,6 +394,21 @@ static func validar_estado(bruto: Variant, agua_max: int = 12) -> Dictionary:
 		limpio["eventos"] = vev.datos
 	else:
 		limpio["eventos"] = SistemaEventos.estado_inicial()
+
+	if origen.has("nombre_chacra"):
+		if typeof(origen["nombre_chacra"]) != TYPE_STRING:
+			return {"ok": false, "datos": {}, "error": "nombre_chacra inválido"}
+		limpio["nombre_chacra"] = SistemaFauna.normalizar_nombre_chacra(str(origen["nombre_chacra"]))
+	else:
+		limpio["nombre_chacra"] = SistemaFauna.NOMBRE_CHACRA_DEFECTO
+
+	if origen.has("libreta_fauna"):
+		var vf := SistemaFauna.validar_libreta(origen["libreta_fauna"])
+		if not vf.ok:
+			return vf
+		limpio["libreta_fauna"] = vf.datos
+	else:
+		limpio["libreta_fauna"] = {}
 
 	if origen.has("seq"):
 		var conv_seq := _a_entero_no_negativo(origen["seq"])

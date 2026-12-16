@@ -35,6 +35,9 @@ var panel_conectado: PanelConectado
 var panel_mapa: PanelMapaRegional
 var panel_eventos: PanelEventos
 var panel_ayuda: PanelAyudaDiario
+var panel_planificador: PanelPlanificador
+var panel_cartel: PanelContainer
+var input_cartel: LineEdit
 var menu_inicio: MenuInicio
 var audio_valle: AudioValle
 var registro_hito6: RegistroHito6 = RegistroHito6.new()
@@ -82,6 +85,8 @@ func _ready() -> void:
 		mundo.seleccion_limpiada.connect(_al_limpiar_seleccion)
 		mundo.construccion_celda_cambiada.connect(mover_preview_construccion)
 		mundo.construccion_rotar_solicitada.connect(rotar_preview_construccion)
+		mundo.cartel_pulsado.connect(func() -> void: alternar_panel_cartel(true))
+		mundo.fauna_pulsada.connect(_al_avistar_fauna)
 		if mundo.camara:
 			mundo.camara.zoom_cambiado.connect(_al_cambiar_zoom)
 			_al_cambiar_zoom(mundo.camara.zoom_entero)
@@ -181,30 +186,41 @@ func _construir_interfaz() -> void:
 	hbox_obra.add_child(btn_menu)
 	botones["menu"] = btn_menu
 
-	var btn_gallinero := _crear_boton("Btn_gallinero", "Construir gallinero ($R 70)", 204.0, 28.0)
+	var btn_gallinero := _crear_boton("Btn_gallinero", "Construir gallinero ($R 70)", 184.0, 28.0)
 	btn_gallinero.pressed.connect(_pulsar_boton_gallinero)
 	hbox_obra.add_child(btn_gallinero)
 	botones["gallinero"] = btn_gallinero
 
-	var btn_taller := _crear_boton("Btn_taller", "Taller", 92.0, 28.0)
+	var btn_plan := _crear_boton("Btn_planificador", "¿Cuándo volvés?", 132.0, 28.0)
+	btn_plan.pressed.connect(func() -> void: alternar_panel_planificador(not panel_planificador.visible))
+	hbox_obra.add_child(btn_plan)
+	botones["planificador"] = btn_plan
+
+	var btn_taller := _crear_boton("Btn_taller", "Taller", 70.0, 28.0)
 	btn_taller.pressed.connect(func() -> void: alternar_panel_taller(not panel_taller.visible))
 	hbox_obra.add_child(btn_taller)
 	botones["taller"] = btn_taller
 
-	var btn_mapa := _crear_boton("Btn_mapa", "Mapa", 78.0, 28.0)
+	var btn_mapa := _crear_boton("Btn_mapa", "Mapa", 64.0, 28.0)
 	btn_mapa.pressed.connect(func() -> void: alternar_panel_mapa(not panel_mapa.visible))
 	hbox_obra.add_child(btn_mapa)
 	botones["mapa"] = btn_mapa
 
-	var btn_eventos := _crear_boton("Btn_eventos", "Eventos", 86.0, 28.0)
+	var btn_eventos := _crear_boton("Btn_eventos", "Eventos", 74.0, 28.0)
 	btn_eventos.pressed.connect(func() -> void: alternar_panel_eventos(not panel_eventos.visible))
 	hbox_obra.add_child(btn_eventos)
 	botones["eventos"] = btn_eventos
 
-	var btn_d2 := _crear_boton("Btn_conectado", "Bolsa D2", 90.0, 28.0)
+	var btn_d2 := _crear_boton("Btn_conectado", "Bolsa D2", 78.0, 28.0)
 	btn_d2.pressed.connect(func() -> void: alternar_panel_conectado(not panel_conectado.visible))
 	hbox_obra.add_child(btn_d2)
 	botones["conectado"] = btn_d2
+
+	var btn_cartel := _crear_boton("Btn_cartel", "Cartel", 62.0, 28.0)
+	btn_cartel.tooltip_text = "Pintar y renombrar el cartel de entrada de la chacra"
+	btn_cartel.pressed.connect(func() -> void: alternar_panel_cartel(not panel_cartel.visible))
+	hbox_obra.add_child(btn_cartel)
+	botones["cartel"] = btn_cartel
 
 	# Controles superiores derechos: Cámara y Franja lateral
 	var panel_cam := PanelContainer.new()
@@ -553,17 +569,17 @@ func _construir_interfaz() -> void:
 	panel_eventos.cerrar_solicitado.connect(func() -> void: alternar_panel_eventos(false))
 	hud.add_child(panel_eventos)
 
-	# Panel modal de Atajos de Teclado y Diario de la Chacra (v1.2.0)
+	# Panel modal de Atajos de Teclado y Diario de la Chacra (v1.2.0 / v1.9.0)
 	panel_ayuda = PanelAyudaDiario.new()
 	panel_ayuda.name = "PanelAyudaDiario"
 	panel_ayuda.anchor_left = 0.5
 	panel_ayuda.anchor_top = 0.5
 	panel_ayuda.anchor_right = 0.5
 	panel_ayuda.anchor_bottom = 0.5
-	panel_ayuda.offset_left = -410.0
-	panel_ayuda.offset_top = -238.0
-	panel_ayuda.offset_right = 410.0
-	panel_ayuda.offset_bottom = 114.0
+	panel_ayuda.offset_left = -420.0
+	panel_ayuda.offset_top = -246.0
+	panel_ayuda.offset_right = 420.0
+	panel_ayuda.offset_bottom = 122.0
 	panel_ayuda.visible = false
 	panel_ayuda.cerrar_solicitado.connect(func() -> void: alternar_panel_ayuda(false))
 	panel_ayuda.exportar_hito6_solicitado.connect(func() -> void:
@@ -571,6 +587,75 @@ func _construir_interfaz() -> void:
 		registrar_diario("Informe local Hito 6 guardado en user://hito6_sesion.json." if ok_h6 else "No se pudo exportar el informe Hito 6.")
 	)
 	hud.add_child(panel_ayuda)
+
+	# Panel modal "¿Cuándo volvés?" (Planificador GDD §4 · v1.9.0)
+	panel_planificador = PanelPlanificador.new()
+	panel_planificador.name = "PanelPlanificador"
+	panel_planificador.anchor_left = 0.5
+	panel_planificador.anchor_top = 0.5
+	panel_planificador.anchor_right = 0.5
+	panel_planificador.anchor_bottom = 0.5
+	panel_planificador.offset_left = -410.0
+	panel_planificador.offset_top = -206.0
+	panel_planificador.offset_right = 410.0
+	panel_planificador.offset_bottom = 124.0
+	panel_planificador.visible = false
+	panel_planificador.cerrar_solicitado.connect(func() -> void: alternar_panel_planificador(false))
+	panel_planificador.confirmar_siembra_solicitada.connect(_al_confirmar_desde_planificador)
+	hud.add_child(panel_planificador)
+
+	# Panel compacto para pintar el cartel de entrada de la chacra (GDD §18 · v1.9.0)
+	panel_cartel = PanelContainer.new()
+	panel_cartel.name = "PanelCartelChacra"
+	panel_cartel.anchor_left = 0.5
+	panel_cartel.anchor_top = 0.5
+	panel_cartel.anchor_right = 0.5
+	panel_cartel.anchor_bottom = 0.5
+	panel_cartel.offset_left = -240.0
+	panel_cartel.offset_top = -95.0
+	panel_cartel.offset_right = 240.0
+	panel_cartel.offset_bottom = 65.0
+	panel_cartel.visible = false
+	panel_cartel.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel_cartel.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.97), COLOR_RESALTADO, 10))
+	hud.add_child(panel_cartel)
+
+	var vb_cartel := VBoxContainer.new()
+	vb_cartel.add_theme_constant_override("separation", 8)
+	panel_cartel.add_child(vb_cartel)
+
+	var tit_cartel := Label.new()
+	tit_cartel.text = "CARTEL DE ENTRADA DE LA CHACRA"
+	tit_cartel.add_theme_font_size_override("font_size", 14)
+	tit_cartel.add_theme_color_override("font_color", COLOR_RESALTADO)
+	vb_cartel.add_child(tit_cartel)
+
+	var nota_cartel := Label.new()
+	nota_cartel.text = "Pintá el cartel de la tranquera con el nombre que quieras (también podés tocarlo en el mapa)."
+	nota_cartel.add_theme_font_size_override("font_size", 12)
+	nota_cartel.add_theme_color_override("font_color", COLOR_CREMA)
+	nota_cartel.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	vb_cartel.add_child(nota_cartel)
+
+	input_cartel = LineEdit.new()
+	input_cartel.name = "InputNombreChacra"
+	input_cartel.placeholder_text = "Chacra La Vuelta"
+	input_cartel.max_length = SistemaFauna.MAX_LARGO_NOMBRE_CHACRA
+	input_cartel.text_submitted.connect(func(_t: String) -> void: confirmar_nombre_cartel())
+	vb_cartel.add_child(input_cartel)
+
+	var fila_cartel := HBoxContainer.new()
+	fila_cartel.add_theme_constant_override("separation", 8)
+	vb_cartel.add_child(fila_cartel)
+
+	var btn_pintar := _crear_boton("BtnPintarCartel", "Pintar cartel", 140.0, 30.0)
+	btn_pintar.pressed.connect(confirmar_nombre_cartel)
+	fila_cartel.add_child(btn_pintar)
+
+	var btn_canc_cartel := _crear_boton("BtnCancelarCartel", "Cancelar", 100.0, 30.0)
+	btn_canc_cartel.size_flags_horizontal = 0
+	btn_canc_cartel.pressed.connect(func() -> void: alternar_panel_cartel(false))
+	fila_cartel.add_child(btn_canc_cartel)
 
 	# Franja lateral de escritorio (720 x 120 píxeles lógicos) en la misma capa de interfaz
 	var escena_franja: PackedScene = load("res://scenes/ui/franja_escritorio.tscn")
@@ -852,6 +937,8 @@ func mostrar_menu_inicio() -> void:
 	alternar_panel_mapa(false)
 	alternar_panel_eventos(false)
 	alternar_panel_ayuda(false)
+	alternar_panel_planificador(false)
+	alternar_panel_cartel(false)
 	var hay_partida: bool = FileAccess.file_exists(ARCHIVO) or FileAccess.file_exists(ARCHIVO_V1)
 	var hay_bak: bool = FileAccess.file_exists(Guardado.RUTA_RESPALDO)
 	menu_inicio.visible = true
@@ -966,19 +1053,18 @@ func aplicar_ajustes(escala_ui: float, mov_reducido: bool, volumen_pct: int = 70
 	ayuda.add_theme_font_size_override("font_size", int(round(12.0 * factor)))
 
 
+func _cerrar_otros_modales(excepto: Control = null) -> void:
+	for p in [panel_taller, panel_conectado, panel_mapa, panel_eventos, panel_ayuda, panel_planificador, panel_cartel]:
+		if p != null and p != excepto:
+			p.visible = false
+
+
 func alternar_panel_taller(mostrar: bool) -> void:
 	if not panel_taller:
 		return
 	if mostrar:
 		cancelar_construccion()
-		if panel_conectado:
-			panel_conectado.visible = false
-		if panel_mapa:
-			panel_mapa.visible = false
-		if panel_eventos:
-			panel_eventos.visible = false
-		if panel_ayuda:
-			panel_ayuda.visible = false
+		_cerrar_otros_modales(panel_taller)
 	panel_taller.visible = mostrar
 	if mostrar:
 		panel_taller.refrescar(modelo, parcela_activa_idx)
@@ -990,14 +1076,7 @@ func alternar_panel_mapa(mostrar: bool) -> void:
 		return
 	if mostrar:
 		cancelar_construccion()
-		if panel_taller:
-			panel_taller.visible = false
-		if panel_conectado:
-			panel_conectado.visible = false
-		if panel_eventos:
-			panel_eventos.visible = false
-		if panel_ayuda:
-			panel_ayuda.visible = false
+		_cerrar_otros_modales(panel_mapa)
 	panel_mapa.visible = mostrar
 	if mostrar:
 		registro_hito6.marcar("mapa")
@@ -1010,12 +1089,7 @@ func alternar_panel_eventos(mostrar: bool) -> void:
 		return
 	if mostrar:
 		cancelar_construccion()
-		if panel_taller:
-			panel_taller.visible = false
-		if panel_conectado:
-			panel_conectado.visible = false
-		if panel_mapa:
-			panel_mapa.visible = false
+		_cerrar_otros_modales(panel_eventos)
 	panel_eventos.visible = mostrar
 	if mostrar:
 		registro_hito6.marcar("eventos")
@@ -1029,12 +1103,7 @@ func alternar_panel_conectado(mostrar: bool) -> void:
 		return
 	if mostrar:
 		cancelar_construccion()
-		if panel_taller:
-			panel_taller.visible = false
-		if panel_mapa:
-			panel_mapa.visible = false
-		if panel_eventos:
-			panel_eventos.visible = false
+		_cerrar_otros_modales(panel_conectado)
 	panel_conectado.visible = mostrar
 	if mostrar:
 		registro_hito6.marcar("bolsa_d2")
@@ -1047,18 +1116,98 @@ func alternar_panel_ayuda(mostrar: bool) -> void:
 		return
 	if mostrar:
 		cancelar_construccion()
-		if panel_taller:
-			panel_taller.visible = false
-		if panel_mapa:
-			panel_mapa.visible = false
-		if panel_eventos:
-			panel_eventos.visible = false
-		if panel_conectado:
-			panel_conectado.visible = false
+		_cerrar_otros_modales(panel_ayuda)
 	panel_ayuda.visible = mostrar
 	if mostrar:
-		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d), SistemaLogros.resumen_patrimonio(modelo))
+		panel_ayuda.refrescar(
+			diario_actividad,
+			registro_hito6.resumen_texto(),
+			SistemaLogros.resumen_compacto(modelo.d),
+			SistemaLogros.resumen_patrimonio(modelo),
+			SistemaFauna.resumen_libreta(modelo.d.get("libreta_fauna", {}))
+		)
 	_actualizar_visibilidad_guia()
+
+
+func alternar_panel_planificador(mostrar: bool) -> void:
+	if not panel_planificador:
+		return
+	if mostrar:
+		cancelar_construccion()
+		_cerrar_otros_modales(panel_planificador)
+	panel_planificador.visible = mostrar
+	if mostrar:
+		panel_planificador.refrescar(modelo, parcela_activa_idx)
+	_actualizar_visibilidad_guia()
+
+
+func alternar_panel_cartel(mostrar: bool) -> void:
+	if not panel_cartel:
+		return
+	if mostrar:
+		cancelar_construccion()
+		_cerrar_otros_modales(panel_cartel)
+		if input_cartel:
+			input_cartel.text = str(modelo.d.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO))
+			input_cartel.grab_focus()
+			input_cartel.caret_column = input_cartel.text.length()
+	panel_cartel.visible = mostrar
+	_actualizar_visibilidad_guia()
+
+
+func confirmar_nombre_cartel(texto_forzado: String = "") -> String:
+	var entrada: String = texto_forzado if not texto_forzado.is_empty() else (input_cartel.text if input_cartel else "")
+	var nuevo: String = modelo.renombrar_chacra(entrada)
+	error = not guardar()
+	alternar_panel_cartel(false)
+	mostrar_toast("Cartel pintado: %s" % nuevo)
+	registrar_diario("Cartel de la chacra actualizado a «%s»." % nuevo)
+	if audio_valle:
+		audio_valle.reproducir_sfx("exito")
+	if mundo:
+		mundo.lanzar_texto_flotante(Terreno.CARTEL_CELDA, nuevo, COLOR_RESALTADO)
+	actualizar()
+	return nuevo
+
+
+func _al_confirmar_desde_planificador(p_idx: int, receta_id: String) -> void:
+	var ahora: int = int(Time.get_unix_time_from_system())
+	parcela_activa_idx = clampi(p_idx, 0, modelo.d["parcelas"].size() - 1)
+	var ok_s: bool = modelo.sembrar_parcela(parcela_activa_idx, receta_id, ahora, true)
+	if ok_s:
+		var nom_r: String = str(modelo.catalogo.obtener("recipes", receta_id).get("name", receta_id))
+		registro_hito6.marcar("siembra")
+		registrar_diario("Planificador: sembraste %s en Parcela %d." % [nom_r, parcela_activa_idx + 1])
+		mostrar_toast("Plan confirmado: %s en P%d" % [nom_r, parcela_activa_idx + 1])
+		if audio_valle:
+			audio_valle.reproducir_sfx("sembrar")
+		if mundo:
+			var pc: Dictionary = modelo.d["parcelas"][parcela_activa_idx]
+			mundo.lanzar_texto_flotante(Vector2i(int(pc["celda_x"]), int(pc["celda_y"])), nom_r, Color("7dffb8"))
+		alternar_panel_planificador(false)
+		error = not guardar()
+		actualizar()
+
+
+func _al_avistar_fauna(especie_id: String) -> void:
+	var res: Dictionary = modelo.registrar_avistamiento(especie_id)
+	if not bool(res["ok"]):
+		return
+	var esp: Dictionary = res["especie"]
+	var nom: String = str(esp["nombre"])
+	var cel: Vector2i = esp["celda"]
+	var total_av: int = SistemaFauna.contar_avistados(modelo.d.get("libreta_fauna", {}))
+	if bool(res["nuevo"]):
+		error = not guardar()
+		mostrar_toast("Libreta (%d/%d): %s" % [total_av, SistemaFauna.ESPECIES.size(), nom], 4.2)
+		registrar_diario("Avistamiento en Libreta de campo: %s — %s" % [nom, str(esp["nota"])])
+		if audio_valle:
+			audio_valle.reproducir_sfx("exito")
+		if mundo:
+			mundo.lanzar_texto_flotante(cel, "✓ " + nom, Color("bfe8ff"))
+	else:
+		mostrar_toast("%s: %s" % [nom, str(esp["nota"])], 4.0)
+	actualizar()
 
 
 func _actualizar_visibilidad_guia() -> void:
@@ -1072,6 +1221,8 @@ func _actualizar_visibilidad_guia() -> void:
 		or (panel_eventos and panel_eventos.visible)
 		or (panel_conectado and panel_conectado.visible)
 		or (panel_ayuda and panel_ayuda.visible)
+		or (panel_planificador and panel_planificador.visible)
+		or (panel_cartel and panel_cartel.visible)
 	)
 	var txt_g: String = "" if algun_modal else texto_guia_interactiva()
 	panel_guia.visible = not txt_g.is_empty()
@@ -1084,7 +1235,13 @@ func registrar_diario(evento_txt: String) -> void:
 	if diario_actividad.size() > 8:
 		diario_actividad.resize(8)
 	if panel_ayuda and panel_ayuda.visible:
-		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d), SistemaLogros.resumen_patrimonio(modelo))
+		panel_ayuda.refrescar(
+			diario_actividad,
+			registro_hito6.resumen_texto(),
+			SistemaLogros.resumen_compacto(modelo.d),
+			SistemaLogros.resumen_patrimonio(modelo),
+			SistemaFauna.resumen_libreta(modelo.d.get("libreta_fauna", {}))
+		)
 
 
 func mostrar_toast(texto: String, duracion: float = 3.5) -> void:
@@ -1132,6 +1289,10 @@ func procesar_atajo_tecla(keycode: int) -> bool:
 		KEY_ESCAPE:
 			if construyendo:
 				cancelar_construccion()
+			elif panel_cartel and panel_cartel.visible:
+				alternar_panel_cartel(false)
+			elif panel_planificador and panel_planificador.visible:
+				alternar_panel_planificador(false)
 			elif panel_ayuda and panel_ayuda.visible:
 				alternar_panel_ayuda(false)
 			elif panel_eventos and panel_eventos.visible:
@@ -1154,6 +1315,9 @@ func procesar_atajo_tecla(keycode: int) -> bool:
 		KEY_2:
 			parcela_activa_idx = 1
 			actualizar()
+			return true
+		KEY_P:
+			alternar_panel_planificador(not panel_planificador.visible)
 			return true
 		KEY_M:
 			alternar_panel_mapa(not panel_mapa.visible)
@@ -1198,6 +1362,10 @@ func alternar_franja_escritorio(activar: bool) -> void:
 		alternar_panel_taller(false)
 		alternar_panel_conectado(false)
 		alternar_panel_mapa(false)
+		alternar_panel_eventos(false)
+		alternar_panel_ayuda(false)
+		alternar_panel_planificador(false)
+		alternar_panel_cartel(false)
 		if mundo and mundo.camara:
 			camara_guardada_pos = mundo.camara.position
 			camara_guardada_zoom = mundo.camara.zoom_entero
@@ -1547,7 +1715,8 @@ func _actualizar_ficha_seleccion() -> void:
 			ficha_seleccion.text = "Cisterna  ·  Agua %d/%d%s." % [int(d["agua"]), modelo.agua_max, prox_rec]
 			barra_parcela.visible = false
 		_:
-			ficha_seleccion.text = "La Vuelta  ·  Parcela activa: P%d · Elegí (4,5) o (7,5) para sembrar o consultar." % [parcela_activa_idx + 1]
+			var nom_f: String = str(d.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO))
+			ficha_seleccion.text = "%s  ·  Parcela activa: P%d · Elegí (4,5) o (7,5) para sembrar o consultar." % [nom_f, parcela_activa_idx + 1]
 			barra_parcela.visible = p["estado"] == "activa"
 			barra_parcela.value = progreso * 100.0
 
@@ -1578,7 +1747,8 @@ func actualizar() -> void:
 	var est_actual: String = str(d["regiones"]["estacion"])
 	var clima_actual: String = str(d["eventos"]["clima"])
 	var suf_clima: String = "" if clima_actual == "despejado" else ("  ·  " + str(SistemaEventos.NOMBRES_CLIMA.get(clima_actual, clima_actual)))
-	encabezado_izq.text = "LA VUELTA  ·  %s%s" % [str(SistemaRegiones.NOMBRES_ESTACION.get(est_actual, "Primavera")), suf_clima]
+	var nombre_ch: String = str(d.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO))
+	encabezado_izq.text = "%s  ·  %s%s" % [nombre_ch.to_upper(), str(SistemaRegiones.NOMBRES_ESTACION.get(est_actual, "Primavera")), suf_clima]
 	if mundo and mundo.estacion_actual != est_actual:
 		mundo.configurar_estacion(est_actual)
 	if mundo and mundo.clima_actual != clima_actual:
@@ -1765,6 +1935,8 @@ func actualizar() -> void:
 			"luz_estado": str(d["luz_estado"]),
 			"agua": int(d["agua"]),
 			"agua_max": modelo.agua_max_actual(),
+			"nombre_chacra": str(d.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO)),
+			"libreta_fauna": d.get("libreta_fauna", {}),
 		})
 
 	if panel_taller and panel_taller.visible:
@@ -1774,9 +1946,17 @@ func actualizar() -> void:
 	if panel_eventos and panel_eventos.visible:
 		var nom_luz2: String = str(Terreno.NOMBRES_FRANJA.get(mundo.franja_horaria, "Mediodía")) if mundo else "Mediodía"
 		panel_eventos.refrescar(modelo, nom_luz2)
+	if panel_planificador and panel_planificador.visible:
+		panel_planificador.refrescar(modelo, parcela_activa_idx)
 
 	if panel_ayuda and panel_ayuda.visible:
-		panel_ayuda.refrescar(diario_actividad, registro_hito6.resumen_texto(), SistemaLogros.resumen_compacto(modelo.d), SistemaLogros.resumen_patrimonio(modelo))
+		panel_ayuda.refrescar(
+			diario_actividad,
+			registro_hito6.resumen_texto(),
+			SistemaLogros.resumen_compacto(modelo.d),
+			SistemaLogros.resumen_patrimonio(modelo),
+			SistemaFauna.resumen_libreta(modelo.d.get("libreta_fauna", {}))
+		)
 
 	_verificar_logros_nuevos()
 	_actualizar_visibilidad_guia()

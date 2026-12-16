@@ -13,6 +13,7 @@ const COLOR_RESALTADO: Color = Color("f6b94b")
 
 var _lbl_diario: Label
 var _lbl_patrimonio: Label
+var _lbl_fauna: Label
 var _lbl_logros: Label
 var _lbl_hito6: Label
 var _btn_exportar_h6: Button
@@ -43,9 +44,9 @@ func _ready() -> void:
 
 	var lbl_atajos := Label.new()
 	lbl_atajos.text = (
-		"Atajos rápidos:  [1 / 2] Cambiar parcela activa   ·   [M] Mapa regional   ·   [T] Taller\n"
-		+ "[E] Eventos y clima   ·   [L] Luz del día   ·   [B] Bolsa D2   ·   [F] Franja lateral   ·   [R] Rotar\n"
-		+ "[Espacio] Centrar cámara   ·   [F1] Esta ayuda   ·   [Esc] Cerrar modal o abrir Menú"
+		"Atajos rápidos:  [1 / 2] Parcela activa  ·  [P] ¿Cuándo volvés?  ·  [M] Mapa  ·  [T] Taller\n"
+		+ "[E] Eventos/clima  ·  [L] Luz del día  ·  [B] Bolsa D2  ·  [F] Franja  ·  [R] Rotar  ·  [Espacio] Centrar\n"
+		+ "[F1] Ayuda/Libreta  ·  [Esc] Cerrar modal o Menú  ·  Clic en el cartel o en la fauna silvestre del mapa"
 	)
 	lbl_atajos.add_theme_font_size_override("font_size", 13)
 	lbl_atajos.add_theme_color_override("font_color", COLOR_CREMA)
@@ -76,6 +77,13 @@ func _ready() -> void:
 	_lbl_patrimonio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	raiz.add_child(_lbl_patrimonio)
 
+	_lbl_fauna = Label.new()
+	_lbl_fauna.text = "LIBRETA DE CAMPO · FAUNA SILVESTRE (0/3)"
+	_lbl_fauna.add_theme_font_size_override("font_size", 12)
+	_lbl_fauna.add_theme_color_override("font_color", Color("bfe8ff"))
+	_lbl_fauna.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	raiz.add_child(_lbl_fauna)
+
 	_lbl_logros = Label.new()
 	_lbl_logros.text = "LOGROS DEL VALLE (0/10)"
 	_lbl_logros.add_theme_font_size_override("font_size", 12)
@@ -102,7 +110,7 @@ func _ready() -> void:
 	fila_h6.add_child(_btn_exportar_h6)
 
 
-func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros: String = "", resumen_pat: String = "") -> void:
+func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros: String = "", resumen_pat: String = "", resumen_fauna: String = "") -> void:
 	if _lbl_diario == null:
 		return
 	if entradas.is_empty():
@@ -112,6 +120,8 @@ func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros:
 		_lbl_diario.text = "\n".join(ultimas)
 	if _lbl_patrimonio != null and not resumen_pat.is_empty():
 		_lbl_patrimonio.text = resumen_pat
+	if _lbl_fauna != null and not resumen_fauna.is_empty():
+		_lbl_fauna.text = resumen_fauna
 	if _lbl_logros != null and not resumen_logros.is_empty():
 		_lbl_logros.text = resumen_logros
 	if _lbl_hito6 != null and not resumen_h6.is_empty():

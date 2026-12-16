@@ -11,8 +11,11 @@ signal celda_pulsada(celda: Vector2i)
 signal seleccion_limpiada()
 signal construccion_celda_cambiada(celda: Vector2i)
 signal construccion_rotar_solicitada()
+signal cartel_pulsado()
+signal fauna_pulsada(especie_id: String)
 
 const ORIGEN_GRILLA: Vector2 = Vector2(640.0, 128.0)
+const CARTEL_CELDA: Vector2i = Vector2i(2, 7)
 const PARCELA_ACTIVA: Vector2i = Vector2i(4, 5)
 const PARCELA_FUTURA: Vector2i = Vector2i(7, 5)
 const PARCELA_1: Vector2i = Vector2i(4, 5)
@@ -105,6 +108,8 @@ var estado_vista: Dictionary = {
 	"luz_estado": "libre",
 	"agua": 12,
 	"agua_max": 12,
+	"nombre_chacra": "Chacra La Vuelta",
+	"libreta_fauna": {},
 }
 
 
@@ -284,6 +289,17 @@ func seleccionar_celda(celda: Vector2i) -> String:
 		return "parcela_activa" if idx_parcela == 0 else "parcela_2"
 
 	var ed: String = edificio_en_celda(celda)
+	if celda == CARTEL_CELDA:
+		cartel_pulsado.emit()
+		queue_redraw()
+		return "cartel"
+
+	var esp_fauna: Dictionary = SistemaFauna.especie_en_celda(celda)
+	if not esp_fauna.is_empty():
+		fauna_pulsada.emit(str(esp_fauna["id"]))
+		queue_redraw()
+		return "fauna"
+
 	if ed == "" and not es_acequia(celda):
 		mover_protagonista_a(celda)
 	queue_redraw()
@@ -359,6 +375,8 @@ func _draw() -> void:
 	_dibujar_maquinaria()
 	_dibujar_edificios_extra()
 	_dibujar_parcelas()
+	_dibujar_cartel_entrada()
+	_dibujar_fauna_silvestre()
 	_dibujar_vinculo_luz()
 	_dibujar_preview_construccion()
 	_dibujar_hover_y_seleccion()
@@ -464,11 +482,13 @@ func _dibujar_alamos_estacionales() -> void:
 	var tex_arbol := _spr("tree_" + estacion_actual)
 	if not tex_arbol:
 		return
+	var amp_viento: float = 0.0 if movimiento_reducido else (2.6 if clima_actual == "brisa" else 0.7)
 	for cel in ALAMOS_BORDE:
 		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
 			continue
 		var c: Vector2 = Grilla.celda_a_mundo(cel, ORIGEN_GRILLA)
-		draw_texture(tex_arbol, c - Vector2(16.0, 56.0))
+		var vaiven: float = sin(anim_tiempo * 2.1 + float(cel.x + cel.y)) * amp_viento
+		draw_texture(tex_arbol, c - Vector2(16.0 - vaiven, 56.0))
 
 
 func _dibujar_ruta_protagonista() -> void:
@@ -533,13 +553,31 @@ func _dibujar_baldosa_acequia(celda: Vector2i, poly: PackedVector2Array) -> void
 			c + Vector2(-24.0, 0.0),
 		])
 		draw_colored_polygon(agua, COLOR_ACEQUIA)
-	var fase: float = 0.0 if movimiento_reducido else fmod(anim_tiempo * 12.0 + float(celda.y) * 5.0, 16.0)
+	var fase: float = 0.0 if movimiento_reducido else fmod(anim_tiempo * 14.0 + float(celda.y) * 5.0, 16.0)
+	var fase2: float = 0.0 if movimiento_reducido else fmod(anim_tiempo * 14.0 + float(celda.y) * 5.0 + 8.0, 16.0)
 	draw_line(
-		c + Vector2(-6.0 + fase * 0.4, -4.0 + fase * 0.2),
-		c + Vector2(6.0 + fase * 0.4, 2.0 + fase * 0.2),
+		c + Vector2(-8.0 - fase * 0.45, -5.0 + fase * 0.25),
+		c + Vector2(2.0 - fase * 0.45, 0.0 + fase * 0.25),
 		COLOR_ACEQUIA_BRILLO,
 		1.5
 	)
+	draw_line(
+		c + Vector2(4.0 - fase2 * 0.45, -2.0 + fase2 * 0.25),
+		c + Vector2(12.0 - fase2 * 0.45, 2.0 + fase2 * 0.25),
+		Color(COLOR_ACEQUIA_BRILLO.r, COLOR_ACEQUIA_BRILLO.g, COLOR_ACEQUIA_BRILLO.b, 0.72),
+		1.2
+	)
+	# GDD §37: la lluvia dibuja ondas sobre la acequia
+	if clima_actual == "lluvia":
+		var ciclo_o: float = 0.45 if movimiento_reducido else fmod(anim_tiempo * 1.4 + float(celda.y) * 0.37, 1.0)
+		var rx: float = 4.0 + ciclo_o * 11.0
+		var ry: float = rx * 0.5
+		var alfa_o: float = (1.0 - ciclo_o) * 0.78
+		var pts := PackedVector2Array()
+		for k in range(13):
+			var ang: float = float(k) * TAU / 12.0
+			pts.append(c + Vector2(cos(ang) * rx, sin(ang) * ry))
+		draw_polyline(pts, Color(0.84, 0.96, 1.0, alfa_o), 1.3)
 
 
 func _dibujar_puente(celda: Vector2i) -> void:
@@ -796,6 +834,64 @@ func _dibujar_preview_construccion() -> void:
 		var c0: Vector2 = Grilla.celda_a_mundo(celdas[0], ORIGEN_GRILLA)
 		var etiqueta_prev: String = "✓ Válido · R: girar" if ok else "✕ %s" % str(preview_construccion.get("motivo", "Bloqueado"))
 		_dibujar_etiqueta_mundo(c0 + Vector2(0.0, -24.0), etiqueta_prev, Color("7dffb8") if ok else Color("ff9e9e"))
+
+
+func _dibujar_cartel_entrada() -> void:
+	# GDD §18: Cartel de entrada editable ("Chacra La Vuelta" por defecto)
+	var c: Vector2 = Grilla.celda_a_mundo(CARTEL_CELDA, ORIGEN_GRILLA)
+	draw_line(c + Vector2(-11.0, 2.0), c + Vector2(-11.0, -18.0), Color("5b3b1e"), 2.5)
+	draw_line(c + Vector2(11.0, 2.0), c + Vector2(11.0, -18.0), Color("5b3b1e"), 2.5)
+	var tabla := Rect2(c.x - 16.0, c.y - 26.0, 32.0, 13.0)
+	draw_rect(tabla, Color("8a5a32"), true)
+	draw_rect(tabla, COLOR_RESALTADO, false, 1.2)
+	draw_line(c + Vector2(-12.0, -21.0), c + Vector2(12.0, -21.0), COLOR_CREMA, 1.2)
+	draw_line(c + Vector2(-9.0, -17.0), c + Vector2(9.0, -17.0), Color("e6d0a4"), 1.0)
+	var nom: String = str(estado_vista.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO))
+	_dibujar_etiqueta_mundo(c + Vector2(0.0, -32.0), nom, COLOR_CREMA)
+
+
+func _dibujar_fauna_silvestre() -> void:
+	# GDD §18: Tero, pareja de horneros en el poste y choiques en la barda (observación pura)
+	var libreta: Dictionary = estado_vista.get("libreta_fauna", {})
+	var t_f: float = 0.0 if movimiento_reducido else anim_tiempo
+	for esp in SistemaFauna.ESPECIES:
+		var eid: String = str(esp["id"])
+		var cel: Vector2i = esp["celda"]
+		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
+			continue
+		var c: Vector2 = Grilla.celda_a_mundo(cel, ORIGEN_GRILLA)
+		var avistado: bool = bool(libreta.get(eid, false))
+		match eid:
+			"tero":
+				var salto: float = absf(sin(t_f * 2.8)) * (-3.0 if not movimiento_reducido else 0.0)
+				var p_t := c + Vector2(sin(t_f * 1.1) * 3.0, salto - 4.0)
+				draw_line(p_t + Vector2(-1.5, 2.0), p_t + Vector2(-2.0, 7.0), Color("c45448"), 1.2)
+				draw_line(p_t + Vector2(1.5, 2.0), p_t + Vector2(2.0, 7.0), Color("c45448"), 1.2)
+				draw_circle(p_t, 4.2, Color("b8bcc2"))
+				draw_circle(p_t + Vector2(3.0, -3.0), 2.6, Color("f5f3ec"))
+				draw_line(p_t + Vector2(1.0, -5.0), p_t + Vector2(-2.0, -9.0), Color("242426"), 1.4)
+				draw_line(p_t + Vector2(5.0, -3.0), p_t + Vector2(8.0, -2.5), Color("d66c44"), 1.3)
+			"hornero":
+				# Poste con nido de barro redondeado y parejita de horneros
+				draw_line(c + Vector2(0.0, 4.0), c + Vector2(0.0, -22.0), Color("664428"), 3.2)
+				draw_circle(c + Vector2(0.0, -24.0), 6.2, Color("b87a4b"))
+				draw_circle(c + Vector2(2.5, -23.5), 2.3, Color("3c2614"))
+				var b1 := c + Vector2(-7.0, -24.0 + sin(t_f * 3.0) * 1.5)
+				var b2 := c + Vector2(8.0, -25.0 + cos(t_f * 2.6) * 1.5)
+				draw_circle(b1, 2.8, Color("a96638"))
+				draw_circle(b2, 2.6, Color("b97546"))
+			"choique":
+				# Dos choiques a distancia en el borde de la barda
+				for ci in range(2):
+					var px := c + Vector2(-7.0 + float(ci) * 14.0 + sin(t_f * 0.9 + float(ci)) * 2.5, -5.0 - float(ci) * 3.0)
+					draw_line(px + Vector2(-1.5, 2.0), px + Vector2(-2.0, 9.0), Color("7a6e60"), 1.2)
+					draw_line(px + Vector2(1.5, 2.0), px + Vector2(2.0, 9.0), Color("7a6e60"), 1.2)
+					draw_circle(px, 5.2, Color("8d877a"))
+					draw_line(px + Vector2(3.0, -2.0), px + Vector2(6.0, -10.0), Color("9e9788"), 1.8)
+					draw_circle(px + Vector2(6.5, -10.5), 2.1, Color("b4ad9e"))
+		var marca_col: Color = Color("7dffb8") if avistado else COLOR_RESALTADO
+		var pulso_f: float = 1.0 if (movimiento_reducido or avistado) else (0.75 + 0.25 * sin(t_f * 4.0))
+		draw_circle(c + Vector2(0.0, -34.0 if eid == "hornero" else -19.0), 3.0 * pulso_f, marca_col)
 
 
 func _dibujar_vinculo_luz() -> void:
