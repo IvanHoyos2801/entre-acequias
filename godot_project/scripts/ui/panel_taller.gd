@@ -21,7 +21,10 @@ var _lbl_cria: Label
 var _lbl_maq: Label
 var _lbl_inv: Label
 var _lbl_auto: Label
+var _lbl_equipo: Label
+var _lbl_agro: Label
 var _lbl_feedback: Label
+var _tabs: TabContainer
 var _botones: Dictionary = {}
 
 
@@ -47,14 +50,16 @@ func _ready() -> void:
 	btn_cerrar.pressed.connect(func() -> void: cerrar_solicitado.emit())
 	cab.add_child(btn_cerrar)
 
-	var tabs := TabContainer.new()
-	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	raiz.add_child(tabs)
+	_tabs = TabContainer.new()
+	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	raiz.add_child(_tabs)
 
-	_construir_tab_mejoras(tabs)
-	_construir_tab_cria(tabs)
-	_construir_tab_maquinaria(tabs)
-	_construir_tab_investigacion_auto(tabs)
+	_construir_tab_mejoras(_tabs)
+	_construir_tab_equipo(_tabs)
+	_construir_tab_agro(_tabs)
+	_construir_tab_cria(_tabs)
+	_construir_tab_maquinaria(_tabs)
+	_construir_tab_investigacion_auto(_tabs)
 
 	_lbl_feedback = Label.new()
 	_lbl_feedback.text = "Seleccioná una mejora o acción. Ninguna operación consume insumos si falla."
@@ -201,6 +206,79 @@ func _construir_tab_investigacion_auto(tabs: TabContainer) -> void:
 	)
 
 
+func _construir_tab_equipo(tabs: TabContainer) -> void:
+	var box := VBoxContainer.new()
+	box.name = "Equipo"
+	box.add_theme_constant_override("separation", 6)
+	tabs.add_child(box)
+
+	_lbl_equipo = _etiqueta()
+	box.add_child(_lbl_equipo)
+
+	var g := GridContainer.new()
+	g.columns = 2
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 6)
+	box.add_child(g)
+
+	_registrar_boton(g, "pan_luz", "Reservar 1 pan p/ Luz (descanso 20m)", func() -> void:
+		_ejecutar(modelo.reservar_pan_descanso("luz", _ahora()), "1 pan reservado: el próximo descanso de Luz durará 20 min.", "Necesitás 1 pan libre del horno o ya hay pan reservado.")
+	)
+	_registrar_boton(g, "enc_malena", "Malena · Siembra rotada ($R 3)", func() -> void:
+		var r: Dictionary = modelo.encargar_malena(parcela_seleccionada_idx, _ahora())
+		_ejecutar(bool(r["ok"]), "Malena sembró %s rotado en P%d." % [str(r.get("receta", "")), parcela_seleccionada_idx + 1], str(r.get("motivo", "No disponible.")))
+	)
+	_registrar_boton(g, "enc_ramiro", "Ramiro · Molino + Horno ($R 5)", func() -> void:
+		var r: Dictionary = modelo.encargar_ramiro(_ahora())
+		_ejecutar(bool(r["ok"]), "Ramiro encadenó Molino → Horno (3 panes en 25 min).", str(r.get("motivo", "No disponible.")))
+	)
+	_registrar_boton(g, "enc_nadia", "Nadia · Envío 4 harinas ($R 4 → +$R 44)", func() -> void:
+		var r: Dictionary = modelo.encargar_nadia(_ahora())
+		_ejecutar(bool(r["ok"]), "Nadia consolidó 4 harinas (+$R %d netos)." % int(r.get("neto", 44)), str(r.get("motivo", "No disponible.")))
+	)
+
+
+func _construir_tab_agro(tabs: TabContainer) -> void:
+	var box := VBoxContainer.new()
+	box.name = "Agro"
+	box.add_theme_constant_override("separation", 6)
+	tabs.add_child(box)
+
+	_lbl_agro = _etiqueta()
+	box.add_child(_lbl_agro)
+
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 8)
+	g.add_theme_constant_override("v_separation", 6)
+	box.add_child(g)
+
+	_registrar_boton(g, "compostera", "Compostera ($R 55)", func() -> void:
+		if not bool(modelo.d["agro"]["compostera"]):
+			_ejecutar(modelo.habilitar_compostera(_ahora()), "Compostera instalada (+1 compost inicial).", "Ya instalada o saldo insuficiente ($R 55).")
+		else:
+			_ejecutar(modelo.producir_compost(_ahora()), "Compost preparado (+2 unidades desde 2 trigos).", "Necesitás 2 trigos libres.")
+	)
+	_registrar_boton(g, "aplicar_compost", "Compost en P1", func() -> void:
+		_ejecutar(modelo.aplicar_compost_parcela(parcela_seleccionada_idx, _ahora()), "Compost aplicado en P%d (-1 agua en arenoso y salud protegida)." % (parcela_seleccionada_idx + 1), "Necesitás 1 compost o la parcela ya tiene compost.")
+	)
+	_registrar_boton(g, "colmenar", "Colmenar ($R 65 · +1 girasol)", func() -> void:
+		_ejecutar(modelo.habilitar_colmenar(_ahora()), "Colmenar instalado (+1 girasol por polinización en P1 y P2).", "Ya instalado o saldo insuficiente ($R 65).")
+	)
+	_registrar_boton(g, "vivero_sel", "Vivero: +1 sem. selec. (2T+$R 8)", func() -> void:
+		_ejecutar(modelo.seleccionar_semilla_vivero("trigo", _ahora()), "Semilla seleccionada lista (+1 unidad en tu próxima siembra).", "Necesitás 2 semillas de trigo libres y $R 8.")
+	)
+	_registrar_boton(g, "usar_sel", "Usar sem. seleccionada", func() -> void:
+		var act: bool = not bool(modelo.d["agro"]["usar_seleccionada_proxima"])
+		_ejecutar(modelo.alternar_semilla_seleccionada(act), "Semilla seleccionada %s para la próxima siembra." % ("activada" if act else "desactivada"), "No tenés semillas seleccionadas disponibles.")
+	)
+
+
+func seleccionar_pestana(indice: int) -> void:
+	if _tabs and indice >= 0 and indice < _tabs.get_tab_count():
+		_tabs.current_tab = indice
+
+
 func refrescar(mod, parcela_idx: int) -> void:
 	modelo = mod
 	parcela_seleccionada_idx = clampi(parcela_idx, 0, modelo.d["parcelas"].size() - 1)
@@ -262,6 +340,41 @@ func refrescar(mod, parcela_idx: int) -> void:
 		(auto["reglas"] as Array).size(),
 		str(auto["ultimo_motivo"]) if not str(auto["ultimo_motivo"]).is_empty() else "Lista",
 	]
+
+	var eq: Dictionary = d["equipo"]
+	var trs: Dictionary = eq["trabajadores"]
+	var lineas_eq: Array[String] = []
+	for def_t in SistemaEquipo.DEFINICIONES:
+		var tid: String = str(def_t["id"])
+		var tr: Dictionary = trs[tid]
+		var est_t: String = "Descansando" if int(tr["descanso_fin"]) > int(d["ultimo"]) else ("Energía %d/4" % int(tr["energia"]))
+		var feliz: String = " ★Feliz" if bool(tr["felicidad_alta"]) else ""
+		var pan_t: String = " [Pan 20m]" if bool(tr["pan_reservado"]) else ""
+		lineas_eq.append("%s (%s · $R %d): %s%s%s" % [str(def_t["nombre"]), str(def_t["oficio"]), int(def_t["jornal"]), est_t, pan_t, feliz])
+	if bool(eq.get("foto_club_tablon", false)):
+		lineas_eq.append("★ Foto del equipo del club colgada en el tablón de la casa.")
+	_lbl_equipo.text = "\n".join(lineas_eq)
+
+	var ag: Dictionary = d["agro"]
+	var p_sel: Dictionary = d["parcelas"][parcela_seleccionada_idx]
+	var id_ps: String = str(p_sel["id"])
+	var suelo_s: String = str(SistemaAgro.NOMBRES_SUELO.get(SistemaAgro.suelo_de_parcela(id_ps), "Franco"))
+	var rep_s: Dictionary = ag["repeticiones"].get(id_ps, {"cultivo": "", "seguidas": 0})
+	var aviso_s: String = "  ·  ⚠ 2 seguidas de %s (rotá o aplicá compost)" % str(rep_s["cultivo"]) if int(rep_s.get("seguidas", 0)) >= 2 else ""
+	_lbl_agro.text = "P%d Suelo: %s  ·  Compost: %d u%s\nColmenar: %s  ·  Semillas seleccionadas: %d (%s)%s" % [
+		parcela_seleccionada_idx + 1,
+		suelo_s,
+		int(ag["compost"]),
+		" [Aplicado en P%d]" % (parcela_seleccionada_idx + 1) if bool(ag["compost_parcelas"].get(id_ps, false)) else "",
+		"Activo (+1 girasol)" if bool(ag["colmenar"]) else "Sin instalar ($R 65)",
+		int(ag["semillas_seleccionadas"]),
+		"ACTIVA" if bool(ag["usar_seleccionada_proxima"]) else "en espera",
+		aviso_s,
+	]
+	_botones["compostera"].text = "Hacer +2 compost (2T)" if bool(ag["compostera"]) else "Compostera ($R 55)"
+	_botones["aplicar_compost"].text = "Compost en P%d" % (parcela_seleccionada_idx + 1)
+	_botones["colmenar"].disabled = bool(ag["colmenar"])
+	_botones["usar_sel"].text = "Desactivar sem. selec." if bool(ag["usar_seleccionada_proxima"]) else "Usar sem. seleccionada"
 
 
 func _ejecutar(ok: bool, msg_ok: String, msg_err: String) -> void:

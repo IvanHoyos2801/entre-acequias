@@ -87,6 +87,20 @@ def main():
             assert not r_bad['ok']
             r_log = post_d2({'token':'','request_id':'http_log_ok','expected_revision':-1,'action':'iniciar_sesion','args':{'usuario':'chacra_sur','clave':'mate2026'}})
             assert r_log['ok'] and r_log['token'].startswith('tok_')
+            # Verificar Remate y Contratista por HTTP+SQLite (v2.0.0) usando cuenta nueva chacra_sur (resto comisión = 0)
+            r_rem = post_d2({'token':r_log['token'],'request_id':'http_rem_1','expected_revision':-1,'action':'publicar_remate','args':{'animal_id':'cabra_http','base':40,'flete':4}})
+            assert r_rem['ok']
+            r_of = post_d2({'token':'tok_espiga','request_id':'http_of_1','expected_revision':-1,'action':'ofertar_remate','args':{'remate_id':r_rem['remate_id'],'monto':52}})
+            assert r_of['ok']
+            r_cer = post_d2({'token':r_log['token'],'request_id':'http_cer_1','expected_revision':-1,'action':'cerrar_remate','args':{'remate_id':r_rem['remate_id']}})
+            assert r_cer['ok'] and r_cer['pago_ganador'] == 56 and r_cer['neto_vendedor'] == 50
+            r_co = post_d2({'token':'tok_espiga','request_id':'http_co_1','expected_revision':-1,'action':'ofrecer_contratista','args':{'precio':12}})
+            assert r_co['ok']
+            r_cr1 = post_d2({'token':'tok_vuelta','request_id':'http_cr_1','expected_revision':-1,'action':'reservar_contratista','args':{'servicio_id':r_co['servicio_id']}})
+            r_cr2 = post_d2({'token':'tok_sauzal','request_id':'http_cr_2','expected_revision':-1,'action':'reservar_contratista','args':{'servicio_id':r_co['servicio_id']}})
+            assert r_cr1['ok'] and not r_cr2['ok']
+            r_ce = post_d2({'token':'tok_espiga','request_id':'http_ce_1','expected_revision':-1,'action':'entregar_contratista','args':{'servicio_id':r_co['servicio_id']}})
+            assert r_ce['ok'] and r_ce['pagado'] == 12
         finally:
             srv.shutdown()
             srv.server_close()
@@ -126,10 +140,13 @@ def main():
         shutil.copy(root/'tests/prueba_v17.gd',game)
         shutil.copy(root/'tests/prueba_v18.gd',game)
         shutil.copy(root/'tests/prueba_v19.gd',game)
+        shutil.copy(root/'tests/prueba_v20_equipo.gd',game)
+        shutil.copy(root/'tests/prueba_v20_agro.gd',game)
+        shutil.copy(root/'tests/prueba_v20_d2_avanzado.gd',game)
         config=game/'project.godot'
         config.write_text(re.sub('config/name="[^"]+"','config/name="EA-test-'+d.name+'"',config.read_text(encoding='utf8')),encoding='utf8')
         env=dict(os.environ,EA_PRUEBA='1',HOME=temp,XDG_DATA_HOME=temp,XDG_CONFIG_HOME=temp,XDG_CACHE_HOME=temp,APPDATA=temp,LOCALAPPDATA=temp)
-        for args,marker in [(['--import'],''),(['--quit-after','3'],''),(['--quit-after','20','-s','prueba.gd'],'PRUEBA OK'),(['--quit-after','20','-s','prueba_disco.gd'],'DISCO OK'),(['--quit-after','20','-s','regresion.gd'],'REGRESION OK'),(['--quit-after','20','-s','prueba_grilla.gd'],'GRILLA OK'),(['--quit-after','20','-s','prueba_camara.gd'],'CAMARA OK'),(['--quit-after','20','-s','prueba_catalogo.gd'],'CATALOGO OK'),(['--quit-after','20','-s','prueba_guardado.gd'],'GUARDADO OK'),(['--quit-after','20','-s','prueba_produccion.gd'],'PRODUCCION OK'),(['--quit-after','20','-s','prueba_mvp.gd'],'MVP OK'),(['--quit-after','20','-s','prueba_ampliacion.gd'],'AMPLIACION OK'),(['--quit-after','20','-s','prueba_conectado.gd'],'CONECTADO OK'),(['--quit-after','20','-s','prueba_menu_y_sprites.gd'],'VISUAL_MENU OK'),(['--quit-after','20','-s','prueba_v04.gd'],'EXPANSION OK'),(['--quit-after','20','-s','prueba_v05.gd'],'REGIONAL_V05 OK'),(['--quit-after','20','-s','prueba_v10.gd'],'RELEASE_V10 OK'),(['--quit-after','20','-s','prueba_v11.gd'],'EVENTOS_V11 OK'),(['--quit-after','20','-s','prueba_v12.gd'],'PULIDO_V12 OK'),(['--quit-after','20','-s','prueba_v13.gd'],'ARTE_HITO6_V13 OK'),(['--quit-after','20','-s','prueba_v14.gd'],'GUIA_RESPALDO_V14 OK'),(['--quit-after','20','-s','prueba_v15.gd'],'LOGROS_RELEASE_V15 OK'),(['--quit-after','20','-s','prueba_v16.gd'],'AMBIENTE_TOAST_V16 OK'),(['--quit-after','20','-s','prueba_v17.gd'],'JUICE_WEB_V17 OK'),(['--quit-after','20','-s','prueba_v18.gd'],'MAPA_VISUAL_MACOS_V18 OK'),(['--quit-after','20','-s','prueba_v19.gd'],'PLANIFICADOR_FAUNA_V19 OK')]:
+        for args,marker in [(['--import'],''),(['--quit-after','3'],''),(['--quit-after','20','-s','prueba.gd'],'PRUEBA OK'),(['--quit-after','20','-s','prueba_disco.gd'],'DISCO OK'),(['--quit-after','20','-s','regresion.gd'],'REGRESION OK'),(['--quit-after','20','-s','prueba_grilla.gd'],'GRILLA OK'),(['--quit-after','20','-s','prueba_camara.gd'],'CAMARA OK'),(['--quit-after','20','-s','prueba_catalogo.gd'],'CATALOGO OK'),(['--quit-after','20','-s','prueba_guardado.gd'],'GUARDADO OK'),(['--quit-after','20','-s','prueba_produccion.gd'],'PRODUCCION OK'),(['--quit-after','20','-s','prueba_mvp.gd'],'MVP OK'),(['--quit-after','20','-s','prueba_ampliacion.gd'],'AMPLIACION OK'),(['--quit-after','20','-s','prueba_conectado.gd'],'CONECTADO OK'),(['--quit-after','20','-s','prueba_menu_y_sprites.gd'],'VISUAL_MENU OK'),(['--quit-after','20','-s','prueba_v04.gd'],'EXPANSION OK'),(['--quit-after','20','-s','prueba_v05.gd'],'REGIONAL_V05 OK'),(['--quit-after','20','-s','prueba_v10.gd'],'RELEASE_V10 OK'),(['--quit-after','20','-s','prueba_v11.gd'],'EVENTOS_V11 OK'),(['--quit-after','20','-s','prueba_v12.gd'],'PULIDO_V12 OK'),(['--quit-after','20','-s','prueba_v13.gd'],'ARTE_HITO6_V13 OK'),(['--quit-after','20','-s','prueba_v14.gd'],'GUIA_RESPALDO_V14 OK'),(['--quit-after','20','-s','prueba_v15.gd'],'LOGROS_RELEASE_V15 OK'),(['--quit-after','20','-s','prueba_v16.gd'],'AMBIENTE_TOAST_V16 OK'),(['--quit-after','20','-s','prueba_v17.gd'],'JUICE_WEB_V17 OK'),(['--quit-after','20','-s','prueba_v18.gd'],'MAPA_VISUAL_MACOS_V18 OK'),(['--quit-after','20','-s','prueba_v19.gd'],'PLANIFICADOR_FAUNA_V19 OK'),(['--quit-after','20','-s','prueba_v20_equipo.gd'],'EQUIPO_V20 OK'),(['--quit-after','20','-s','prueba_v20_agro.gd'],'AGRO_V20 OK'),(['--quit-after','20','-s','prueba_v20_d2_avanzado.gd'],'D2_AVANZADO_V20 OK')]:
             run([engine,'--headless',*args],game,marker,env)
             print(marker or args[0]+' OK')
 if __name__=='__main__':main()

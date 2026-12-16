@@ -23,6 +23,8 @@ var _lbl_bolsa: Label
 var _lbl_fletes: Label
 var _lbl_coop: Label
 var _lbl_social: Label
+var _lbl_remate: Label
+var _lbl_sede: Label
 var _lbl_log: Label
 var _btn_modo: Button
 var _btn_sync: Button
@@ -31,6 +33,10 @@ var _fila_auth: HBoxContainer
 var _input_usuario: LineEdit
 var _input_clave: LineEdit
 var _coop_demo_id: String = ""
+var _remate_demo_id: String = ""
+var _sede_coop_id: String = ""
+var _prop_gasto_id: String = ""
+var _serv_cont_id: String = ""
 
 
 func _ready() -> void:
@@ -128,6 +134,8 @@ func _ready() -> void:
 	_tab_bolsa(tabs)
 	_tab_fletes(tabs)
 	_tab_coop(tabs)
+	_tab_remate(tabs)
+	_tab_sede_contratistas(tabs)
 	_tab_social(tabs)
 
 	_lbl_log = Label.new()
@@ -270,6 +278,103 @@ func _tab_coop(tabs: TabContainer) -> void:
 	h.add_child(b1)
 
 
+func _tab_remate(tabs: TabContainer) -> void:
+	var box := VBoxContainer.new()
+	box.name = "Remate"
+	box.add_theme_constant_override("separation", 6)
+	tabs.add_child(box)
+	_lbl_remate = _etiqueta()
+	box.add_child(_lbl_remate)
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 6)
+	box.add_child(h)
+	var b1 := _boton("Publicar cabra ($R 40)", 160.0)
+	b1.pressed.connect(func() -> void:
+		var r := _enviar("tok_vuelta", "publicar_remate", {"animal_id": "cabra_jarilla_%d" % (_req_seq + 1), "especie": "Cabra criolla", "base": 40, "flete": 4})
+		if bool(r.get("ok", false)):
+			_remate_demo_id = str(r["remate_id"])
+		_informar(r, "Remate abierto en Puesto La Jarilla (base $R 40 · 24 h · flete $R 4).")
+	)
+	var b2 := _boton("El Sauzal oferta $R 45", 160.0)
+	b2.pressed.connect(func() -> void:
+		var r := _enviar("tok_sauzal", "ofertar_remate", {"remate_id": _remate_demo_id, "monto": 45})
+		_informar(r, "El Sauzal ofertó $R 45 (+$R 4 flete reservados).")
+	)
+	var b3 := _boton("La Espiga oferta $R 52", 160.0)
+	b3.pressed.connect(func() -> void:
+		var r := _enviar("tok_espiga", "ofertar_remate", {"remate_id": _remate_demo_id, "monto": 52})
+		_informar(r, "La Espiga ofertó $R 52 (reserva anterior liberada).")
+	)
+	var b4 := _boton("Cerrar y liquidar", 140.0)
+	b4.pressed.connect(func() -> void:
+		var r := _enviar("tok_vuelta", "cerrar_remate", {"remate_id": _remate_demo_id})
+		var res_r: Dictionary = r.get("resultado", {})
+		_informar(r, "Remate cerrado: ganador %s pagó $R %d · vendedor recibió $R %d." % [str(res_r.get("ganador", "-")), int(res_r.get("pago_ganador", 0)), int(res_r.get("neto_vendedor", 0))])
+	)
+	for b in [b1, b2, b3, b4]:
+		h.add_child(b)
+
+
+func _tab_sede_contratistas(tabs: TabContainer) -> void:
+	var box := VBoxContainer.new()
+	box.name = "Sede y Fletes"
+	box.add_theme_constant_override("separation", 6)
+	tabs.add_child(box)
+	_lbl_sede = _etiqueta()
+	box.add_child(_lbl_sede)
+	var g := GridContainer.new()
+	g.columns = 3
+	g.add_theme_constant_override("h_separation", 6)
+	g.add_theme_constant_override("v_separation", 6)
+	box.add_child(g)
+	var b_sede := _boton("Abrir Sede La Unión", 160.0)
+	b_sede.pressed.connect(func() -> void:
+		var c := _enviar("tok_vuelta", "crear_cooperativa", {"nombre": "La Unión de los Sauces", "meta": 10, "producto": "harina", "precio": 101, "tarifa_flete": 12, "caja": 30})
+		if bool(c.get("ok", false)):
+			_sede_coop_id = str(c["coop_id"])
+			_enviar("tok_sauzal", "unirse_cooperativa", {"coop_id": _sede_coop_id})
+			_enviar("tok_espiga", "unirse_cooperativa", {"coop_id": _sede_coop_id})
+			_enviar("tok_vuelta", "asignar_rol_cooperativa", {"coop_id": _sede_coop_id, "objetivo": "el_sauzal", "rol": "tesoreria"})
+		_informar(c, "Sede La Unión lista (La Vuelta: Presidencia · El Sauzal: Tesorería).")
+	)
+	var b_prop := _boton("Proponer gasto $R 12", 160.0)
+	b_prop.pressed.connect(func() -> void:
+		var r := _enviar("tok_vuelta", "proponer_gasto_cooperativa", {"coop_id": _sede_coop_id, "concepto": "Flete El Hornero", "monto": 12, "proveedor": "la_espiga"})
+		if bool(r.get("ok", false)):
+			_prop_gasto_id = str(r["propuesta_id"])
+		_informar(r, "Gasto propuesto ($R 12 a La Espiga). Requiere 2ª firma de Tesorería.")
+	)
+	var b_aprob := _boton("Aprobar (Tesorería)", 160.0)
+	b_aprob.pressed.connect(func() -> void:
+		var r := _enviar("tok_sauzal", "aprobar_gasto_cooperativa", {"coop_id": _sede_coop_id, "propuesta_id": _prop_gasto_id})
+		_informar(r, "Doble aprobación OK: $R 12 pagados desde caja común.")
+	)
+	var b_bal := _boton("Obra balanza (2T+$R 5)", 160.0)
+	b_bal.pressed.connect(func() -> void:
+		var r := _enviar("tok_vuelta", "aportar_obra_cooperativa", {"coop_id": _sede_coop_id, "tablas": 2, "pesos": 5})
+		_informar(r, "Aporte registrado en la reparación de la balanza del galpón.")
+	)
+	var b_of := _boton("Fletes El Hornero ($R 12)", 160.0)
+	b_of.pressed.connect(func() -> void:
+		var r := _enviar("tok_espiga", "ofrecer_contratista", {"ruta": "La Barda -> Los Álamos", "precio": 12})
+		if bool(r.get("ok", false)):
+			_serv_cont_id = str(r["servicio_id"])
+		_informar(r, "Contratista Fletes El Hornero publicado ($R 12 · 8 cajones).")
+	)
+	var b_res := _boton("Reservar y entregar", 160.0)
+	b_res.pressed.connect(func() -> void:
+		var r1 := _enviar("tok_vuelta", "reservar_contratista", {"servicio_id": _serv_cont_id})
+		if bool(r1.get("ok", false)):
+			_enviar("tok_espiga", "iniciar_viaje_contratista", {"servicio_id": _serv_cont_id})
+			var r2 := _enviar("tok_espiga", "entregar_contratista", {"servicio_id": _serv_cont_id})
+			_informar(r2, "Flete El Hornero cumplido: $R 12 pagados sin comisión de Bolsa.")
+		else:
+			_informar(r1, "")
+	)
+	for b in [b_sede, b_prop, b_aprob, b_bal, b_of, b_res]:
+		g.add_child(b)
+
+
 func _tab_social(tabs: TabContainer) -> void:
 	var box := VBoxContainer.new()
 	box.name = "Visitas y Feria"
@@ -368,6 +473,22 @@ func refrescar() -> void:
 		servicio.stock_en_plaza("la_vuelta", "puerto_sauzal", "harina"),
 	]
 	_lbl_coop.text = "Cooperativas activas: %d  ·  Reparto por mayores restos (5/3/2 por $R 101 → 51/30/20)." % servicio.cooperativas.size()
+	if _lbl_remate:
+		if not _remate_demo_id.is_empty() and servicio.remates.has(_remate_demo_id):
+			var rm: Dictionary = servicio.remates[_remate_demo_id]
+			_lbl_remate.text = "Remate %s (%s)  ·  Base $R %d  ·  Postura: $R %d (%s)  ·  Estado: %s" % [
+				_remate_demo_id,
+				str(rm["especie"]),
+				int(rm["base"]),
+				int(rm["oferta_actual"]),
+				str(rm["postor_actual"]) if not str(rm["postor_actual"]).is_empty() else "sin ofertas",
+				"CERRADO" if bool(rm["cerrado"]) else "ABIERTO (+2m anti-sniping)",
+			]
+		else:
+			_lbl_remate.text = "Remate de hacienda · Puesto La Jarilla (GDD §27): publicá una cabra, pujá con flete $R 4 y liquidá con comisión 5%."
+	if _lbl_sede:
+		var caja_txt: String = "$R %d" % int(servicio.cooperativas[_sede_coop_id]["caja"]) if (not _sede_coop_id.is_empty() and servicio.cooperativas.has(_sede_coop_id)) else "sin abrir"
+		_lbl_sede.text = "Sede La Unión (Caja común: %s · doble aprobación)  ·  Contratistas publicados: %d (Fletes El Hornero)." % [caja_txt, servicio.contratistas.size()]
 	var fc: Dictionary = servicio.feria["cuentas"]["la_vuelta"]
 	_lbl_social.text = "Feria aislada · Presupuesto Copa: $R %d  ·  Puntos: %d  ·  Las visitas nunca alteran edificios ni muestran saldos." % [
 		int(fc["presupuesto_copa"]),

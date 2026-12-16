@@ -490,10 +490,10 @@ func _construir_interfaz() -> void:
 	panel_taller.anchor_top = 0.5
 	panel_taller.anchor_right = 0.5
 	panel_taller.anchor_bottom = 0.5
-	panel_taller.offset_left = -410.0
-	panel_taller.offset_top = -175.0
-	panel_taller.offset_right = 410.0
-	panel_taller.offset_bottom = 145.0
+	panel_taller.offset_left = -425.0
+	panel_taller.offset_top = -205.0
+	panel_taller.offset_right = 425.0
+	panel_taller.offset_bottom = 128.0
 	panel_taller.visible = false
 	panel_taller.comando_ejecutado.connect(func() -> void:
 		error = not guardar()
@@ -513,10 +513,10 @@ func _construir_interfaz() -> void:
 	panel_conectado.anchor_top = 0.5
 	panel_conectado.anchor_right = 0.5
 	panel_conectado.anchor_bottom = 0.5
-	panel_conectado.offset_left = -410.0
-	panel_conectado.offset_top = -175.0
-	panel_conectado.offset_right = 410.0
-	panel_conectado.offset_bottom = 145.0
+	panel_conectado.offset_left = -430.0
+	panel_conectado.offset_top = -205.0
+	panel_conectado.offset_right = 430.0
+	panel_conectado.offset_bottom = 128.0
 	panel_conectado.visible = false
 	panel_conectado.cerrar_solicitado.connect(func() -> void: alternar_panel_conectado(false))
 	hud.add_child(panel_conectado)
@@ -1642,7 +1642,20 @@ func _actualizar_ficha_seleccion() -> void:
 	var rec_info: Dictionary = modelo.catalogo.obtener("recipes", rec_id)
 	var cult_info: Dictionary = modelo.catalogo.obtener("crops", str(prev["cultivo"]))
 
-	var texto_bono := " (+1 rotación)" if bool(prev["bono_rotacion"]) else ""
+	var extras_agro: Array[String] = []
+	if bool(prev.get("bono_rotacion", false)):
+		extras_agro.append("+1 rotación")
+	if bool(prev.get("bono_polinizacion", false)):
+		extras_agro.append("+1 colmenar")
+	if bool(prev.get("usa_seleccionada", false)):
+		extras_agro.append("+1 selec.")
+	if bool(prev.get("ahorro_lluvia", false)):
+		extras_agro.append("-1 lluvia")
+	if bool(prev.get("ahorro_compost", false)):
+		extras_agro.append("-1 compost")
+	if bool(prev.get("aviso_salud", false)):
+		extras_agro.append("⚠ salud: sin bonos")
+	var texto_bono := (" (" + ", ".join(extras_agro) + ")") if not extras_agro.is_empty() else ""
 	var texto_sem := "recuperación gratis" if bool(prev["es_recuperacion"]) else (
 		"usa %d propia" % int(prev["semillas_req"]) if int(prev["semillas_a_comprar"]) == 0 else "compra %d ($R %d)" % [int(prev["semillas_a_comprar"]), int(prev["costo_compra"])]
 	)
@@ -1705,7 +1718,7 @@ func _actualizar_ficha_seleccion() -> void:
 				ficha_seleccion.text = "Molino  ·  Libre · Harina (4 trigos, 10 min) o Aceite (4 girasoles, 20 min)."
 			barra_parcela.visible = false
 		"casa":
-			ficha_seleccion.text = "Casa  ·  Hogar de La Vuelta."
+			ficha_seleccion.text = "Casa  ·  Hogar de %s · Tablón de equipo (Malena, Ramiro, Nadia) en Taller [T]." % str(d.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO))
 			barra_parcela.visible = false
 		"galpon":
 			ficha_seleccion.text = "Galpón  ·  %d/%d lugares comprometidos." % [modelo.espacio(), modelo.capacidad]
@@ -1937,6 +1950,8 @@ func actualizar() -> void:
 			"agua_max": modelo.agua_max_actual(),
 			"nombre_chacra": str(d.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO)),
 			"libreta_fauna": d.get("libreta_fauna", {}),
+			"agro_compostera": bool(d["agro"]["compostera"]),
+			"agro_colmenar": bool(d["agro"]["colmenar"]),
 		})
 
 	if panel_taller and panel_taller.visible:

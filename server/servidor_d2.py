@@ -41,6 +41,8 @@ class EstadoServidorD2:
         self.usuarios: dict[str, dict[str, Any]] = {}
         self.comprobantes: dict[str, dict[str, Any]] = {}
         self.publicaciones: dict[str, dict[str, Any]] = {}
+        self.remates: dict[str, dict[str, Any]] = {}
+        self.contratistas: dict[str, dict[str, Any]] = {}
 
         if db_path:
             self._init_db()
@@ -76,6 +78,8 @@ class EstadoServidorD2:
             self.usuarios = snap.get("usuarios", {})
             self.comprobantes = snap["comprobantes"]
             self.publicaciones = snap["publicaciones"]
+            self.remates = snap.get("remates", {})
+            self.contratistas = snap.get("contratistas", {})
             return True
 
     def _guardar_db(self) -> None:
@@ -89,6 +93,8 @@ class EstadoServidorD2:
                 "usuarios": self.usuarios,
                 "comprobantes": self.comprobantes,
                 "publicaciones": self.publicaciones,
+                "remates": self.remates,
+                "contratistas": self.contratistas,
             },
             ensure_ascii=False,
         )
@@ -177,7 +183,13 @@ class EstadoServidorD2:
 
             res: dict[str, Any]
             if accion == "estado":
-                res = {"ok": True, "cuenta": dict(cuenta), "publicaciones": list(self.publicaciones.values())}
+                res = {
+                    "ok": True,
+                    "cuenta": dict(cuenta),
+                    "publicaciones": list(self.publicaciones.values()),
+                    "remates": list(self.remates.values()),
+                    "contratistas": list(self.contratistas.values()),
+                }
             elif accion == "publicar_venta":
                 plaza = str(args.get("plaza", "valle"))
                 prod = str(args.get("producto", ""))
@@ -231,6 +243,93 @@ class EstadoServidorD2:
                         if pub["pendiente"] == 0:
                             pub["activa"] = False
                         res = {"ok": True, "pub_id": pub["id"], "comprado": cant, "bruto": bruto, "comision": com, "resto_vendedor": resto}
+            elif accion == "publicar_remate":
+                animal_id = str(args.get("animal_id", "")).strip()
+                base = int(args.get("base", 40))
+                flete = max(0, int(args.get("flete", 4)))
+                if not animal_id or base <= 0:
+                    res = {"ok": False, "codigo": "REMATE_INVALIDO"}
+                else:
+                    self.seq += 1
+                    rid = f"rem_{self.seq:04d}"
+                    self.remates[rid] = {
+                        "id": rid, "animal_id": animal_id, "vendedor": cid,
+                        "especie": str(args.get("especie", "Cabra criolla")),
+                        "base": base, "flete": flete, "oferta_actual": 0, "postor": "", "cerrado": False,
+                    }
+                    res = {"ok": True, "remate_id": rid}
+            elif accion == "ofertar_remate":
+                rid = str(args.get("remate_id", ""))
+                monto = int(args.get("monto", 0))
+                rm = self.remates.get(rid)
+                if not rm or rm["cerrado"]:
+                    res = {"ok": False, "codigo": "REMATE_CERRADO"}
+                elif rm["vendedor"] == cid:
+                    res = {"ok": False, "codigo": "AUTO_OFERTA"}
+                else:
+                    minimo = rm["base"] if rm["oferta_actual"] == 0 else rm["oferta_actual"] + 1
+                    if monto < minimo or cuenta["pesos"] < monto + rm["flete"]:
+                        res = {"ok": False, "codigo": "OFERTA_INVALIDA"}
+                    else:
+                        rm["oferta_actual"] = monto
+                        rm["postor"] = cid
+                        res = {"ok": True, "remate_id": rid, "oferta_actual": monto, "postor": cid}
+            elif accion == "cerrar_remate":
+                rid = str(args.get("remate_id", ""))
+                rm = self.remates.get(rid)
+                if not rm:
+                    res = {"ok": False, "codigo": "NO_ENCONTRADO"}
+                elif rm["cerrado"]:
+                    res = {"ok": True, "remate_id": rid, "ya_cerrado": True}
+                else:
+                    rm["cerrado"] = True
+                    ganador = rm["postor"]
+                    oferta = int(rm["oferta_actual"])
+                    if ganador and oferta > 0:
+                        pago = oferta + int(rm["flete"])
+                        self.cuentas[ganador]["pesos"] -= pago
+                        vend = self.cuentas[rm["vendedor"]]
+                        com, resto = divmod(vend["comision_resto"] + oferta, 20)
+                        vend["pesos"] += oferta - com
+                        vend["comision_resto"] = resto
+                        res = {"ok": True, "remate_id": rid, "ganador": ganador, "pago_ganador": pago, "neto_vendedor": oferta - com, "comision": com}
+                    else:
+                        res = {"ok": True, "remate_id": rid, "ganador": "", "pago_ganador": 0}
+            elif accion == "ofrecer_contratista":
+                precio = int(args.get("precio", 12))
+                if precio <= 0:
+                    res = {"ok": False, "codigo": "SERVICIO_INVALIDO"}
+                else:
+                    self.seq += 1
+                    sid = f"cont_{self.seq:04d}"
+                    self.contratistas[sid] = {
+                        "id": sid, "proveedor": cid,
+                        "ruta": str(args.get("ruta", "La Barda -> Los Álamos")),
+                        "precio": precio, "estado": "ofrecido", "cliente": "",
+                    }
+                    res = {"ok": True, "servicio_id": sid}
+            elif accion == "reservar_contratista":
+                sid = str(args.get("servicio_id", ""))
+                serv = self.contratistas.get(sid)
+                if not serv or serv["estado"] != "ofrecido":
+                    res = {"ok": False, "codigo": "YA_RESERVADO"}
+                elif serv["proveedor"] == cid or cuenta["pesos"] < int(serv["precio"]):
+                    res = {"ok": False, "codigo": "RESERVA_INVALIDA"}
+                else:
+                    serv["estado"] = "reservado"
+                    serv["cliente"] = cid
+                    res = {"ok": True, "servicio_id": sid, "estado": "reservado"}
+            elif accion == "entregar_contratista":
+                sid = str(args.get("servicio_id", ""))
+                serv = self.contratistas.get(sid)
+                if not serv or serv["estado"] not in ("reservado", "en_viaje"):
+                    res = {"ok": False, "codigo": "ESTADO_INVALIDO"}
+                else:
+                    precio = int(serv["precio"])
+                    self.cuentas[serv["cliente"]]["pesos"] -= precio
+                    self.cuentas[serv["proveedor"]]["pesos"] += precio
+                    serv["estado"] = "devuelto"
+                    res = {"ok": True, "servicio_id": sid, "estado": "devuelto", "pagado": precio}
             else:
                 res = {"ok": False, "codigo": "ACCION_DESCONOCIDA"}
 

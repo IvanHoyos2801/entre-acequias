@@ -7,6 +7,9 @@ extends RefCounted
 
 const VENCIMIENTO_PUBLICACION_SEG: int = 172800 # 48 horas
 const MAX_SOCIOS_COOP: int = 12
+const DURACION_REMATE_SEG: int = 86400          # 24 horas (GDD §27)
+const VENTANA_EXTENSION_REMATE_SEG: int = 120   # 2 minutos finales (GDD §27)
+const MAX_EXTENSION_REMATE_SEG: int = 600       # +10 minutos máximo acumulado
 
 var reloj_servidor: int = 1000
 var _seq: int = 0
@@ -16,7 +19,9 @@ var tokens: Dictionary = {}         # token -> cuenta_id
 var comprobantes: Dictionary = {}   # request_id -> Dictionary (idempotencia)
 var publicaciones: Dictionary = {}  # pub_id -> Dictionary (Bolsa EA-023)
 var fletes: Dictionary = {}         # flete_id -> Dictionary (Fletes EA-024)
-var cooperativas: Dictionary = {}   # coop_id -> Dictionary (Cooperativas EA-025)
+var cooperativas: Dictionary = {}   # coop_id -> Dictionary (Cooperativas EA-025 + Sede §31-32)
+var remates: Dictionary = {}        # remate_id -> Dictionary (Remate hacienda §27)
+var contratistas: Dictionary = {}   # serv_id -> Dictionary (Contratistas rurales §33)
 var feria: Dictionary = {           # Feria/Copa aislada (EA-026)
 	"remitos_registrados": {},      # remito_id -> true
 	"cuentas": {},                  # cuenta_id -> {"presupuesto_copa": 100, "puntos": 0}
@@ -55,6 +60,7 @@ func registrar_cuenta(
 		"buzon": {},
 		"edificios": [{"id": "casa", "x": 1, "y": 0}, {"id": "molino", "x": 7, "y": 0}],
 		"bloqueados": {},
+		"hacienda": {},
 	}
 	tokens[token] = cuenta_id
 	feria["cuentas"][cuenta_id] = {"presupuesto_copa": 100, "puntos": 0}
@@ -90,6 +96,7 @@ func avanzar_reloj(t_nuevo: int) -> void:
 	reloj_servidor = maxi(reloj_servidor, t_nuevo)
 	_procesar_vencimientos_bolsa()
 	_procesar_llegadas_fletes()
+	_procesar_cierres_remates()
 
 
 func procesar_comando(
@@ -154,6 +161,30 @@ func procesar_comando(
 			res = _cmd_bloquear_cuenta(cuenta_id, args)
 		"registrar_remito_feria":
 			res = _cmd_registrar_remito_feria(cuenta_id, args)
+		"publicar_remate":
+			res = _cmd_publicar_remate(cuenta_id, args)
+		"ofertar_remate":
+			res = _cmd_ofertar_remate(cuenta_id, args)
+		"cerrar_remate":
+			res = _cmd_cerrar_remate(cuenta_id, args)
+		"asignar_rol_cooperativa":
+			res = _cmd_asignar_rol_cooperativa(cuenta_id, args)
+		"donar_caja_cooperativa":
+			res = _cmd_donar_caja_cooperativa(cuenta_id, args)
+		"proponer_gasto_cooperativa":
+			res = _cmd_proponer_gasto_cooperativa(cuenta_id, args)
+		"aprobar_gasto_cooperativa":
+			res = _cmd_aprobar_gasto_cooperativa(cuenta_id, args)
+		"aportar_obra_cooperativa":
+			res = _cmd_aportar_obra_cooperativa(cuenta_id, args)
+		"ofrecer_contratista":
+			res = _cmd_ofrecer_contratista(cuenta_id, args)
+		"reservar_contratista":
+			res = _cmd_reservar_contratista(cuenta_id, args)
+		"iniciar_viaje_contratista":
+			res = _cmd_iniciar_viaje_contratista(cuenta_id, args)
+		"entregar_contratista":
+			res = _cmd_entregar_contratista(cuenta_id, args)
 		_:
 			res = {"ok": false, "codigo": "ACCION_DESCONOCIDA", "mensaje": "Acción no soportada."}
 
@@ -482,12 +513,16 @@ func _cmd_crear_cooperativa(cuenta_id: String, args: Dictionary) -> Dictionary:
 		"id": coop_id,
 		"nombre": nombre,
 		"socios": {cuenta_id: true},
+		"roles": {cuenta_id: "presidencia"},
 		"meta": meta,
 		"producto": producto,
 		"precio": precio,
 		"tarifa_flete": tarifa_flete,
 		"caja": caja,
 		"aportes": [], # [{"cuenta": id, "cantidad": n, "primera_entrega": t}] ordenado por primera entrega
+		"propuestas_gasto": {},
+		"libro_caja": [],
+		"obra_balanza": {"tablas_req": 12, "pesos_req": 30, "tablas": 0, "pesos": 0, "completada": false},
 		"liquidada": false,
 		"resultado": {},
 	}
@@ -502,6 +537,7 @@ func _cmd_unirse_cooperativa(cuenta_id: String, args: Dictionary) -> Dictionary:
 	if (coop["socios"] as Dictionary).size() >= MAX_SOCIOS_COOP:
 		return {"ok": false, "codigo": "COOP_LLENA", "mensaje": "Límite de 12 socios alcanzado."}
 	coop["socios"][cuenta_id] = true
+	coop["roles"][cuenta_id] = "socio"
 	return {"ok": true, "coop_id": coop_id}
 
 
@@ -668,3 +704,365 @@ func _cmd_registrar_remito_feria(cuenta_id: String, args: Dictionary) -> Diction
 		"puntos_totales": int(ficha["puntos"]),
 		"presupuesto_copa_restante": int(ficha["presupuesto_copa"]),
 	}
+
+
+# --- Tanda D · Remate de hacienda de Puesto La Jarilla (GDD §27) ---
+
+func _cmd_publicar_remate(cuenta_id: String, args: Dictionary) -> Dictionary:
+	var animal_id: String = str(args.get("animal_id", ""))
+	var especie: String = str(args.get("especie", "Cabra criolla"))
+	var raza: String = str(args.get("raza", "Criolla patagónica"))
+	var base: int = int(args.get("base", 40))
+	var flete: int = maxi(0, int(args.get("flete", 4)))
+	var duracion: int = maxi(60, int(args.get("duracion_seg", DURACION_REMATE_SEG)))
+	var ocupado: bool = bool(args.get("ocupado_o_cria", false))
+	if animal_id.is_empty() or base <= 0:
+		return {"ok": false, "codigo": "REMATE_INVALIDO", "mensaje": "Indicá animal y base positiva."}
+	if ocupado:
+		return {"ok": false, "codigo": "ANIMAL_OCUPADO", "mensaje": "Solo se admiten animales sin trabajo ni cría en curso."}
+	for rid in remates:
+		var rm: Dictionary = remates[rid]
+		if not bool(rm["cerrado"]) and str(rm["animal_id"]) == animal_id:
+			return {"ok": false, "codigo": "YA_EN_REMATE", "mensaje": "Ese animal ya está en un remate abierto."}
+	_seq += 1
+	var remate_id: String = "rem_%04d" % _seq
+	remates[remate_id] = {
+		"id": remate_id,
+		"animal_id": animal_id,
+		"especie": especie,
+		"raza": raza,
+		"vendedor": cuenta_id,
+		"base": base,
+		"flete": flete,
+		"oferta_actual": 0,
+		"postor_actual": "",
+		"creado_en": reloj_servidor,
+		"cierre_original": reloj_servidor + duracion,
+		"cierre_en": reloj_servidor + duracion,
+		"extension_acum": 0,
+		"cerrado": false,
+		"resultado": {},
+	}
+	return {"ok": true, "remate_id": remate_id, "cierre_en": reloj_servidor + duracion}
+
+
+func _cmd_ofertar_remate(postor_id: String, args: Dictionary) -> Dictionary:
+	var remate_id: String = str(args.get("remate_id", ""))
+	var monto: int = int(args.get("monto", 0))
+	if not remates.has(remate_id):
+		return {"ok": false, "codigo": "NO_ENCONTRADO", "mensaje": "Remate inexistente."}
+	var rm: Dictionary = remates[remate_id]
+	if bool(rm["cerrado"]) or reloj_servidor >= int(rm["cierre_en"]):
+		return {"ok": false, "codigo": "REMATE_CERRADO", "mensaje": "El remate ya cerró."}
+	if str(rm["vendedor"]) == postor_id:
+		return {"ok": false, "codigo": "AUTO_OFERTA", "mensaje": "El dueño del animal no puede ofertar en su propio remate."}
+	var oferta_prev: int = int(rm["oferta_actual"])
+	var minimo: int = int(rm["base"]) if oferta_prev == 0 else (oferta_prev + 1)
+	if monto < minimo:
+		return {"ok": false, "codigo": "OFERTA_BAJA", "mensaje": "La postura mínima es $R %d." % minimo}
+	var flete: int = int(rm["flete"])
+	var reserva_req: int = monto + flete
+	if saldo_disponible(postor_id) < reserva_req:
+		return {"ok": false, "codigo": "SALDO_INSUFICIENTE", "mensaje": "Necesitás $R %d libres (postura + flete)." % reserva_req}
+
+	# Liberar reserva del postor anterior superado
+	var anterior: String = str(rm["postor_actual"])
+	if not anterior.is_empty() and cuentas.has(anterior):
+		cuentas[anterior]["reservado"] = maxi(0, int(cuentas[anterior]["reservado"]) - (oferta_prev + flete))
+
+	cuentas[postor_id]["reservado"] = int(cuentas[postor_id]["reservado"]) + reserva_req
+	rm["oferta_actual"] = monto
+	rm["postor_actual"] = postor_id
+
+	# Extensión anti-sniping (GDD §27): si falta <= 2 min, extender hasta +2 min (máx +10 min acumulados)
+	var extendido: bool = false
+	var restante: int = int(rm["cierre_en"]) - reloj_servidor
+	if restante <= VENTANA_EXTENSION_REMATE_SEG and int(rm["extension_acum"]) < MAX_EXTENSION_REMATE_SEG:
+		var nuevo_cierre: int = mini(reloj_servidor + VENTANA_EXTENSION_REMATE_SEG, int(rm["cierre_original"]) + MAX_EXTENSION_REMATE_SEG)
+		if nuevo_cierre > int(rm["cierre_en"]):
+			rm["extension_acum"] = nuevo_cierre - int(rm["cierre_original"])
+			rm["cierre_en"] = nuevo_cierre
+			extendido = true
+
+	return {
+		"ok": true,
+		"remate_id": remate_id,
+		"oferta_actual": monto,
+		"postor": postor_id,
+		"reservado": reserva_req,
+		"cierre_en": int(rm["cierre_en"]),
+		"extendido": extendido,
+	}
+
+
+func _cmd_cerrar_remate(_cuenta_id: String, args: Dictionary) -> Dictionary:
+	var remate_id: String = str(args.get("remate_id", ""))
+	if not remates.has(remate_id):
+		return {"ok": false, "codigo": "NO_ENCONTRADO", "mensaje": "Remate inexistente."}
+	var rm: Dictionary = remates[remate_id]
+	if bool(rm["cerrado"]):
+		return {"ok": true, "remate_id": remate_id, "ya_cerrado": true, "resultado": rm["resultado"]}
+	return _liquidar_remate_unico(rm)
+
+
+func _procesar_cierres_remates() -> void:
+	for rid in remates:
+		var rm: Dictionary = remates[rid]
+		if not bool(rm["cerrado"]) and reloj_servidor >= int(rm["cierre_en"]):
+			_liquidar_remate_unico(rm)
+
+
+func _liquidar_remate_unico(rm: Dictionary) -> Dictionary:
+	rm["cerrado"] = true
+	var ganador: String = str(rm["postor_actual"])
+	var vendedor: String = str(rm["vendedor"])
+	var oferta: int = int(rm["oferta_actual"])
+	var flete: int = int(rm["flete"])
+	if ganador.is_empty() or oferta <= 0:
+		rm["resultado"] = {"vendido": false, "ganador": "", "pago_ganador": 0, "neto_vendedor": 0, "comision": 0}
+		return {"ok": true, "remate_id": rm["id"], "resultado": rm["resultado"]}
+
+	var pago_total: int = oferta + flete
+	cuentas[ganador]["reservado"] = maxi(0, int(cuentas[ganador]["reservado"]) - pago_total)
+	cuentas[ganador]["pesos"] = int(cuentas[ganador]["pesos"]) - pago_total
+	cuentas[ganador]["revision"] = int(cuentas[ganador]["revision"]) + 1
+	cuentas[ganador]["hacienda"][str(rm["animal_id"])] = {
+		"animal_id": str(rm["animal_id"]),
+		"especie": str(rm["especie"]),
+		"raza": str(rm["raza"]),
+		"origen": vendedor,
+		"precio_compra": oferta,
+	}
+
+	# Comisión 5% acumulada en el vendedor (GDD §26 y §27: base 52 sin resto -> com=2, resto=12, neto=50)
+	var vend: Dictionary = cuentas[vendedor]
+	var suma_com: int = int(vend["comision_resto"]) + oferta
+	var comision: int = int(floor(float(suma_com) / 20.0))
+	var resto_nuevo: int = suma_com % 20
+	var neto_vend: int = oferta - comision
+	vend["comision_resto"] = resto_nuevo
+	vend["pesos"] = int(vend["pesos"]) + neto_vend
+	vend["revision"] = int(vend["revision"]) + 1
+
+	rm["resultado"] = {
+		"vendido": true,
+		"ganador": ganador,
+		"animal_id": str(rm["animal_id"]),
+		"oferta": oferta,
+		"flete": flete,
+		"pago_ganador": pago_total,
+		"comision": comision,
+		"neto_vendedor": neto_vend,
+	}
+	return {"ok": true, "remate_id": rm["id"], "resultado": rm["resultado"]}
+
+
+# --- Tanda D · Sede de Cooperativa y Doble Aprobación (GDD §31-32) ---
+
+func _cmd_asignar_rol_cooperativa(cuenta_id: String, args: Dictionary) -> Dictionary:
+	var coop_id: String = str(args.get("coop_id", ""))
+	var objetivo: String = str(args.get("objetivo", ""))
+	var rol: String = str(args.get("rol", "socio"))
+	if not cooperativas.has(coop_id) or not ["presidencia", "tesoreria", "coordinacion", "socio"].has(rol):
+		return {"ok": false, "codigo": "ROL_INVALIDO", "mensaje": "Cooperativa o rol inválido."}
+	var coop: Dictionary = cooperativas[coop_id]
+	if str(coop["roles"].get(cuenta_id, "")) != "presidencia":
+		return {"ok": false, "codigo": "SOLO_PRESIDENCIA", "mensaje": "Solo la presidencia puede asignar roles."}
+	if not bool(coop["socios"].get(objetivo, false)):
+		return {"ok": false, "codigo": "NO_ES_SOCIO", "mensaje": "La cuenta objetivo no es socia activa."}
+	coop["roles"][objetivo] = rol
+	return {"ok": true, "coop_id": coop_id, "objetivo": objetivo, "rol": rol}
+
+
+func _cmd_donar_caja_cooperativa(cuenta_id: String, args: Dictionary) -> Dictionary:
+	var coop_id: String = str(args.get("coop_id", ""))
+	var monto: int = int(args.get("monto", 0))
+	if not cooperativas.has(coop_id) or monto <= 0:
+		return {"ok": false, "codigo": "DONACION_INVALIDA", "mensaje": "Indicá cooperativa y monto positivo."}
+	var coop: Dictionary = cooperativas[coop_id]
+	if not bool(coop["socios"].get(cuenta_id, false)):
+		return {"ok": false, "codigo": "NO_ES_SOCIO", "mensaje": "Debés ser socio activo."}
+	if saldo_disponible(cuenta_id) < monto:
+		return {"ok": false, "codigo": "SALDO_INSUFICIENTE", "mensaje": "Saldo disponible insuficiente."}
+	cuentas[cuenta_id]["pesos"] = int(cuentas[cuenta_id]["pesos"]) - monto
+	coop["caja"] = int(coop["caja"]) + monto
+	(coop["libro_caja"] as Array).append({"tipo": "donacion", "cuenta": cuenta_id, "monto": monto, "t": reloj_servidor})
+	return {"ok": true, "coop_id": coop_id, "caja": int(coop["caja"])}
+
+
+func _cmd_proponer_gasto_cooperativa(cuenta_id: String, args: Dictionary) -> Dictionary:
+	var coop_id: String = str(args.get("coop_id", ""))
+	var concepto: String = str(args.get("concepto", "Flete cooperativo"))
+	var monto: int = int(args.get("monto", 0))
+	var proveedor: String = str(args.get("proveedor", ""))
+	if not cooperativas.has(coop_id) or monto <= 0 or not cuentas.has(proveedor):
+		return {"ok": false, "codigo": "GASTO_INVALIDO", "mensaje": "Indicá cooperativa, monto positivo y proveedor válido."}
+	var coop: Dictionary = cooperativas[coop_id]
+	if not bool(coop["socios"].get(cuenta_id, false)):
+		return {"ok": false, "codigo": "NO_ES_SOCIO", "mensaje": "Solo socios pueden proponer gastos."}
+	if int(coop["caja"]) < monto:
+		return {"ok": false, "codigo": "CAJA_INSUFICIENTE", "mensaje": "La caja común no alcanza ($R %d)." % int(coop["caja"])}
+	_seq += 1
+	var prop_id: String = "gasto_%04d" % _seq
+	coop["propuestas_gasto"][prop_id] = {
+		"id": prop_id,
+		"proponente": cuenta_id,
+		"proveedor": proveedor,
+		"concepto": concepto,
+		"monto": monto,
+		"aprobado": false,
+		"aprobador": "",
+	}
+	return {"ok": true, "coop_id": coop_id, "propuesta_id": prop_id}
+
+
+func _cmd_aprobar_gasto_cooperativa(aprobador_id: String, args: Dictionary) -> Dictionary:
+	var coop_id: String = str(args.get("coop_id", ""))
+	var prop_id: String = str(args.get("propuesta_id", ""))
+	if not cooperativas.has(coop_id):
+		return {"ok": false, "codigo": "NO_ENCONTRADA", "mensaje": "Cooperativa inexistente."}
+	var coop: Dictionary = cooperativas[coop_id]
+	if not coop["propuestas_gasto"].has(prop_id):
+		return {"ok": false, "codigo": "PROPUESTA_INEXISTENTE", "mensaje": "Propuesta de gasto inexistente."}
+	var rol: String = str(coop["roles"].get(aprobador_id, ""))
+	if rol != "presidencia" and rol != "tesoreria":
+		return {"ok": false, "codigo": "SIN_AUTORIDAD", "mensaje": "Solo presidencia o tesorería pueden aprobar gastos."}
+	var prop: Dictionary = coop["propuestas_gasto"][prop_id]
+	if bool(prop["aprobado"]):
+		return {"ok": false, "codigo": "YA_APROBADO", "mensaje": "Este gasto ya fue aprobado."}
+	if str(prop["proponente"]) == aprobador_id:
+		return {"ok": false, "codigo": "AUTO_APROBACION", "mensaje": "Nadie puede aprobar su propia propuesta de gasto."}
+	if str(prop["proveedor"]) == aprobador_id:
+		return {"ok": false, "codigo": "CONFLICTO_PROVEEDOR", "mensaje": "Nadie puede aprobar un gasto del que es proveedor."}
+	var monto: int = int(prop["monto"])
+	if int(coop["caja"]) < monto:
+		return {"ok": false, "codigo": "CAJA_INSUFICIENTE", "mensaje": "Fondos insuficientes en caja común."}
+
+	coop["caja"] = int(coop["caja"]) - monto
+	var prov_id: String = str(prop["proveedor"])
+	cuentas[prov_id]["pesos"] = int(cuentas[prov_id]["pesos"]) + monto
+	cuentas[prov_id]["revision"] = int(cuentas[prov_id]["revision"]) + 1
+	prop["aprobado"] = true
+	prop["aprobador"] = aprobador_id
+	(coop["libro_caja"] as Array).append({
+		"tipo": "gasto",
+		"concepto": str(prop["concepto"]),
+		"monto": monto,
+		"proveedor": prov_id,
+		"aprobador": aprobador_id,
+		"t": reloj_servidor,
+	})
+	return {"ok": true, "coop_id": coop_id, "propuesta_id": prop_id, "caja": int(coop["caja"]), "pagado_a": prov_id}
+
+
+func _cmd_aportar_obra_cooperativa(cuenta_id: String, args: Dictionary) -> Dictionary:
+	var coop_id: String = str(args.get("coop_id", ""))
+	var tablas: int = maxi(0, int(args.get("tablas", 0)))
+	var pesos: int = maxi(0, int(args.get("pesos", 0)))
+	if not cooperativas.has(coop_id) or (tablas == 0 and pesos == 0):
+		return {"ok": false, "codigo": "APORTE_OBRA_INVALIDO", "mensaje": "Indicá tablas o pesos para la balanza."}
+	var coop: Dictionary = cooperativas[coop_id]
+	if not bool(coop["socios"].get(cuenta_id, false)):
+		return {"ok": false, "codigo": "NO_ES_SOCIO", "mensaje": "Solo socios pueden aportar a la obra."}
+	if pesos > 0 and saldo_disponible(cuenta_id) < pesos:
+		return {"ok": false, "codigo": "SALDO_INSUFICIENTE", "mensaje": "Saldo insuficiente."}
+	if pesos > 0:
+		cuentas[cuenta_id]["pesos"] = int(cuentas[cuenta_id]["pesos"]) - pesos
+	var obra: Dictionary = coop["obra_balanza"]
+	obra["tablas"] = mini(int(obra["tablas_req"]), int(obra["tablas"]) + tablas)
+	obra["pesos"] = mini(int(obra["pesos_req"]), int(obra["pesos"]) + pesos)
+	if int(obra["tablas"]) >= int(obra["tablas_req"]) and int(obra["pesos"]) >= int(obra["pesos_req"]):
+		obra["completada"] = true
+	return {"ok": true, "coop_id": coop_id, "obra": obra.duplicate(true)}
+
+
+# --- Tanda D · Contratistas rurales "Fletes El Hornero" (GDD §33 y §36) ---
+
+func _cmd_ofrecer_contratista(proveedor_id: String, args: Dictionary) -> Dictionary:
+	var ruta: String = str(args.get("ruta", "Paraje La Barda -> Estación Los Álamos"))
+	var vehiculo_id: String = str(args.get("vehiculo_id", "chata_hornero_1"))
+	var v_ini: int = int(args.get("ventana_inicio", reloj_servidor))
+	var v_fin: int = int(args.get("ventana_fin", reloj_servidor + 3600))
+	var capacidad: int = maxi(1, int(args.get("capacidad", 8)))
+	var precio: int = int(args.get("precio", 12))
+	if precio <= 0 or v_fin <= v_ini:
+		return {"ok": false, "codigo": "SERVICIO_INVALIDO", "mensaje": "Indicá precio positivo y ventana horaria válida."}
+	_seq += 1
+	var serv_id: String = "cont_%04d" % _seq
+	contratistas[serv_id] = {
+		"id": serv_id,
+		"proveedor": proveedor_id,
+		"vehiculo_id": vehiculo_id,
+		"ruta": ruta,
+		"ventana_inicio": v_ini,
+		"ventana_fin": v_fin,
+		"capacidad": capacidad,
+		"precio": precio,
+		"estado": "ofrecido", # ofrecido -> reservado -> en_viaje -> entregado -> devuelto
+		"cliente": "",
+		"pagado": false,
+	}
+	return {"ok": true, "servicio_id": serv_id}
+
+
+func _cmd_reservar_contratista(cliente_id: String, args: Dictionary) -> Dictionary:
+	var serv_id: String = str(args.get("servicio_id", ""))
+	if not contratistas.has(serv_id):
+		return {"ok": false, "codigo": "NO_ENCONTRADO", "mensaje": "Servicio de contratista inexistente."}
+	var s: Dictionary = contratistas[serv_id]
+	if str(s["estado"]) != "ofrecido":
+		return {"ok": false, "codigo": "YA_RESERVADO", "mensaje": "Esta chata ya fue reservada por otro cliente."}
+	if str(s["proveedor"]) == cliente_id:
+		return {"ok": false, "codigo": "AUTO_RESERVA", "mensaje": "No podés reservar tu propio servicio."}
+	# Bloquear superposición horaria del mismo vehículo
+	for otro_id in contratistas:
+		if str(otro_id) == serv_id:
+			continue
+		var o: Dictionary = contratistas[otro_id]
+		if str(o["vehiculo_id"]) == str(s["vehiculo_id"]) and str(o["estado"]) in ["reservado", "en_viaje"]:
+			var solapa: bool = int(s["ventana_inicio"]) < int(o["ventana_fin"]) and int(o["ventana_inicio"]) < int(s["ventana_fin"])
+			if solapa:
+				return {"ok": false, "codigo": "HORARIO_OCUPADO", "mensaje": "El vehículo ya tiene un viaje reservado en esa franja."}
+	var precio: int = int(s["precio"])
+	if saldo_disponible(cliente_id) < precio:
+		return {"ok": false, "codigo": "SALDO_INSUFICIENTE", "mensaje": "Necesitás $R %d libres para reservar el flete." % precio}
+	cuentas[cliente_id]["reservado"] = int(cuentas[cliente_id]["reservado"]) + precio
+	s["estado"] = "reservado"
+	s["cliente"] = cliente_id
+	return {"ok": true, "servicio_id": serv_id, "estado": "reservado", "tarifa_reservada": precio}
+
+
+func _cmd_iniciar_viaje_contratista(cuenta_id: String, args: Dictionary) -> Dictionary:
+	var serv_id: String = str(args.get("servicio_id", ""))
+	if not contratistas.has(serv_id):
+		return {"ok": false, "codigo": "NO_ENCONTRADO", "mensaje": "Servicio inexistente."}
+	var s: Dictionary = contratistas[serv_id]
+	if str(s["estado"]) != "reservado":
+		return {"ok": false, "codigo": "ESTADO_INVALIDO", "mensaje": "El servicio debe estar reservado para iniciar."}
+	if cuenta_id != str(s["proveedor"]) and cuenta_id != str(s["cliente"]):
+		return {"ok": false, "codigo": "NO_AUTORIZADO", "mensaje": "Solo las partes pueden iniciar el viaje."}
+	s["estado"] = "en_viaje"
+	return {"ok": true, "servicio_id": serv_id, "estado": "en_viaje"}
+
+
+func _cmd_entregar_contratista(_cuenta_id: String, args: Dictionary) -> Dictionary:
+	var serv_id: String = str(args.get("servicio_id", ""))
+	if not contratistas.has(serv_id):
+		return {"ok": false, "codigo": "NO_ENCONTRADO", "mensaje": "Servicio inexistente."}
+	var s: Dictionary = contratistas[serv_id]
+	if bool(s["pagado"]):
+		return {"ok": true, "servicio_id": serv_id, "ya_pagado": true, "estado": str(s["estado"])}
+	if str(s["estado"]) != "en_viaje" and str(s["estado"]) != "reservado":
+		return {"ok": false, "codigo": "ESTADO_INVALIDO", "mensaje": "El servicio no está activo."}
+	var cli: String = str(s["cliente"])
+	var prov: String = str(s["proveedor"])
+	var precio: int = int(s["precio"])
+	cuentas[cli]["reservado"] = maxi(0, int(cuentas[cli]["reservado"]) - precio)
+	cuentas[cli]["pesos"] = int(cuentas[cli]["pesos"]) - precio
+	cuentas[cli]["revision"] = int(cuentas[cli]["revision"]) + 1
+	# GDD §33: sin comisión de Bolsa a servicios de contratistas rurales
+	cuentas[prov]["pesos"] = int(cuentas[prov]["pesos"]) + precio
+	cuentas[prov]["revision"] = int(cuentas[prov]["revision"]) + 1
+	s["pagado"] = true
+	s["estado"] = "devuelto"
+	return {"ok": true, "servicio_id": serv_id, "estado": "devuelto", "pagado": precio, "proveedor": prov}

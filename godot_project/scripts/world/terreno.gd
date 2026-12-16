@@ -110,6 +110,8 @@ var estado_vista: Dictionary = {
 	"agua_max": 12,
 	"nombre_chacra": "Chacra La Vuelta",
 	"libreta_fauna": {},
+	"agro_compostera": false,
+	"agro_colmenar": false,
 }
 
 
@@ -375,6 +377,7 @@ func _draw() -> void:
 	_dibujar_maquinaria()
 	_dibujar_edificios_extra()
 	_dibujar_parcelas()
+	_dibujar_instalaciones_agro()
 	_dibujar_cartel_entrada()
 	_dibujar_fauna_silvestre()
 	_dibujar_vinculo_luz()
@@ -834,6 +837,29 @@ func _dibujar_preview_construccion() -> void:
 		var c0: Vector2 = Grilla.celda_a_mundo(celdas[0], ORIGEN_GRILLA)
 		var etiqueta_prev: String = "✓ Válido · R: girar" if ok else "✕ %s" % str(preview_construccion.get("motivo", "Bloqueado"))
 		_dibujar_etiqueta_mundo(c0 + Vector2(0.0, -24.0), etiqueta_prev, Color("7dffb8") if ok else Color("ff9e9e"))
+
+
+func _dibujar_instalaciones_agro() -> void:
+	# GDD §15: Compostera (1,4) y Colmenar (6,6) con abejitas sutiles cuando se habilitan
+	var t_a: float = 0.0 if movimiento_reducido else anim_tiempo
+	if bool(estado_vista.get("agro_compostera", false)):
+		var cc: Vector2 = Grilla.celda_a_mundo(Vector2i(1, 4), ORIGEN_GRILLA)
+		draw_rect(Rect2(cc.x - 14.0, cc.y - 16.0, 28.0, 14.0), Color("6e4a2c"), true)
+		draw_rect(Rect2(cc.x - 14.0, cc.y - 16.0, 28.0, 14.0), Color("422b18"), false, 1.5)
+		draw_circle(cc + Vector2(0.0, -14.0), 7.0, Color("4c7830"))
+		_dibujar_etiqueta_mundo(cc + Vector2(0.0, -26.0), "Compostera", Color("b5e89a"))
+	if bool(estado_vista.get("agro_colmenar", false)):
+		var cb: Vector2 = Grilla.celda_a_mundo(Vector2i(6, 7), ORIGEN_GRILLA)
+		for bi in range(2):
+			var bx: float = cb.x - 12.0 + float(bi) * 14.0
+			draw_rect(Rect2(bx, cb.y - 16.0, 11.0, 13.0), Color("f5ebd2"), true)
+			draw_rect(Rect2(bx, cb.y - 18.0, 11.0, 3.0), Color("c87b32"), true)
+			draw_rect(Rect2(bx, cb.y - 16.0, 11.0, 13.0), Color("5b4a36"), false, 1.0)
+		for ai in range(3):
+			var ax: float = cb.x + sin(t_a * (3.2 + float(ai)) + float(ai) * 2.0) * 14.0
+			var ay: float = cb.y - 22.0 + cos(t_a * 4.5 + float(ai)) * 5.0
+			draw_circle(Vector2(ax, ay), 1.6, Color("ffd24c"))
+		_dibujar_etiqueta_mundo(cb + Vector2(0.0, -28.0), "Colmenar (+1 girasol)", COLOR_RESALTADO)
 
 
 func _dibujar_cartel_entrada() -> void:

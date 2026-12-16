@@ -27,7 +27,7 @@ func probar() -> void:
 	var prj := FileAccess.get_file_as_string("res://project.godot")
 	assert(prj.find("config/icon=\"res://assets/icon.png\"") != -1)
 	var cfg := FileAccess.get_file_as_string("res://export_presets.cfg")
-	assert(cfg.find("application/file_version=\"1.") != -1 and cfg.find("*.ico") != -1)
+	assert((cfg.find("application/file_version=\"1.") != -1 or cfg.find("application/file_version=\"2.") != -1) and cfg.find("*.ico") != -1)
 
 	for est in ["primavera", "verano", "otono", "invierno"]:
 		assert(FileAccess.file_exists("res://assets/audio/musica_%s.wav" % est))

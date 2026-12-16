@@ -151,6 +151,8 @@ func _init(cat: Catalogo = null) -> void:
 		"automatizacion": SistemaAutomatizacion.estado_inicial(),
 		"regiones": SistemaRegiones.estado_inicial(),
 		"eventos": SistemaEventos.estado_inicial(),
+		"equipo": SistemaEquipo.estado_inicial(),
+		"agro": SistemaAgro.estado_inicial(),
 		"nombre_chacra": SistemaFauna.NOMBRE_CHACRA_DEFECTO,
 		"libreta_fauna": {},
 		"seq": 0,
@@ -287,6 +289,10 @@ func _asegurar_estructura() -> void:
 		d["regiones"] = SistemaRegiones.estado_inicial()
 	if not d.has("eventos") or typeof(d["eventos"]) != TYPE_DICTIONARY:
 		d["eventos"] = SistemaEventos.estado_inicial()
+	if not d.has("equipo") or typeof(d["equipo"]) != TYPE_DICTIONARY:
+		d["equipo"] = SistemaEquipo.estado_inicial()
+	if not d.has("agro") or typeof(d["agro"]) != TYPE_DICTIONARY:
+		d["agro"] = SistemaAgro.estado_inicial()
 	if not d.has("nombre_chacra") or typeof(d["nombre_chacra"]) != TYPE_STRING:
 		d["nombre_chacra"] = SistemaFauna.NOMBRE_CHACRA_DEFECTO
 	if not d.has("libreta_fauna") or typeof(d["libreta_fauna"]) != TYPE_DICTIONARY:
@@ -429,6 +435,7 @@ func avanzar(t: int) -> void:
 			reg_t["tambo_salida"] = 0
 		SistemaRegiones.finalizar_eventos(reg_t, t_next)
 		SistemaEventos.finalizar_eventos(d["eventos"], t_next)
+		SistemaEquipo.finalizar_eventos(d["equipo"], t_next)
 
 		# 3. Inicios pendientes (Luz, colas de taller/gallinero, parcelas esperando agua, automatización)
 		_procesar_luz_esperando_molino(t_next)
@@ -500,6 +507,7 @@ func _siguiente_evento(limite_t: int) -> int:
 		SistemaInvestigacionEnergia.siguiente_evento(d["investigacion"], limite_t),
 		SistemaRegiones.siguiente_evento(d["regiones"], limite_t),
 		SistemaEventos.siguiente_evento(d["eventos"], limite_t),
+		SistemaEquipo.siguiente_evento(d["equipo"], limite_t),
 	]:
 		if t_ev > 0 and (mejor < 0 or t_ev < mejor):
 			mejor = t_ev
@@ -519,7 +527,7 @@ func _hay_estacion_activa() -> bool:
 		return true
 	if not str(d["investigacion"]["proyecto_activo"]).is_empty():
 		return true
-	if bool(d["regiones"]["tambo_activo"]) or SistemaRegiones.hay_puesto_activo(d["regiones"]) or SistemaEventos.hay_evento_activo(d["eventos"]):
+	if bool(d["regiones"]["tambo_activo"]) or SistemaRegiones.hay_puesto_activo(d["regiones"]) or SistemaEventos.hay_evento_activo(d["eventos"]) or SistemaEquipo.hay_descanso_activo(d["equipo"]):
 		return true
 	return false
 
@@ -564,6 +572,7 @@ func _finalizar_parcela(idx: int, t_fin: int) -> void:
 		_procesar_luz_esperando_molino(t_fin)
 
 	var id_p: String = str(p["id"])
+	SistemaAgro.registrar_cosecha(d["agro"], id_p, cultivo_id, bool(p.get("uso_compost", false)))
 	var cx: int = int(p["celda_x"])
 	var cy: int = int(p["celda_y"])
 	var limpia := _crear_parcela(id_p, cx, cy)
@@ -582,6 +591,9 @@ func _procesar_luz_esperando_molino(t_actual: int) -> void:
 
 	d["pesos"] = int(d["pesos"]) - jornal_luz
 	d["inv"]["trigo"] = int(d["inv"]["trigo"]) - req_trigo
+	var res_eq: Dictionary = SistemaEquipo.consumir_servicio(d["equipo"], "luz", true, t_actual, _cantidad_libre_interna("pan"))
+	if int(res_eq["pan_consumido"]) > 0:
+		d["inv"]["pan"] = maxi(0, int(d["inv"]["pan"]) - int(res_eq["pan_consumido"]))
 	d["luz"] = false
 	d["luz_parcela"] = -1
 	d["luz_estado"] = "libre"
@@ -1585,6 +1597,8 @@ func delegar_luz(parcela_idx: int, t: int) -> bool:
 		return false
 	if bool(d["pedido"]) or bool(d["luz"]) or disponible() < jornal_luz:
 		return false
+	if not SistemaEquipo.puede_trabajar(d["equipo"], "luz", int(d["ultimo"])):
+		return false
 	var p: Dictionary = d["parcelas"][parcela_idx]
 	if p["estado"] != "activa" or str(p["cultivo"]) != "trigo":
 		return false
@@ -1645,10 +1659,12 @@ func prever_siembra(parcela_idx: int, receta_id: String) -> Dictionary:
 	var sem_costo: int = int(crop["seed_cost"])
 	var agua_base: int = int(rec["water"])
 	var tiene_goteo: bool = bool(d["mejoras"]["goteo_parcelas"].get(str(p["id"]), false))
-	var agua_req: int = maxi(1, agua_base - 1) if tiene_goteo else agua_base
 	var salida_base: int = int(rec["outputs"][cultivo_id])
 	var bono: bool = tiene_bono_rotacion(parcela_idx, cultivo_id)
-	var salida_total: int = salida_base + (1 if bono else 0)
+	var clima_act: String = str(d["eventos"].get("clima", "despejado"))
+	var mods: Dictionary = SistemaAgro.evaluacion_modificadores(d["agro"], str(p["id"]), cultivo_id, tiene_goteo, bono, clima_act)
+	var agua_req: int = maxi(1, agua_base - int(mods["ahorro_agua"]))
+	var salida_total: int = salida_base + int(mods["bono_salida"])
 	var es_tutorial: bool = (receta_id == "trigo" and bool(d["tutorial"]))
 	var duracion: int = seg_primer_trigo if es_tutorial else int(rec["seconds"])
 	var sem_libre: int = _cantidad_libre_interna(sem_prod)
@@ -1679,7 +1695,15 @@ func prever_siembra(parcela_idx: int, receta_id: String) -> Dictionary:
 		"con_goteo": tiene_goteo,
 		"duracion": duracion,
 		"es_tutorial": es_tutorial,
-		"bono_rotacion": bono,
+		"bono_rotacion": bono and not bool(mods["aviso_salud"]),
+		"suelo": str(mods["suelo"]),
+		"aviso_salud": bool(mods["aviso_salud"]),
+		"bono_polinizacion": bool(mods["bono_polinizacion"]),
+		"usa_seleccionada": bool(mods["usa_seleccionada"]),
+		"ahorro_lluvia": bool(mods["ahorro_lluvia"]),
+		"ahorro_compost": bool(mods["ahorro_compost"]),
+		"tope_bono_alcanzado": bool(mods["tope_bono_alcanzado"]),
+		"tope_agua_alcanzado": bool(mods["tope_agua_alcanzado"]),
 		"salida": salida_total,
 		"valor_venta": valor_venta,
 		"margen_bruto": valor_venta - sem_req * sem_costo,
@@ -1813,6 +1837,14 @@ func sembrar_parcela(parcela_idx: int, receta_id: String, t: int, permitir_esper
 	p["salida"] = salida_total
 	p["confirmada_en"] = int(d["ultimo"])
 	p["orden_seq"] = int(d["seq"])
+	var id_p_sem: String = str(p["id"])
+	var uso_comp: bool = bool(d["agro"]["compost_parcelas"].get(id_p_sem, false))
+	p["uso_compost"] = uso_comp
+	if uso_comp:
+		d["agro"]["compost_parcelas"].erase(id_p_sem)
+	if bool(prev.get("usa_seleccionada", false)) and int(d["agro"]["semillas_seleccionadas"]) > 0:
+		d["agro"]["semillas_seleccionadas"] = int(d["agro"]["semillas_seleccionadas"]) - 1
+		d["agro"]["usar_seleccionada_proxima"] = false
 
 	if puede_arrancar_ya:
 		if not es_recup:
@@ -1847,6 +1879,8 @@ func cancelar_espera_parcela(parcela_idx: int, t: int) -> bool:
 	if p["estado"] != "esperando_agua":
 		return false
 	var id_p: String = str(p["id"])
+	if bool(p.get("uso_compost", false)):
+		d["agro"]["compost_parcelas"][id_p] = true
 	var cx: int = int(p["celda_x"])
 	var cy: int = int(p["celda_y"])
 	var previa: String = str(p["familia_previa"])
@@ -1945,6 +1979,8 @@ func entregar_pedido(mission_id: String, t: int) -> bool:
 	d["pesos"] = int(d["pesos"]) + int(mis["reward"])
 	if bool(mis.get("once", true)):
 		d["entregas"][mission_id] = true
+	if mission_id == "club_huevos":
+		d["equipo"]["foto_club_tablon"] = true
 	d["seq"] = int(d["seq"]) + 1
 	_sincronizar_hacia_espejos()
 	return true
@@ -2023,3 +2059,188 @@ func registrar_avistamiento(especie_id: String) -> Dictionary:
 	var ya: bool = bool(d["libreta_fauna"].get(especie_id, false))
 	d["libreta_fauna"][especie_id] = true
 	return {"ok": true, "nuevo": not ya, "especie": esp}
+
+
+# --- Tanda B · Equipo de la chacra (GDD §14) ---
+
+func reservar_pan_descanso(trab_id: String, t: int) -> bool:
+	avanzar(t)
+	var trabs: Dictionary = d["equipo"]["trabajadores"]
+	if not trabs.has(trab_id):
+		return false
+	if _cantidad_libre_interna("pan") < 1 or bool(trabs[trab_id]["pan_reservado"]):
+		return false
+	trabs[trab_id]["pan_reservado"] = true
+	_sincronizar_hacia_espejos()
+	return true
+
+
+func encargar_malena(parcela_idx: int, t: int) -> Dictionary:
+	# Malena (horticultora, $R 3): enlaza parcela libre con la siembra rotada de otra familia.
+	avanzar(t)
+	if parcela_idx < 0 or parcela_idx >= d["parcelas"].size():
+		return {"ok": false, "motivo": "Parcela inexistente."}
+	if not SistemaEquipo.puede_trabajar(d["equipo"], "malena", int(d["ultimo"])):
+		return {"ok": false, "motivo": "Malena está descansando."}
+	var jornal: int = 3
+	var p: Dictionary = d["parcelas"][parcela_idx]
+	if str(p["estado"]) != "libre":
+		return {"ok": false, "motivo": "La parcela debe estar libre para el encargo de Malena."}
+	var fam_prev: String = str(p["familia_previa"])
+	var receta_rot: String = "arveja" if fam_prev == "cereal" else "trigo"
+	var prev: Dictionary = prever_siembra(parcela_idx, receta_rot)
+	var costo_total: int = jornal + int(prev["costo_compra"])
+	if disponible() < costo_total:
+		return {"ok": false, "motivo": "Necesitás $R %d ($R %d jornal + semilla)." % [costo_total, jornal]}
+	if int(d["agua"]) < int(prev["agua_req"]):
+		return {"ok": false, "motivo": "Falta agua (%d req.) para iniciar ahora." % int(prev["agua_req"])}
+	d["pesos"] = int(d["pesos"]) - jornal
+	var ok_s: bool = sembrar_parcela(parcela_idx, receta_rot, int(d["ultimo"]), false)
+	if not ok_s:
+		d["pesos"] = int(d["pesos"]) + jornal
+		return {"ok": false, "motivo": "Sin espacio libre en el galpón para la cosecha."}
+	var cumplio_pref: bool = (fam_prev == "cereal" or fam_prev == "legumbre")
+	var res_eq: Dictionary = SistemaEquipo.consumir_servicio(d["equipo"], "malena", cumplio_pref, int(d["ultimo"]), _cantidad_libre_interna("pan"))
+	if int(res_eq["pan_consumido"]) > 0:
+		d["inv"]["pan"] = maxi(0, int(d["inv"]["pan"]) - int(res_eq["pan_consumido"]))
+	_sincronizar_hacia_espejos()
+	return {"ok": true, "receta": receta_rot, "jornal": jornal, "energia": int(res_eq["energia_restante"]), "motivo": ""}
+
+
+func encargar_ramiro(t: int) -> Dictionary:
+	# Ramiro (molinero, $R 5): encadena una molienda de harina con el horno disponible.
+	avanzar(t)
+	if not SistemaEquipo.puede_trabajar(d["equipo"], "ramiro", int(d["ultimo"])):
+		return {"ok": false, "motivo": "Ramiro está descansando."}
+	if not tiene_edificio("horno"):
+		return {"ok": false, "motivo": "Construí primero el Horno ($R 90) para encadenar con Ramiro."}
+	var jornal: int = 5
+	if disponible() < jornal:
+		return {"ok": false, "motivo": "Saldo insuficiente para el jornal de Ramiro ($R 5)."}
+	if int(d["molino_orden"]["fin"]) > 0 or bool(d["horno_orden"]["activo"]):
+		return {"ok": false, "motivo": "Molino y Horno deben estar libres."}
+	if _cantidad_libre_interna("trigo") < trigo_para_harina:
+		return {"ok": false, "motivo": "Necesitás 4 trigos libres."}
+	if int(d["agua"]) < pan_agua_req:
+		return {"ok": false, "motivo": "Necesitás 1 unidad de agua para el horno."}
+	if _espacio_interno() - trigo_para_harina + pan_salida > capacidad_actual():
+		return {"ok": false, "motivo": "Falta espacio en el galpón."}
+	d["pesos"] = int(d["pesos"]) - jornal
+	d["inv"]["trigo"] = int(d["inv"]["trigo"]) - trigo_para_harina
+	if int(d["agua"]) == agua_max_actual():
+		d["recarga"] = int(d["ultimo"]) + seg_recarga
+	d["agua"] = int(d["agua"]) - pan_agua_req
+	var t0: int = int(d["ultimo"])
+	d["molino_orden"] = {
+		"receta": "harina",
+		"producto": "harina",
+		"inicio": t0,
+		"fin": t0 + seg_molino,
+		"salida": 0,
+	}
+	# Encadena el horno automáticamente tras el molino (salida 3 panes al finalizar)
+	d["horno_orden"] = {
+		"activo": true,
+		"inicio": t0 + seg_molino,
+		"fin": t0 + seg_molino + pan_seg,
+		"salida": pan_salida,
+	}
+	var res_eq: Dictionary = SistemaEquipo.consumir_servicio(d["equipo"], "ramiro", true, t0, _cantidad_libre_interna("pan"))
+	if int(res_eq["pan_consumido"]) > 0:
+		d["inv"]["pan"] = maxi(0, int(d["inv"]["pan"]) - int(res_eq["pan_consumido"]))
+	_sincronizar_hacia_espejos()
+	return {"ok": true, "jornal": jornal, "fin_pan": t0 + seg_molino + pan_seg, "energia": int(res_eq["energia_restante"]), "motivo": ""}
+
+
+func encargar_nadia(t: int) -> Dictionary:
+	# Nadia (transportista, $R 4): agrupa 4 harinas en un viaje corto consolidado ($R 48 bruto - $R 4 jornal = $R 44 neto vs $R 40 pueblo).
+	avanzar(t)
+	if not SistemaEquipo.puede_trabajar(d["equipo"], "nadia", int(d["ultimo"])):
+		return {"ok": false, "motivo": "Nadia está descansando."}
+	var jornal: int = 4
+	if _cantidad_libre_interna("harina") < 4:
+		return {"ok": false, "motivo": "Necesitás 4 harinas libres para consolidar el envío con Nadia."}
+	if disponible() < jornal:
+		return {"ok": false, "motivo": "Saldo insuficiente para reservar el jornal de Nadia ($R 4)."}
+	d["inv"]["harina"] = int(d["inv"]["harina"]) - 4
+	var bruto: int = 48
+	var neto: int = bruto - jornal
+	d["pesos"] = int(d["pesos"]) + neto
+	var res_eq: Dictionary = SistemaEquipo.consumir_servicio(d["equipo"], "nadia", true, int(d["ultimo"]), _cantidad_libre_interna("pan"))
+	if int(res_eq["pan_consumido"]) > 0:
+		d["inv"]["pan"] = maxi(0, int(d["inv"]["pan"]) - int(res_eq["pan_consumido"]))
+	_sincronizar_hacia_espejos()
+	return {"ok": true, "bruto": bruto, "jornal": jornal, "neto": neto, "energia": int(res_eq["energia_restante"]), "motivo": ""}
+
+
+# --- Tanda C · Agricultura avanzada (GDD §15) ---
+
+func habilitar_compostera(t: int) -> bool:
+	avanzar(t)
+	if bool(d["agro"]["compostera"]) or disponible() < SistemaAgro.COSTO_COMPOSTERA:
+		return false
+	d["pesos"] = int(d["pesos"]) - SistemaAgro.COSTO_COMPOSTERA
+	d["agro"]["compostera"] = true
+	d["agro"]["compost"] = int(d["agro"]["compost"]) + 1
+	_sincronizar_hacia_espejos()
+	return true
+
+
+func producir_compost(t: int) -> bool:
+	avanzar(t)
+	if not bool(d["agro"]["compostera"]):
+		return false
+	if _cantidad_libre_interna("trigo") < SistemaAgro.COSTO_COMPOST_TRIGO:
+		return false
+	d["inv"]["trigo"] = int(d["inv"]["trigo"]) - SistemaAgro.COSTO_COMPOST_TRIGO
+	d["agro"]["compost"] = int(d["agro"]["compost"]) + 2
+	_sincronizar_hacia_espejos()
+	return true
+
+
+func aplicar_compost_parcela(parcela_idx: int, t: int) -> bool:
+	avanzar(t)
+	if parcela_idx < 0 or parcela_idx >= d["parcelas"].size():
+		return false
+	if int(d["agro"]["compost"]) < 1:
+		return false
+	var id_p: String = str(d["parcelas"][parcela_idx]["id"])
+	if bool(d["agro"]["compost_parcelas"].get(id_p, false)):
+		return false
+	d["agro"]["compost"] = int(d["agro"]["compost"]) - 1
+	d["agro"]["compost_parcelas"][id_p] = true
+	_sincronizar_hacia_espejos()
+	return true
+
+
+func habilitar_colmenar(t: int) -> bool:
+	avanzar(t)
+	if bool(d["agro"]["colmenar"]) or disponible() < SistemaAgro.COSTO_COLMENAR:
+		return false
+	d["pesos"] = int(d["pesos"]) - SistemaAgro.COSTO_COLMENAR
+	d["agro"]["colmenar"] = true
+	_sincronizar_hacia_espejos()
+	return true
+
+
+func seleccionar_semilla_vivero(cultivo_id: String, t: int) -> bool:
+	# GDD §15: combinar 2 semillas de la misma especie en el vivero para obtener 1 semilla seleccionada (+1 unidad).
+	avanzar(t)
+	if not CULTIVOS_ACTIVOS.has(cultivo_id):
+		return false
+	var sem_prod: String = str(catalogo.obtener("crops", cultivo_id)["seed"])
+	if _cantidad_libre_interna(sem_prod) < 2 or disponible() < SistemaAgro.COSTO_VIVERO_SELECCION:
+		return false
+	d["inv"][sem_prod] = int(d["inv"][sem_prod]) - 2
+	d["pesos"] = int(d["pesos"]) - SistemaAgro.COSTO_VIVERO_SELECCION
+	d["agro"]["semillas_seleccionadas"] = int(d["agro"]["semillas_seleccionadas"]) + 1
+	_sincronizar_hacia_espejos()
+	return true
+
+
+func alternar_semilla_seleccionada(activar: bool) -> bool:
+	_sincronizar_desde_espejos()
+	if activar and int(d["agro"]["semillas_seleccionadas"]) < 1:
+		return false
+	d["agro"]["usar_seleccionada_proxima"] = activar
+	return true

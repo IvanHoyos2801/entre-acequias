@@ -1,13 +1,12 @@
-# Próximos pasos tras v1.9.0
+# Próximos pasos tras v2.0.0
 
-La edición **v1.9.0** de **Entre Acequias** (Tanda A del GDD: Planificador «¿Cuándo volvés?» §4, Cartel personalizable §18, Libreta de Fauna Silvestre §18, acequia con ondas de lluvia §37 y guardado v9) está completa, verificada (`tests/verify.py` con 24 suites Godot + servidor SQLite/HTTP/Auth + 4 simuladores + catálogo de 66 registros), empaquetada (`builds/EntreAcequias-v1.9.0-Windows.zip` + `.sha256`) y publicada en GitHub (`main`, tag `v1.9.0`).
+La edición mayor **v2.0.0** de **Entre Acequias** completa todas las tandas del documento maestro [01-GDD.md](documentation/01-GDD.md) (Tandas A, B, C y D), verificada con **27 suites Godot**, servidor D2 SQLite/HTTP/Auth (con Remates y Contratistas), 4 simuladores económicos CSV y catálogo de 66 registros, empaquetada (`builds/EntreAcequias-v2.0.0-Windows.zip` + `.sha256`) y publicada en GitHub (`main`, tag `v2.0.0`).
 
-Próximas tandas del GDD ([01-GDD.md](documentation/01-GDD.md)) listas para encarar:
+Próximas acciones recomendadas en etapa de validación con jugadores y operación:
 
-1. **Tanda B · El equipo de la chacra (GDD §14)**:
-   - Tablón de contratación de la casa con 3 postulantes persistidos por partida (Malena horticultora, Ramiro molinero y Nadia transportista), energía (4 puntos) y descanso de 30 min (o 20 min con Pan del horno).
-2. **Tanda C · Agricultura avanzada (GDD §15)**:
-   - Tipos de suelo (`arenoso`, `franco`, `arcilloso`), Compostera, Colmenar con polinización y aviso de salud vegetal.
-3. **Tanda D · Economía conectada D2 avanzada (GDD §27 y §31–33)**:
-   - Remate de hacienda (Puesto La Jarilla), Sede de Cooperativa (`La Unión de los Sauces` con doble aprobación) y Contratistas rurales (`Fletes El Hornero`).
-4. **Prueba observada con 5 jugadores (Hito 6)** y despliegue público del servidor D2 ([README_DEPLOY.md](server/README_DEPLOY.md)).
+1. **Prueba observada con 5 jugadores (Hito 6)**:
+   - Usar [06-Guia-Prueba-Jugadores.md](documentation/06-Guia-Prueba-Jugadores.md) junto con el registrador local (`F1` / `?` → **Exportar Hito 6**) sobre la versión Web o el ejecutable Windows `v2.0.0`.
+2. **Despliegue público del Servidor D2**:
+   - Desplegar [Dockerfile](server/Dockerfile) siguiendo [README_DEPLOY.md](server/README_DEPLOY.md) con TLS/HTTPS para partidas conectadas entre varios jugadores reales.
+3. **Ajuste de balance tras feedback humano**:
+   - Revisar telemetría local del Hito 6 y tiempos de sesión antes de ajustar precios o duraciones en `godot_project/data/`.

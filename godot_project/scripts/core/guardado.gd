@@ -1,11 +1,11 @@
 class_name Guardado
 extends RefCounted
 
-## Persistencia local versionada (esquema 9 · Planificador, Cartel editable y Libreta de Fauna v1.9.0).
-## Migra automáticamente desde Semilla v1 (semilla_v1.dat) y versiones v2..v8 conservando originales.
+## Persistencia local versionada (esquema 10 · Edición 2.0.0: Equipo §14, Agro §15, Planificador §4 y Fauna §18).
+## Migra automáticamente desde Semilla v1 (semilla_v1.dat) y versiones v2..v9 conservando originales.
 ## Contrato: specifications/save_system.md
 
-const VERSION_ACTUAL: int = 9
+const VERSION_ACTUAL: int = 10
 const RUTA_V1: String = "user://semilla_v1.dat"
 const RUTA_ACTUAL: String = "user://la_chacra_v2.dat"
 const RUTA_RESPALDO: String = "user://la_chacra_v2.bak"
@@ -395,6 +395,22 @@ static func validar_estado(bruto: Variant, agua_max: int = 12) -> Dictionary:
 	else:
 		limpio["eventos"] = SistemaEventos.estado_inicial()
 
+	if origen.has("equipo"):
+		var veq := SistemaEquipo.validar_estado(origen["equipo"])
+		if not veq.ok:
+			return veq
+		limpio["equipo"] = veq.datos
+	else:
+		limpio["equipo"] = SistemaEquipo.estado_inicial()
+
+	if origen.has("agro"):
+		var vag := SistemaAgro.validar_estado(origen["agro"])
+		if not vag.ok:
+			return vag
+		limpio["agro"] = vag.datos
+	else:
+		limpio["agro"] = SistemaAgro.estado_inicial()
+
 	if origen.has("nombre_chacra"):
 		if typeof(origen["nombre_chacra"]) != TYPE_STRING:
 			return {"ok": false, "datos": {}, "error": "nombre_chacra inválido"}
@@ -522,6 +538,8 @@ static func _validar_parcela(raw: Variant, idx: int) -> Dictionary:
 			if not c.ok:
 				return {"ok": false, "datos": {}, "error": "parcela.%s inválido" % k_int}
 			out[k_int] = c.valor
+	if p.has("uso_compost"):
+		out["uso_compost"] = bool(p["uso_compost"])
 	return {"ok": true, "datos": out, "error": ""}
 
 
