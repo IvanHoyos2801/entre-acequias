@@ -495,6 +495,27 @@ def gen_estaciones() -> None:
                 tr.p(fx, fy, hex_rgba(c3))
         tr.save(f"tree_{est}.png")
 
+    # Tractor rural Surco 65 (64x48, pivote 32,36) — maquinaria visible en la chacra
+    tc = Canvas(64, 48)
+    tc.poly([(14, 34), (36, 44), (52, 34), (30, 24)], (0, 0, 0, 58)) # sombra
+    # Cuerpo y capó verde pampeano con franja dorada
+    tc.poly([(16, 28), (36, 36), (36, 22), (16, 14)], hex_rgba("2d7a36"))
+    tc.poly([(36, 36), (50, 28), (50, 18), (36, 22)], hex_rgba("205c28"))
+    tc.poly([(22, 16), (36, 22), (48, 18), (34, 12)], hex_rgba("3ea149"))
+    tc.line(18, 22, 35, 29, hex_rgba("f6b94b"))
+    # Asiento/cabina trasera y caño de escape
+    tc.rect(20, 8, 12, 9, hex_rgba("242426"))
+    tc.rect(21, 9, 10, 6, hex_rgba("8cd8f0"))
+    tc.rect(19, 6, 14, 3, hex_rgba("f6b94b"))
+    tc.line(43, 17, 43, 7, hex_rgba("4a4e54"))
+    tc.p(44, 6, hex_rgba("d0d4d8"))
+    # Rueda trasera grande y rueda delantera chica
+    tc.circle(23, 33, 8, hex_rgba("1f2124"))
+    tc.circle(23, 33, 4, hex_rgba("f6b94b"))
+    tc.circle(44, 31, 5, hex_rgba("1f2124"))
+    tc.circle(44, 31, 2, hex_rgba("f6b94b"))
+    tc.save("tractor.png")
+
 
 if __name__ == "__main__":
     gen_terrenos()

@@ -99,6 +99,7 @@ func _ready() -> void:
 	_btn_fijar.name = "BtnFijarFranja"
 	_btn_fijar.text = "Fijar"
 	_btn_fijar.custom_minimum_size = Vector2(62.0, 26.0)
+	_btn_fijar.disabled = OS.has_feature("web")
 	_btn_fijar.pressed.connect(_alternar_fijar)
 	barra.add_child(_btn_fijar)
 

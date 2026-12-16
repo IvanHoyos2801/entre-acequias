@@ -78,6 +78,7 @@ var movimiento_reducido: bool = false
 var modo_construccion: bool = false
 var preview_construccion: Dictionary = {}
 var _sprites: Dictionary = {}
+var textos_flotantes: Array[Dictionary] = []
 
 var estado_vista: Dictionary = {
 	"cosecha_activa": false,
@@ -123,7 +124,7 @@ func _cargar_sprites() -> void:
 		"terrain_soil", "terrain_soil_wet", "terrain_water", "terrain_bridge",
 		"crop_wheat_1", "crop_wheat_2", "crop_wheat_3", "crop_pea", "crop_sunflower", "crop_pumpkin",
 		"house_base", "house_roof", "shed", "cistern", "coop_hens", "oven_idle", "oven_lit", "worker_luz",
-		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno",
+		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno", "tractor",
 	]
 	for n in nombres:
 		var ruta: String = "res://assets/sprites/%s.png" % n
@@ -154,10 +155,32 @@ func _process(delta: float) -> void:
 		necesita_redibujo = true
 	if protagonista and protagonista.esta_caminando():
 		necesita_redibujo = true
+	if not textos_flotantes.is_empty():
+		var vivos: Array[Dictionary] = []
+		for tf in textos_flotantes:
+			tf["edad"] = float(tf["edad"]) + delta
+			if float(tf["edad"]) < float(tf["duracion"]):
+				vivos.append(tf)
+		textos_flotantes = vivos
+		necesita_redibujo = true
 	if not movimiento_reducido:
 		necesita_redibujo = true
 	if necesita_redibujo:
 		queue_redraw()
+
+
+func lanzar_texto_flotante(celda: Vector2i, texto: String, color: Color = COLOR_RESALTADO) -> void:
+	if texto.is_empty():
+		return
+	var pos: Vector2 = Grilla.celda_a_mundo(celda, ORIGEN_GRILLA) + Vector2(0.0, -34.0)
+	textos_flotantes.append({
+		"pos": pos,
+		"texto": texto,
+		"color": color,
+		"edad": 0.0,
+		"duracion": 1.6,
+	})
+	queue_redraw()
 
 
 func actualizar_estado(nuevo_estado: Dictionary) -> void:
@@ -333,6 +356,7 @@ func _draw() -> void:
 	_dibujar_alamos_estacionales()
 	_dibujar_ruta_protagonista()
 	_dibujar_edificios()
+	_dibujar_maquinaria()
 	_dibujar_edificios_extra()
 	_dibujar_parcelas()
 	_dibujar_vinculo_luz()
@@ -340,6 +364,40 @@ func _draw() -> void:
 	_dibujar_hover_y_seleccion()
 	_dibujar_clima_estacional()
 	_dibujar_iluminacion_dia()
+	_dibujar_textos_flotantes()
+
+
+func _dibujar_maquinaria() -> void:
+	var cant: int = int(estado_vista.get("maquinaria_cantidad", 0))
+	if cant <= 0:
+		return
+	var c_tr: Vector2 = Grilla.celda_a_mundo(Vector2i(5, 2), ORIGEN_GRILLA)
+	var tex_tr := _spr("tractor")
+	if tex_tr:
+		draw_texture(tex_tr, c_tr - Vector2(32.0, 36.0))
+	var nom_m: String = str(estado_vista.get("maquinaria_nombre", "Surco 65"))
+	_dibujar_etiqueta_mundo(c_tr + Vector2(0.0, -34.0), nom_m, COLOR_RESALTADO)
+
+
+func _dibujar_textos_flotantes() -> void:
+	var fuente: Font = ThemeDB.fallback_font
+	if fuente == null or textos_flotantes.is_empty():
+		return
+	for tf in textos_flotantes:
+		var edad: float = float(tf["edad"])
+		var dur: float = maxf(0.1, float(tf["duracion"]))
+		var frac: float = clampf(edad / dur, 0.0, 1.0)
+		var subir: float = 0.0 if movimiento_reducido else (frac * 32.0)
+		var alfa: float = 1.0 - frac * frac
+		var pos: Vector2 = (tf["pos"] as Vector2) + Vector2(0.0, -subir)
+		var txt: String = str(tf["texto"])
+		var col: Color = tf["color"]
+		var col_a := Color(col.r, col.g, col.b, alfa)
+		var sombra := Color(0.08, 0.08, 0.09, alfa * 0.85)
+		var ancho: float = fuente.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		var p_txt := Vector2(pos.x - ancho * 0.5, pos.y)
+		draw_string(fuente, p_txt + Vector2(1.0, 1.0), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, sombra)
+		draw_string(fuente, p_txt, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 14, col_a)
 
 
 func _dibujar_iluminacion_dia() -> void:

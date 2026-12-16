@@ -4,7 +4,7 @@
 
 **Entre Acequias** es un videojuego rural argentino de gestión agropecuaria en pixel art isométrico (`2:1`), ambientado en **La Vuelta** (Alto Valle de Río Negro) y expandido hacia las seis regiones productivas de Argentina. Desarrollado en **Godot 4.7.2** (GDScript) + **Python 3** estándar (simulaciones económicas, verificación automatizada y servidor D2 aislado).
 
-## Características principales (v1.6.0)
+## Características principales (v1.7.0)
 
 - **Chacra en tiempo real con progreso offline exacto** (`EA-001` a `EA-021`):
   - Grilla isométrica `12×12`, cámara con zoom entero (`1×/2×/3×`), protagonista con navegación BFS cruzando la acequia por el puente y caminata multi-cuadro en 4 direcciones.
@@ -20,6 +20,11 @@
 - **Economía Conectada D2 (100% aislada del saldo local · `EA-022` a `EA-026`)**:
   - Bolsa con comisión `divmod/20`, fletes offline, cooperativas por mayores restos, visitas de solo lectura y feria aislada.
   - Servidor Python puro [server/servidor_d2.py](server/servidor_d2.py) con **SQLite**, registro/login **PBKDF2-SHA256**, `GET /salud`, soporte **TLS/HTTPS** (`--cert`/`--key`) y [server/Dockerfile](server/Dockerfile).
+
+## Jugar en el navegador (GitHub Pages) y descargas
+
+- **Versión Web (HTML5 sin instalación)**: https://ivanhoyos2801.github.io/entre-acequias/ *(desplegada automáticamente por [ci-release.yml](.github/workflows/ci-release.yml) al activar **Settings → Pages → Source: GitHub Actions** en el repositorio)*.
+- **Descargas de escritorio (Windows / Linux / macOS)**: sección **Releases** del repositorio (publicadas automáticamente con checksums SHA-256 en cada tag `v*`).
 
 ## Verificación automatizada
 

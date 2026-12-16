@@ -1,4 +1,4 @@
-name: Entre Acequias CI y Release Multiplataforma
+name: Entre Acequias CI, Release Multiplataforma y Web Pages
 
 on:
   push:
@@ -10,6 +10,12 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages"
+  cancel-in-progress: false
 
 env:
   GODOT_VERSION: 4.7.2
@@ -31,6 +37,46 @@ jobs:
           echo "GODOT=$(pwd)/Godot_v${GODOT_VERSION}-stable_linux.x86_64" >> "$GITHUB_ENV"
       - name: Ejecutar tests/verify.py
         run: python3 tests/verify.py
+
+  exportar-web:
+    name: Exportar versión Web (HTML5 single-thread)
+    needs: verificar
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Instalar Godot y plantillas ${{ env.GODOT_VERSION }}
+        run: |
+          curl -sSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip" -o godot.zip
+          unzip -q godot.zip
+          chmod +x "Godot_v${GODOT_VERSION}-stable_linux.x86_64"
+          mkdir -p "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
+          curl -sSL "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz" -o templates.tpz
+          unzip -q templates.tpz -d templates_tmp
+          mv templates_tmp/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.stable/"
+      - name: Exportar HTML5 para GitHub Pages
+        run: |
+          mkdir -p builds/EntreAcequias-Web
+          "./Godot_v${GODOT_VERSION}-stable_linux.x86_64" --headless --path godot_project --import
+          "./Godot_v${GODOT_VERSION}-stable_linux.x86_64" --headless --path godot_project --export-release "Web" "../builds/EntreAcequias-Web/index.html"
+          touch builds/EntreAcequias-Web/.nojekyll
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: builds/EntreAcequias-Web
+
+  publicar-web-pages:
+    name: Publicar en GitHub Pages
+    needs: exportar-web
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Desplegar versión Web
+        id: deployment
+        uses: actions/deploy-pages@v4
 
   exportar-multiplataforma:
     name: Exportar ${{ matrix.preset }}

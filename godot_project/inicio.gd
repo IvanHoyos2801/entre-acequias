@@ -45,6 +45,9 @@ var lbl_guia: Label
 var panel_toast: PanelContainer
 var lbl_toast: Label
 var toast_restante: float = 0.0
+var panel_bienvenida: PanelContainer
+var lbl_bienvenida: Label
+var _resumen_regreso_pendiente: String = ""
 var _logros_previos: Dictionary = {}
 var contenedor_hud_principal: Control
 var escala_ui_actual: float = 1.0
@@ -93,9 +96,16 @@ func _ready() -> void:
 		set_process(false)
 		return
 	if resultado_carga.existe:
+		var estado_antes_carga: Dictionary = resultado_carga.datos.duplicate(true)
+		var ultimo_guardado: int = int(estado_antes_carga.get("ultimo", 0))
 		modelo.d = resultado_carga.datos
 		modelo.sincronizar_espejos()
 		aviso_guardado = resultado_carga.mensaje
+		var ahora_ini: int = int(Time.get_unix_time_from_system())
+		var delta_aus: int = maxi(0, ahora_ini - ultimo_guardado) if ultimo_guardado > 0 else 0
+		if delta_aus >= 60:
+			modelo.avanzar(ahora_ini)
+			_resumen_regreso_pendiente = resumen_regreso_offline(estado_antes_carga, modelo.d, delta_aus)
 	var aj: Dictionary = AjustesUsuario.cargar()
 	if menu_inicio:
 		menu_inicio.sincronizar_ajustes(float(aj["escala_ui"]), bool(aj["movimiento_reducido"]), int(aj["volumen_pct"]))
@@ -651,6 +661,45 @@ func _construir_interfaz() -> void:
 	lbl_toast.add_theme_color_override("font_color", COLOR_RESALTADO)
 	panel_toast.add_child(lbl_toast)
 
+	# Cartel de bienvenida tras ausencia offline (>= 60 s · v1.7.0)
+	panel_bienvenida = PanelContainer.new()
+	panel_bienvenida.name = "PanelBienvenidaOffline"
+	panel_bienvenida.anchor_left = 0.5
+	panel_bienvenida.anchor_top = 0.5
+	panel_bienvenida.anchor_right = 0.5
+	panel_bienvenida.anchor_bottom = 0.5
+	panel_bienvenida.offset_left = -280.0
+	panel_bienvenida.offset_top = -125.0
+	panel_bienvenida.offset_right = 280.0
+	panel_bienvenida.offset_bottom = 85.0
+	panel_bienvenida.visible = false
+	panel_bienvenida.mouse_filter = Control.MOUSE_FILTER_STOP
+	panel_bienvenida.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.97), COLOR_RESALTADO, 10))
+	hud.add_child(panel_bienvenida)
+
+	var vb_reg := VBoxContainer.new()
+	vb_reg.add_theme_constant_override("separation", 10)
+	panel_bienvenida.add_child(vb_reg)
+
+	var tit_reg := Label.new()
+	tit_reg.text = "¡BIENVENIDO DE VUELTA A LA VUELTA!"
+	tit_reg.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tit_reg.add_theme_font_size_override("font_size", 16)
+	tit_reg.add_theme_color_override("font_color", COLOR_RESALTADO)
+	vb_reg.add_child(tit_reg)
+
+	lbl_bienvenida = Label.new()
+	lbl_bienvenida.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_bienvenida.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_bienvenida.add_theme_font_size_override("font_size", 13)
+	lbl_bienvenida.add_theme_color_override("font_color", COLOR_CREMA)
+	vb_reg.add_child(lbl_bienvenida)
+
+	var btn_seg_reg := _crear_boton("BtnSeguirRegreso", "Seguir en la chacra", 180.0, 34.0)
+	btn_seg_reg.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	btn_seg_reg.pressed.connect(func() -> void: panel_bienvenida.visible = false)
+	vb_reg.add_child(btn_seg_reg)
+
 
 func _crear_boton(nombre: String, texto: String, ancho_min: float, alto_min: float) -> Button:
 	var b := Button.new()
@@ -812,7 +861,41 @@ func mostrar_menu_inicio() -> void:
 func ocultar_menu_inicio() -> void:
 	if menu_inicio:
 		menu_inicio.visible = false
+	if OS.has_feature("web") and audio_valle:
+		audio_valle.aplicar_volumen(volumen_audio_actual)
+	if not _resumen_regreso_pendiente.is_empty() and OS.get_environment("EA_PRUEBA") != "1":
+		mostrar_bienvenida_offline(_resumen_regreso_pendiente)
+		_resumen_regreso_pendiente = ""
 	actualizar()
+
+
+func mostrar_bienvenida_offline(texto: String) -> void:
+	if panel_bienvenida == null or lbl_bienvenida == null or texto.is_empty():
+		return
+	lbl_bienvenida.text = texto
+	panel_bienvenida.visible = true
+
+
+static func resumen_regreso_offline(antes: Dictionary, despues: Dictionary, delta_seg: int) -> String:
+	var horas: int = delta_seg / 3600
+	var mins: int = (delta_seg % 3600) / 60
+	var tiempo_txt: String = ("%d h %d min" % [horas, mins]) if horas > 0 else ("%d min" % maxi(1, mins))
+	var cambios: Array[String] = []
+	var d_agua: int = int(despues.get("agua", 0)) - int(antes.get("agua", 0))
+	if d_agua > 0:
+		cambios.append("+%d agua recargada" % d_agua)
+	var d_pesos: int = int(despues.get("pesos", 0)) - int(antes.get("pesos", 0))
+	if d_pesos > 0:
+		cambios.append("+$R %d acreditados" % d_pesos)
+	var inv_a: Dictionary = antes.get("inv", {})
+	var inv_d: Dictionary = despues.get("inv", {})
+	for k in ["trigo", "arveja", "girasol", "anco", "harina", "aceite", "huevo", "pan", "leche"]:
+		var diff: int = int(inv_d.get(k, 0)) - int(inv_a.get(k, 0))
+		if diff > 0:
+			cambios.append("+%d %s" % [diff, k])
+	if cambios.is_empty():
+		return "Estuviste ausente %s.\nTu chacra te esperó tranquila, con reservas y agua al día." % tiempo_txt
+	return "Estuviste ausente %s.\nMientras tanto avanzó tu chacra:\n%s" % [tiempo_txt, "  ·  ".join(cambios)]
 
 
 func _iniciar_nueva_partida_desde_menu() -> void:
@@ -1298,6 +1381,9 @@ func _pulsar_siembra_ui() -> void:
 	if ok_s:
 		registro_hito6.marcar("siembra")
 		registrar_diario("Siembra / agua actualizada en Parcela %d." % (parcela_activa_idx + 1))
+		if mundo:
+			var p_c: Dictionary = modelo.d["parcelas"][parcela_activa_idx]
+			mundo.lanzar_texto_flotante(Vector2i(int(p_c["celda_x"]), int(p_c["celda_y"])), "Sembrado", Color("7dffb8"))
 	error = not guardar()
 	actualizar()
 
@@ -1322,6 +1408,8 @@ func _pulsar_entregar_club() -> void:
 	if ok_e:
 		registro_hito6.marcar("entrega")
 		registrar_diario("Entrega cumplida para el club de la colonia.")
+		if mundo:
+			mundo.lanzar_texto_flotante(Vector2i(5, 1), "+Entrega club", COLOR_RESALTADO)
 	error = not guardar()
 	actualizar()
 
@@ -1471,10 +1559,21 @@ func actualizar() -> void:
 	reloj = int(Time.get_unix_time_from_system())
 	var d: Dictionary = modelo.d
 	var antes := [d.parcelas[0]["fin"], d.parcelas[1]["fin"], d.molino_orden["fin"], d.gallinero_orden["fin"], d.agua]
+	var inv_prev: Dictionary = d["inv"].duplicate()
+	var pesos_prev: int = int(d["pesos"])
 	modelo.avanzar(reloj)
 	var despues := [d.parcelas[0]["fin"], d.parcelas[1]["fin"], d.molino_orden["fin"], d.gallinero_orden["fin"], d.agua]
 	if antes != despues:
 		error = not guardar()
+	if mundo:
+		for k_f in ["trigo", "arveja", "girasol", "anco", "harina", "aceite", "huevo", "pan"]:
+			var g_f: int = int(d["inv"].get(k_f, 0)) - int(inv_prev.get(k_f, 0))
+			if g_f > 0:
+				var cel_f: Vector2i = Vector2i(7, 1) if k_f in ["harina", "aceite"] else Vector2i(4, 5)
+				mundo.lanzar_texto_flotante(cel_f, "+%d %s" % [g_f, k_f], Color("7dffb8"))
+		var g_p: int = int(d["pesos"]) - pesos_prev
+		if g_p > 0:
+			mundo.lanzar_texto_flotante(Vector2i(5, 1), "+$R %d" % g_p, COLOR_RESALTADO)
 
 	var est_actual: String = str(d["regiones"]["estacion"])
 	var clima_actual: String = str(d["eventos"]["clima"])
@@ -1632,12 +1731,24 @@ func actualizar() -> void:
 		var mo: Dictionary = d["molino_orden"]
 		var go: Dictionary = d["gallinero_orden"]
 		var ho: Dictionary = d["horno_orden"]
+		var eqs_maq: Dictionary = d["maquinaria"].get("equipos", {})
+		var cant_maq_activa: int = 0
+		var nom_maq: String = "Surco 65"
+		for eq_id in eqs_maq:
+			var eq_d: Dictionary = eqs_maq[eq_id]
+			if int(eq_d.get("usos_totales", 0)) > 0 or int(eq_d.get("revision_fin", 0)) > 0:
+				cant_maq_activa += 1
+				var def_m: Dictionary = modelo.catalogo.obtener("machinery", str(eq_id))
+				var nom_base: String = str(def_m.get("name", str(eq_id)))
+				nom_maq = "%s (%d/10)" % [nom_base, int(eq_d.get("usos_desde_revision", 0))]
 		mundo.actualizar_estado({
 			"cosecha_activa": alguna_activa,
 			"cosecha_progreso": _calcular_progreso_parcela(d["parcelas"][0]),
 			"cosecha_texto": tiempo(int(d["parcelas"][0]["fin"])),
 			"parcelas": parcelas_vista,
 			"edificios_extra": d["edificios_extra"],
+			"maquinaria_cantidad": cant_maq_activa,
+			"maquinaria_nombre": nom_maq,
 			"gallinero_activo": bool(go["activo"]),
 			"gallinero_texto": tiempo(int(go["fin"])) if bool(go["activo"]) else "libre",
 			"horno_activo": bool(ho["activo"]),
