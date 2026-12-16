@@ -468,6 +468,8 @@ func _construir_interfaz() -> void:
 	col_acciones.add_child(grilla_botones)
 
 	var btn_sembrar := _crear_boton("Btn_sembrar", "Sembrar trigo", 200.0, 38.0)
+	btn_sembrar.add_theme_stylebox_override("normal", _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 7, 2))
+	btn_sembrar.add_theme_stylebox_override("hover", _crear_estilo_panel(Color("008275"), Color("ffd470"), 7, 2))
 	btn_sembrar.pressed.connect(_pulsar_siembra_ui)
 	grilla_botones.add_child(btn_sembrar)
 	botones["sembrar"] = btn_sembrar
@@ -860,14 +862,11 @@ func _crear_boton(nombre: String, texto: String, ancho_min: float, alto_min: flo
 	b.add_theme_color_override("font_hover_color", Color.WHITE)
 	b.add_theme_color_override("font_disabled_color", Color("7a7b80"))
 
-	var estilo_normal := _crear_estilo_panel(Color("323438"), Color("7a6a4c"), 6)
-	var estilo_hover := _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 6)
-	var estilo_focus := _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 6)
-	estilo_focus.border_width_left = 2
-	estilo_focus.border_width_top = 2
-	estilo_focus.border_width_right = 2
-	estilo_focus.border_width_bottom = 2
-	var estilo_disabled := _crear_estilo_panel(Color("202124"), Color("43444a"), 6)
+	var estilo_normal := _crear_estilo_panel(Color("2d2e33"), Color("8f7a56"), 7)
+	estilo_normal.border_width_bottom = 2
+	var estilo_hover := _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 7, 2)
+	var estilo_focus := _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 7, 2)
+	var estilo_disabled := _crear_estilo_panel(Color("1c1d20"), Color("3e4047"), 7)
 
 	b.add_theme_stylebox_override("normal", estilo_normal)
 	b.add_theme_stylebox_override("hover", estilo_hover)
@@ -877,18 +876,21 @@ func _crear_boton(nombre: String, texto: String, ancho_min: float, alto_min: flo
 	return b
 
 
-func _crear_estilo_panel(fondo: Color, borde: Color, radio: int) -> StyleBoxFlat:
+func _crear_estilo_panel(fondo: Color, borde: Color, radio: int, grosor_borde: int = 1) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
 	s.bg_color = fondo
 	s.border_color = borde
-	s.border_width_left = 1
-	s.border_width_top = 1
-	s.border_width_right = 1
-	s.border_width_bottom = 1
+	s.border_width_left = grosor_borde
+	s.border_width_top = grosor_borde
+	s.border_width_right = grosor_borde
+	s.border_width_bottom = grosor_borde
 	s.corner_radius_top_left = radio
 	s.corner_radius_top_right = radio
 	s.corner_radius_bottom_left = radio
 	s.corner_radius_bottom_right = radio
+	s.shadow_color = Color(0.0, 0.0, 0.0, 0.34)
+	s.shadow_size = 3
+	s.shadow_offset = Vector2(0.0, 2.0)
 	s.content_margin_left = 10.0
 	s.content_margin_right = 10.0
 	s.content_margin_top = 6.0

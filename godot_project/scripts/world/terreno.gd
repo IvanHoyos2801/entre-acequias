@@ -62,14 +62,23 @@ const NOMBRES_FRANJA: Dictionary = {
 	"manana": "Mañana",
 }
 const FONDOS_ESTACION: Dictionary = {
-	"primavera": Color("5c8d36"),
-	"verano": Color("659633"),
-	"otono": Color("7d7835"),
-	"invierno": Color("586e63"),
+	"primavera": Color("6da638"),
+	"verano": Color("5d962e"),
+	"otono": Color("918430"),
+	"invierno": Color("5f7567"),
 }
 const ALAMOS_BORDE: Array[Vector2i] = [
-	Vector2i(0, 0), Vector2i(0, 2), Vector2i(0, 4),
-	Vector2i(10, 0), Vector2i(11, 1), Vector2i(11, 10),
+	Vector2i(0, 0), Vector2i(0, 1), Vector2i(0, 2), Vector2i(0, 4),
+	Vector2i(10, 0), Vector2i(11, 0), Vector2i(11, 1), Vector2i(11, 3), Vector2i(11, 10), Vector2i(11, 11),
+]
+const ALAMOS_EXTERIOR: Array[Vector2i] = [
+	Vector2i(-1, -1), Vector2i(0, -1), Vector2i(2, -1), Vector2i(4, -1), Vector2i(6, -1), Vector2i(8, -1),
+	Vector2i(-1, 1), Vector2i(-1, 3), Vector2i(-1, 6), Vector2i(-1, 9),
+	Vector2i(10, -2), Vector2i(10, -1), Vector2i(12, 0), Vector2i(12, 2), Vector2i(12, 5), Vector2i(12, 8),
+]
+const CAMINO_LAJAS: Array[Vector2i] = [
+	Vector2i(2, 2), Vector2i(3, 2), Vector2i(3, 3), Vector2i(3, 4), Vector2i(3, 5),
+	Vector2i(5, 5), Vector2i(6, 5), Vector2i(8, 5),
 ]
 
 var celda_hover: Vector2i = Grilla.CELDA_INVALIDA
@@ -130,8 +139,9 @@ func _ready() -> void:
 
 func _cargar_sprites() -> void:
 	var nombres: Array[String] = [
-		"terrain_grass", "terrain_grass_verano", "terrain_grass_otono", "terrain_grass_invierno",
-		"terrain_soil", "terrain_soil_wet", "terrain_water", "terrain_bridge",
+		"terrain_grass", "terrain_grass_v2", "terrain_grass_v3",
+		"terrain_grass_verano", "terrain_grass_otono", "terrain_grass_invierno",
+		"terrain_soil", "terrain_soil_wet", "terrain_water", "terrain_bridge", "sluice_gate", "bush_flowers",
 		"crop_wheat_1", "crop_wheat_2", "crop_wheat_3", "crop_pea", "crop_sunflower", "crop_pumpkin",
 		"house_base", "house_roof", "shed", "cistern", "coop_hens", "oven_idle", "oven_lit", "worker_luz",
 		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno", "tractor",
@@ -403,9 +413,11 @@ func ciclar_franja_horaria() -> String:
 func _draw() -> void:
 	_dibujar_fondo_valle()
 	_dibujar_grilla()
+	_dibujar_camino_y_cercos()
 	_dibujar_alamos_estacionales()
 	_dibujar_ruta_protagonista()
 	_dibujar_edificios()
+	_dibujar_humo_chimenea()
 	_dibujar_maquinaria()
 	_dibujar_edificios_extra()
 	_dibujar_parcelas()
@@ -415,6 +427,7 @@ func _draw() -> void:
 	_dibujar_vinculo_luz()
 	_dibujar_preview_construccion()
 	_dibujar_hover_y_seleccion()
+	_dibujar_sombras_nubes()
 	_dibujar_clima_estacional()
 	_dibujar_iluminacion_dia()
 	_dibujar_textos_flotantes()
@@ -517,13 +530,90 @@ func _dibujar_alamos_estacionales() -> void:
 	var tex_arbol := _spr("tree_" + estacion_actual)
 	if not tex_arbol:
 		return
-	var amp_viento: float = 0.0 if movimiento_reducido else (2.6 if clima_actual == "brisa" else 0.7)
+	var amp_viento: float = 0.0 if movimiento_reducido else (2.4 if clima_actual == "brisa" else 0.6)
+	for cel in ALAMOS_EXTERIOR:
+		var ce: Vector2 = _cm(cel)
+		var vaiv_e: float = sin(anim_tiempo * 1.9 + float(cel.x * 2 + cel.y)) * amp_viento
+		draw_texture(tex_arbol, ce - Vector2(16.0 - vaiv_e, 56.0))
 	for cel in ALAMOS_BORDE:
 		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
 			continue
 		var c: Vector2 = _cm(cel)
 		var vaiven: float = sin(anim_tiempo * 2.1 + float(cel.x + cel.y)) * amp_viento
 		draw_texture(tex_arbol, c - Vector2(16.0 - vaiven, 56.0))
+
+
+func _dibujar_camino_y_cercos() -> void:
+	# Lajas de piedra entre la casa, las parcelas y el puente (01-construccion.png)
+	for cel in CAMINO_LAJAS:
+		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
+			continue
+		var c: Vector2 = _cm(cel)
+		for ox in [-10.0, 2.0, 12.0]:
+			var oy: float = ox * 0.25
+			draw_colored_polygon(PackedVector2Array([
+				c + Vector2(ox - 5.0, oy),
+				c + Vector2(ox, oy - 3.0),
+				c + Vector2(ox + 5.0, oy),
+				c + Vector2(ox, oy + 3.0),
+			]), Color("c4b49a"))
+			draw_polyline(PackedVector2Array([
+				c + Vector2(ox - 5.0, oy),
+				c + Vector2(ox, oy - 3.0),
+				c + Vector2(ox + 5.0, oy),
+				c + Vector2(ox, oy + 3.0),
+				c + Vector2(ox - 5.0, oy),
+			]), Color("8c7d68"), 1.0)
+
+	# Alambrado rural de postes de madera bordeando la acequia (respetando el puente)
+	var col_poste: Color = Color("6b4728")
+	var col_luz_p: Color = Color("9e6e40")
+	var col_alambre: Color = Color(0.86, 0.82, 0.72, 0.58)
+	for lado_x in [8, 10]:
+		var prev_pos: Vector2 = Vector2.ZERO
+		var hay_prev: bool = false
+		for y in range(Grilla.ALTO):
+			if y == PUENTE_CELDA.y or (lado_x == 8 and y <= 3):
+				hay_prev = false
+				continue
+			var cel_p := Vector2i(lado_x, y)
+			if edificio_en_celda(cel_p) != "" or indice_parcela_en_celda(cel_p) >= 0:
+				hay_prev = false
+				continue
+			var off_borde: Vector2 = Vector2(12.0, 6.0) if lado_x == 8 else Vector2(-12.0, -6.0)
+			var p_base: Vector2 = _cm(cel_p) + off_borde
+			if hay_prev:
+				draw_line(prev_pos + Vector2(0.0, -5.0), p_base + Vector2(0.0, -5.0), col_alambre, 1.0)
+				draw_line(prev_pos + Vector2(0.0, -9.0), p_base + Vector2(0.0, -9.0), col_alambre, 1.0)
+			draw_line(p_base, p_base + Vector2(0.0, -11.0), col_poste, 2.2)
+			draw_line(p_base + Vector2(-1.0, 0.0), p_base + Vector2(-1.0, -10.0), col_luz_p, 1.0)
+			prev_pos = p_base
+			hay_prev = true
+
+
+func _dibujar_humo_chimenea() -> void:
+	# Humito cálido y tranquilo saliendo de la chimenea de la Casa de La Vuelta
+	var base_casa: PackedVector2Array = _rr(Vector2i(1, 0), 3, 2)
+	var centro_casa: Vector2 = (base_casa[0] + base_casa[2]) * 0.5
+	var boca: Vector2 = centro_casa + Vector2(-6.0, -66.0)
+	var t_h: float = 0.0 if movimiento_reducido else anim_tiempo
+	for i in range(4):
+		var fase: float = fmod(t_h * 0.42 + float(i) * 0.25, 1.0)
+		var pos_h: Vector2 = boca + Vector2(fase * 16.0 + sin(fase * 4.0) * 3.0, -fase * 28.0)
+		var rad: float = 2.5 + fase * 5.0
+		var alfa: float = (1.0 - fase) * 0.42
+		draw_circle(pos_h, rad, Color(0.98, 0.96, 0.92, alfa))
+
+
+func _dibujar_sombras_nubes() -> void:
+	# Sombras suaves de nubes cruzando el valle lentamente (respetando movimiento_reducido)
+	if movimiento_reducido or franja_horaria == "noche":
+		return
+	for ni in range(3):
+		var nx: float = ORIGEN_GRILLA.x + fmod(float(ni * 390) + anim_tiempo * 14.0, 1400.0) - 700.0
+		var ny: float = ORIGEN_GRILLA.y + 80.0 + float(ni * 110)
+		draw_circle(Vector2(nx, ny), 85.0, Color(0.10, 0.20, 0.25, 0.055))
+		draw_circle(Vector2(nx + 60.0, ny + 14.0), 62.0, Color(0.10, 0.20, 0.25, 0.050))
 
 
 func _dibujar_ruta_protagonista() -> void:
@@ -540,12 +630,31 @@ func _dibujar_ruta_protagonista() -> void:
 func _dibujar_fondo_valle() -> void:
 	var col_fondo: Color = FONDOS_ESTACION.get(estacion_actual, COLOR_FONDO)
 	draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 3200.0), col_fondo, true)
-	var contorno: PackedVector2Array = Grilla.rombo_rectangulo(Vector2i(0, 0), Grilla.ANCHO, Grilla.ALTO, ORIGEN_GRILLA)
-	var sombra := PackedVector2Array()
-	for p in contorno:
-		sombra.append(p + Vector2(0.0, 8.0))
-	draw_colored_polygon(sombra, Color(0.18, 0.28, 0.10, 0.45))
-	draw_polyline(_cerrar_poligono(contorno), Color("3c5e22"), 2.0)
+	# Prado continuo extendido alrededor de la chacra (sin borde duro de isla) + acequia hacia el horizonte
+	var clave_pasto: String = "terrain_grass" if estacion_actual == "primavera" else ("terrain_grass_" + estacion_actual)
+	var tex_p0 := _spr(clave_pasto)
+	var tex_p2 := _spr("terrain_grass_v2") if estacion_actual == "primavera" else tex_p0
+	var tex_p3 := _spr("terrain_grass_v3") if estacion_actual == "primavera" else tex_p0
+	var tex_agua := _spr("terrain_water")
+	var tex_flor := _spr("bush_flowers")
+	for y in range(-10, Grilla.ALTO + 10):
+		for x in range(-10, Grilla.ANCHO + 10):
+			if x >= 0 and x < Grilla.ANCHO and y >= 0 and y < Grilla.ALTO:
+				continue
+			var cel := Vector2i(x, y)
+			var c: Vector2 = _cm(cel)
+			if x == ACEQUIA_COLUMNA and tex_agua:
+				draw_texture(tex_agua, c - Vector2(32.0, 16.0))
+			elif tex_p0:
+				var hv: int = posmod(x * 19 + y * 31, 7)
+				var tex_sel := tex_p2 if hv == 0 else (tex_p3 if hv == 3 else tex_p0)
+				draw_texture(tex_sel, c - Vector2(32.0, 16.0))
+				if tex_flor and estacion_actual != "invierno" and posmod(x * 43 + y * 17, 19) == 0:
+					draw_texture(tex_flor, c - Vector2(16.0, 18.0))
+	# Sutil marco perimetral orgánico únicamente al construir
+	if modo_construccion:
+		var contorno: PackedVector2Array = _rr(Vector2i(0, 0), Grilla.ANCHO, Grilla.ALTO)
+		draw_polyline(_cerrar_poligono(contorno), Color(1.0, 0.94, 0.72, 0.55), 2.0)
 
 
 func _dibujar_grilla() -> void:
@@ -553,24 +662,37 @@ func _dibujar_grilla() -> void:
 	var tex_pasto := _spr(clave_pasto)
 	if tex_pasto == null:
 		tex_pasto = _spr("terrain_grass")
+	var tex_p2 := _spr("terrain_grass_v2") if estacion_actual == "primavera" else tex_pasto
+	var tex_p3 := _spr("terrain_grass_v3") if estacion_actual == "primavera" else tex_pasto
+	var tex_compuerta := _spr("sluice_gate")
 	for y in range(Grilla.ALTO):
 		for x in range(Grilla.ANCHO):
 			var celda := Vector2i(x, y)
 			var poly: PackedVector2Array = _rc(celda)
 			if es_acequia(celda):
 				_dibujar_baldosa_acequia(celda, poly)
+				if celda == Vector2i(ACEQUIA_COLUMNA, PUENTE_CELDA.y + 1) and tex_compuerta:
+					var cc: Vector2 = _cm(celda)
+					draw_texture(tex_compuerta, cc - Vector2(32.0, 32.0))
+					if not movimiento_reducido:
+						var sp: float = fmod(anim_tiempo * 3.0, 1.0)
+						draw_circle(cc + Vector2(-4.0 - sp * 4.0, 2.0 + sp * 3.0), 2.2, Color(0.90, 0.98, 1.0, (1.0 - sp) * 0.85))
+						draw_circle(cc + Vector2(2.0 - sp * 3.0, 5.0 + sp * 3.0), 1.8, Color(1.0, 1.0, 1.0, (1.0 - sp) * 0.80))
 			elif es_puente(celda):
 				_dibujar_baldosa_acequia(celda, poly)
 				_dibujar_puente(celda)
 			else:
 				if tex_pasto:
 					var c: Vector2 = _cm(celda)
-					var tinte: Color = Color.WHITE if ((x + y) % 2 == 0) else Color(0.95, 0.97, 0.95, 1.0)
-					draw_texture(tex_pasto, c - Vector2(32.0, 16.0), tinte)
+					var hv: int = posmod(x * 17 + y * 29, 9)
+					var tex_u := tex_p2 if hv == 1 else (tex_p3 if hv == 5 else tex_pasto)
+					draw_texture(tex_u, c - Vector2(32.0, 16.0))
 				else:
 					var tono: Color = COLOR_PASTO_A if ((x + y) % 2 == 0) else COLOR_PASTO_B
 					draw_colored_polygon(poly, tono)
-				draw_polyline(_cerrar_poligono(poly), COLOR_BORDE_GRILLA, 1.0)
+				# GDD §37: la grilla aparece solo al construir!
+				if modo_construccion:
+					draw_polyline(_cerrar_poligono(poly), Color(1.0, 0.96, 0.84, 0.28), 1.0)
 				_dibujar_detalle_pasto(celda)
 
 
@@ -632,15 +754,20 @@ func _dibujar_puente(celda: Vector2i) -> void:
 
 
 func _dibujar_detalle_pasto(celda: Vector2i) -> void:
-	if indice_parcela_en_celda(celda) >= 0 or edificio_en_celda(celda) != "":
+	if indice_parcela_en_celda(celda) >= 0 or edificio_en_celda(celda) != "" or CAMINO_LAJAS.has(celda):
 		return
-	var hash_v: int = (celda.x * 37 + celda.y * 17) % 11
+	if celda == CARTEL_CELDA or not SistemaFauna.especie_en_celda(celda).is_empty():
+		return
+	var hash_v: int = (celda.x * 37 + celda.y * 17) % 13
 	var c: Vector2 = _cm(celda)
-	if hash_v == 0:
-		draw_circle(c + Vector2(-6.0, -2.0), 1.8, Color("fff6cc"))
-		draw_circle(c + Vector2(-2.0, 3.0), 1.5, Color("f6b94b"))
-	elif hash_v == 4:
-		draw_circle(c + Vector2(5.0, -1.0), 1.6, Color("b58de0"))
+	var tex_flor := _spr("bush_flowers")
+	if hash_v == 0 and tex_flor and estacion_actual != "invierno":
+		draw_texture(tex_flor, c - Vector2(16.0, 18.0))
+	elif hash_v == 5:
+		draw_circle(c + Vector2(-5.0, -1.0), 1.6, Color("fff6d2"))
+		draw_circle(c + Vector2(-1.0, 2.5), 1.4, Color("f6b94b"))
+	elif hash_v == 9:
+		draw_circle(c + Vector2(6.0, -1.0), 1.8, Color("b8ad9c"))
 
 
 func _dibujar_edificios() -> void:
@@ -701,46 +828,50 @@ func _dibujar_bloque_iso(
 
 
 func _dibujar_molino(base: PackedVector2Array, centro: Vector2) -> void:
-	draw_colored_polygon(base, Color("688f38"))
-	draw_polyline(_cerrar_poligono(base), Color("486924"), 1.2)
 	var cima := centro + Vector2(0.0, -44.0)
 	var tex_wm := _spr("windmill_base")
 	if tex_wm:
 		draw_texture(tex_wm, centro - Vector2(32.0, 62.0))
 	else:
+		draw_colored_polygon(base, Color("688f38"))
 		var pie_izq := centro + Vector2(-14.0, 6.0)
 		var pie_der := centro + Vector2(14.0, 6.0)
 		draw_line(pie_izq, cima, Color("5a4e44"), 3.0)
 		draw_line(pie_der, cima, Color("5a4e44"), 3.0)
-		draw_line(centro + Vector2(-8.0, -10.0), centro + Vector2(8.0, -10.0), Color("5a4e44"), 2.0)
-		draw_line(centro + Vector2(-5.0, -24.0), centro + Vector2(5.0, -24.0), Color("5a4e44"), 2.0)
 	var activo: bool = bool(estado_vista.get("molino_activo", false))
-	var color_aspa: Color = COLOR_RESALTADO if activo else Color("c9b99b")
-	for i in range(4):
-		var ang: float = angulo_aspas + float(i) * (PI * 0.5)
-		var punta: Vector2 = cima + Vector2(cos(ang) * 19.0, sin(ang) * 19.0)
-		draw_line(cima, punta, color_aspa, 3.0)
-	draw_circle(cima, 4.0, Color("3c332c"))
+	var color_aspa: Color = COLOR_RESALTADO if activo else Color("d4c7b0")
+	# Rueda multipala argentina clásica (8 aspas + aro metálico exterior)
+	var pts_aro := PackedVector2Array()
+	for k in range(17):
+		var a_k: float = float(k) * TAU / 16.0
+		pts_aro.append(cima + Vector2(cos(a_k) * 16.0, sin(a_k) * 16.0))
+	draw_polyline(pts_aro, Color(color_aspa.r, color_aspa.g, color_aspa.b, 0.72), 1.3)
+	for i in range(8):
+		var ang: float = angulo_aspas + float(i) * (TAU / 8.0)
+		var punta: Vector2 = cima + Vector2(cos(ang) * 17.5, sin(ang) * 17.5)
+		draw_line(cima, punta, color_aspa, 2.0)
+	draw_circle(cima, 3.8, Color("c84b31") if activo else Color("4a3d34"))
 	var nombre_m: String = str(estado_vista.get("molino_nombre", ""))
 	var texto_m: String = "Molino · %s %s" % [nombre_m, str(estado_vista.get("molino_texto", ""))] if activo else "Molino · libre"
-	_dibujar_etiqueta_mundo(cima + Vector2(18.0, -22.0), texto_m.strip_edges(), COLOR_RESALTADO if activo else COLOR_CREMA)
+	_dibujar_etiqueta_mundo(cima + Vector2(18.0, -24.0), texto_m.strip_edges(), COLOR_RESALTADO if activo else COLOR_CREMA)
 
 
 func _dibujar_cisterna(base: PackedVector2Array, centro: Vector2) -> void:
-	draw_colored_polygon(base, Color("688f38"))
-	draw_polyline(_cerrar_poligono(base), Color("486924"), 1.2)
 	var tex_cis := _spr("cistern")
 	if tex_cis:
 		draw_texture(tex_cis, centro - Vector2(64.0, 74.0))
 	else:
+		draw_colored_polygon(base, Color("688f38"))
 		draw_line(centro + Vector2(-12.0, 6.0), centro + Vector2(-9.0, -14.0), Color("704c2e"), 2.5)
 		draw_line(centro + Vector2(12.0, 6.0), centro + Vector2(9.0, -14.0), Color("704c2e"), 2.5)
 	var agua_actual: int = int(estado_vista.get("agua", 12))
 	var agua_max: int = maxi(1, int(estado_vista.get("agua_max", 12)))
 	var ratio: float = clampf(float(agua_actual) / float(agua_max), 0.0, 1.0)
-	var alto_nivel: float = 20.0 * ratio
-	draw_rect(Rect2(centro.x - 16.0, centro.y - 26.0 - alto_nivel, 32.0, alto_nivel), Color(COLOR_ACEQUIA.r, COLOR_ACEQUIA.g, COLOR_ACEQUIA.b, 0.85), true)
-	_dibujar_etiqueta_mundo(centro + Vector2(0.0, -56.0), "Agua %d/%d" % [agua_actual, agua_max], COLOR_CREMA)
+	# Indicador sutil de nivel de agua integrado al lateral de la cisterna
+	draw_rect(Rect2(centro.x - 18.0, centro.y - 49.0, 4.0, 22.0), Color(0.10, 0.14, 0.18, 0.85), true)
+	var alto_n: float = 20.0 * ratio
+	draw_rect(Rect2(centro.x - 17.0, centro.y - 28.0 - alto_n, 2.0, alto_n), Color("4ed4ed"), true)
+	_dibujar_etiqueta_mundo(centro + Vector2(0.0, -58.0), "Agua %d/%d" % [agua_actual, agua_max], Color("bfefff"))
 
 
 func _dibujar_parcelas() -> void:
@@ -974,11 +1105,12 @@ func _dibujar_etiqueta_mundo(pos: Vector2, texto: String, color_texto: Color) ->
 	var fuente: Font = ThemeDB.fallback_font
 	if fuente == null:
 		return
-	var tam: int = 12
+	var tam: int = 11
 	var ancho: float = fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
-	var fondo_rect := Rect2(pos.x - ancho * 0.5 - 6.0, pos.y - 13.0, ancho + 12.0, 17.0)
-	draw_rect(fondo_rect, Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.84), true)
-	draw_rect(fondo_rect, Color(COLOR_RESALTADO.r, COLOR_RESALTADO.g, COLOR_RESALTADO.b, 0.45), false, 1.0)
+	var fondo_rect := Rect2(pos.x - ancho * 0.5 - 6.0, pos.y - 12.0, ancho + 12.0, 16.0)
+	draw_rect(Rect2(fondo_rect.position + Vector2(1.0, 2.0), fondo_rect.size), Color(0.0, 0.0, 0.0, 0.30), true)
+	draw_rect(fondo_rect, Color(0.11, 0.11, 0.13, 0.78), true)
+	draw_rect(fondo_rect, Color(COLOR_RESALTADO.r, COLOR_RESALTADO.g, COLOR_RESALTADO.b, 0.58), false, 1.0)
 	draw_string(fuente, Vector2(pos.x - ancho * 0.5, pos.y), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, color_texto)
 
 

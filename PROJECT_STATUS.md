@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 2.1.0 (Pedidos Rotativos 6 h + Giro Cámara 90° + Mover Edificios + Exportación Peras + Gráfico Bolsa + 47 Sprites PNG y 13 Audios WAV · Guardado v11)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 2.2.0 (Gran Renovación Visual Pixel Art con Hue-Shifting, 51 Sprites PNG, Prado Continuo, Compuerta de Acequia y HUD Cozy · 31 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 
