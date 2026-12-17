@@ -6,14 +6,14 @@ extends Node
 
 signal respuesta_recibida(respuesta: Dictionary)
 
-var url_base: String = "http://127.0.0.1:8765"
+var url_base: String = "https://entre-acequias-d2.onrender.com"
 var _http: HTTPRequest
 var _ultima_es_salud: bool = false
 
 
 func _ready() -> void:
 	_http = HTTPRequest.new()
-	_http.timeout = 5.0
+	_http.timeout = 12.0
 	_http.request_completed.connect(_al_completar)
 	add_child(_http)
 

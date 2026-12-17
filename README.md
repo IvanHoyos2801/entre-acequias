@@ -37,6 +37,7 @@
 ## Jugar ahora, descargas y kit de lanzamiento
 
 - **Versión Web (HTML5 sin instalación)**: https://ivanhoyos2801.github.io/entre-acequias/
+- **Servidor D2 público oficial (Bolsa / Remates / Cooperativa)**: https://entre-acequias-d2.onrender.com/salud *(preconfigurado por defecto en el juego)*
 - **Descargas de escritorio (Windows / Linux / macOS)**: https://github.com/IvanHoyos2801/entre-acequias/releases/latest
 - **Landing Showcase local/estática**: [docs/index.html](docs/index.html)
 - **Publicar en itch.io**: [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md) + `python3 tools/empaquetar_itchio.py --version 2.7.0`
