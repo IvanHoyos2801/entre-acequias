@@ -1,0 +1,17 @@
+# Blueprint de Render.com para desplegar el Servidor D2 de Entre Acequias en 1 clic.
+# Importalo en https://dashboard.render.com -> New -> Blueprint y conectá tu repositorio GitHub.
+services:
+  - type: web
+    name: entre-acequias-d2
+    runtime: docker
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    plan: free
+    healthCheckPath: /salud
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: DB_PATH
+        value: /tmp/servidor_d2.sqlite
+      - key: CORS_ORIGIN
+        value: "*"

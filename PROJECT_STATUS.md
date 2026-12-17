@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 2.6.0 (Upgrade Visual Nivel 5 de 5 · Edición Showcase · 91 Sprites PNG, Shaders 2D Web-Safe, Menú sobre Chacra Viva, Vitrina Ilustrada de Logros y Fauna, Partículas de Juice y Transiciones Tween · 35 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 2.7.0 (Lanzamiento Público + Servidor D2 Web-Ready CORS/Render/Fly.io + Galería Oficial HD, Landing Showcase, Kit itch.io/Hito 6 y 91 Sprites PNG · 36 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

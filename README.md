@@ -1,10 +1,20 @@
 # Entre Acequias
 
-![Portada de Entre Acequias](godot_project/portada.png)
+![Menú Showcase de Entre Acequias](docs/media/01-menu-showcase.png)
 
-**Entre Acequias** es un videojuego rural argentino de gestión agropecuaria en pixel art isométrico (`2:1`), ambientado en **La Vuelta** (Alto Valle de Río Negro) y expandido hacia las seis regiones productivas de Argentina. Desarrollado en **Godot 4.7.2** (GDScript) + **Python 3** estándar (simulaciones económicas, verificación automatizada y servidor D2 aislado).
+**Entre Acequias** es un videojuego rural argentino de gestión agropecuaria en pixel art isométrico (`2:1`), ambientado en **La Vuelta** (Alto Valle de Río Negro) y expandido hacia las seis regiones productivas de Argentina. Desarrollado en **Godot 4.7.2** (GDScript) + **Python 3** estándar (simulaciones económicas, verificación automatizada y servidor D2 aislado con CORS y SQLite).
 
-## Características principales (v2.6.0 · Edición Showcase · Upgrade Visual Nivel 5/5)
+## Galería oficial (v2.7.0 · Edición Showcase)
+
+| Primavera en La Vuelta | Otoño al atardecer |
+|---|---|
+| ![Primavera](docs/media/02-chacra-primavera.png) | ![Otoño](docs/media/03-chacra-otono-atardecer.png) |
+
+| Invierno de noche | Equipo con retratos pixel art |
+|---|---|
+| ![Invierno](docs/media/04-chacra-invierno-noche.png) | ![Equipo](docs/media/05-taller-equipo-retratos.png) |
+
+## Características principales (v2.7.0 · Lanzamiento Público + D2 Web-Ready)
 
 - **Chacra en tiempo real con progreso offline exacto** (`EA-001` a `EA-021`):
   - Grilla isométrica `12×12`, cámara con zoom entero (`1×/2×/3×`), **giro de vista en 90° (`Q`/`G` y `↶`/`↷`)**, seguimiento con doble clic, reubicación gratuita de edificios libres (**Mover**) y protagonista personalizable (nombre, camisa y sombrero) con navegación BFS.
@@ -22,12 +32,16 @@
   - **Guía Interactiva 1/5..5/5**, persistencia independiente de ajustes (`100%/125%/150%`, `movimiento_reducido`, volumen), **restauración segura de respaldo `.bak`** y registrador local offline del Hito 6.
 - **Economía Conectada D2 (100% aislada del saldo local · `EA-022` a `EA-026`)**:
   - Bolsa con comisión `divmod/20` y **gráfico interactivo de precios (`24h/7d/28d`)**, fletes offline, **Embarque internacional de peras en Puerto Sauzal**, cooperativas por mayores restos, **Remate de hacienda de Puesto La Jarilla** (extensión anti-sniping `+2 min`), **Sede de Cooperativa con doble aprobación**, **Préstamo de maquinaria cooperativa**, **Contratistas rurales (Fletes El Hornero)**, visitas de solo lectura y feria aislada.
-  - Servidor Python puro [server/servidor_d2.py](server/servidor_d2.py) con **SQLite**, registro/login **PBKDF2-SHA256**, `GET /salud`, soporte **TLS/HTTPS** (`--cert`/`--key`) y [server/Dockerfile](server/Dockerfile).
+  - Servidor Python puro [server/servidor_d2.py](server/servidor_d2.py) con **SQLite**, **CORS Web-ready**, registro/login **PBKDF2-SHA256**, `GET /salud` + botón **`Probar conexión`** en el juego, soporte **TLS/HTTPS**, [render.yaml](render.yaml) (deploy en 1 clic), [server/fly.toml](server/fly.toml) y [server/Dockerfile](server/Dockerfile).
 
-## Jugar en el navegador (GitHub Pages) y descargas
+## Jugar ahora, descargas y kit de lanzamiento
 
-- **Versión Web (HTML5 sin instalación)**: https://ivanhoyos2801.github.io/entre-acequias/ *(desplegada automáticamente por [ci-release.yml](.github/workflows/ci-release.yml) al activar **Settings → Pages → Source: GitHub Actions** en el repositorio)*.
-- **Descargas de escritorio (Windows / Linux / macOS)**: sección **Releases** del repositorio (publicadas automáticamente con checksums SHA-256 en cada tag `v*`).
+- **Versión Web (HTML5 sin instalación)**: https://ivanhoyos2801.github.io/entre-acequias/
+- **Descargas de escritorio (Windows / Linux / macOS)**: https://github.com/IvanHoyos2801/entre-acequias/releases/latest
+- **Landing Showcase local/estática**: [docs/index.html](docs/index.html)
+- **Publicar en itch.io**: [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md) + `python3 tools/empaquetar_itchio.py --version 2.7.0`
+- **Kit para 5 testers (Hito 6)**: [docs/KIT_TESTERS_HITO6.md](docs/KIT_TESTERS_HITO6.md)
+- **Desplegar Servidor D2 en Render / Fly.io**: [server/README_DEPLOY.md](server/README_DEPLOY.md)
 
 ## Verificación automatizada
 
@@ -35,7 +49,7 @@
 python3 tests/verify.py
 ```
 
-Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + Auth PBKDF2 + Remates + Contratistas`) y las **35 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
+Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + CORS + Auth PBKDF2 + Remates + Contratistas`) y las **36 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
 
 ## Servidor D2 y Empaquetado Release
 

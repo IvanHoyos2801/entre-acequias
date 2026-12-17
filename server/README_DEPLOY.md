@@ -1,35 +1,42 @@
-# Despliegue del Servidor D2 de Entre Acequias (v1.2.0)
+# Despliegue del Servidor D2 de Entre Acequias (Web-Ready + CORS + HTTPS)
 
-`server/servidor_d2.py` no requiere dependencias externas (`pip`): usa únicamente la biblioteca estándar de Python (`sqlite3`, `http.server`, `hashlib`, `hmac`, `ssl`).
+El servidor [servidor_d2.py](servidor_d2.py) implementa la economía conectada D2 (Bolsa, Fletes, Cooperativas con doble aprobación, Remates con anti-sniping y Contratistas rurales) en Python 3 estándar con **SQLite**, **PBKDF2-SHA256**, **CORS** (compatible con Web HTML5 en GitHub Pages e itch.io) y **TLS opcional**. Nunca importa saldos locales.
 
-## 1. Ejecución local / LAN
+## Opción 1 (más rápida y gratis): Render.com en 1 clic
+
+1. Entrá a https://dashboard.render.com → **New** → **Blueprint**.
+2. Conectá el repositorio `IvanHoyos2801/entre-acequias` — Render detectará automáticamente [../render.yaml](../render.yaml).
+3. Hacé clic en **Apply**. En ~1 minuto te dará una URL pública HTTPS (ej.: `https://entre-acequias-d2.onrender.com`).
+4. Verificá abriendo `https://entre-acequias-d2.onrender.com/salud` (debe responder `{"ok": true, "cors": true, ...}`).
+5. Dentro del juego: abrí **Bolsa (B)** → **Modo: Remoto HTTP**, pegá tu URL HTTPS y pulsá **Probar conexión**.
+
+> Nota: En el plan gratuito de Render el contenedor se duerme tras 15 min sin uso y usa `/tmp/servidor_d2.sqlite`. Si querés persistencia permanente entre reinicios, agregá un Disk montado en `/data` y cambiá `DB_PATH=/data/servidor_d2.sqlite` (o usá Fly.io abajo).
+
+## Opción 2 (persistencia SQLite en disco en Sudamérica `gru`): Fly.io
 
 ```bash
-python3 server/servidor_d2.py --host 127.0.0.1 --port 8765 --db server/servidor_d2.sqlite
+cd server
+fly launch --no-deploy --copy-config
+fly volumes create ea_d2_data --size 1 --region gru
+fly deploy
 ```
 
-Verificación de salud:
+Fly.io provee HTTPS automático con certificado TLS gestionado y monta el volumen SQLite persistente en `/data/servidor_d2.sqlite`.
 
-```bash
-curl http://127.0.0.1:8765/salud
-```
-
-## 2. Ejecución con Docker
+## Opción 3: Docker local o VPS propio
 
 ```bash
 docker build -t entre-acequias-d2 ./server
 docker run -d --name ea-d2 -p 8765:8765 -v ea_d2_data:/data entre-acequias-d2
+curl http://127.0.0.1:8765/salud
 ```
 
-## 3. Producción con HTTPS / TLS nativo
+## Variables de entorno soportadas
 
-```bash
-python3 server/servidor_d2.py \
-  --host 0.0.0.0 \
-  --port 8443 \
-  --db /var/lib/entre-acequias/servidor_d2.sqlite \
-  --cert /etc/letsencrypt/live/tu-dominio/fullchain.pem \
-  --key /etc/letsencrypt/live/tu-dominio/privkey.pem
-```
-
-En el cliente (`EntreAcequias.exe`), abrir **Bolsa D2 → Modo: HTTP**, ingresar `https://tu-dominio:8443`, crear cuenta o iniciar sesión y pulsar **Sincronizar**. El saldo del servidor se mantiene 100% separado de la partida local.
+| Variable | Defecto | Descripción |
+|---|---|---|
+| `HOST` | `127.0.0.1` (`0.0.0.0` en Docker) | Interfaz de escucha |
+| `PORT` | `8765` | Puerto HTTP/HTTPS |
+| `DB_PATH` | memoria (`/data/servidor_d2.sqlite` en Docker) | Ruta del archivo SQLite |
+| `CORS_ORIGIN` | `*` | Origen permitido para clientes Web HTML5 |
+| `TLS_CERT` / `TLS_KEY` | vacío | Certificados PEM si terminás TLS directo en Python |

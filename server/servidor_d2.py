@@ -13,6 +13,7 @@ from contextlib import closing
 import hashlib
 import hmac
 import json
+import os
 import re
 import secrets
 import sqlite3
@@ -344,21 +345,44 @@ class EstadoServidorD2:
             return res
 
 
-def crear_handler(estado: EstadoServidorD2, tls_activo: bool = False):
+def crear_handler(estado: EstadoServidorD2, tls_activo: bool = False, cors_origin: str = "*"):
     class Handler(BaseHTTPRequestHandler):
+        def _enviar_cors(self) -> None:
+            self.send_header("Access-Control-Allow-Origin", cors_origin)
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+            self.send_header("Access-Control-Max-Age", "86400")
+
+        def do_OPTIONS(self) -> None:
+            self.send_response(204)
+            self._enviar_cors()
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
         def do_GET(self) -> None:
-            if self.path != "/salud":
-                self.send_error(404)
-                return
-            with estado._lock:
+            if self.path == "/":
                 cuerpo = json.dumps({
                     "ok": True,
+                    "servicio": "Entre Acequias · Servidor D2",
                     "version": VERSION_SERVIDOR,
-                    "cuentas": len(estado.cuentas),
-                    "publicaciones": len(estado.publicaciones),
-                    "tls": tls_activo,
+                    "endpoints": {"salud": "/salud", "comando": "/comando"},
+                    "cors": True,
                 }).encode("utf-8")
+            elif self.path == "/salud":
+                with estado._lock:
+                    cuerpo = json.dumps({
+                        "ok": True,
+                        "version": VERSION_SERVIDOR,
+                        "cuentas": len(estado.cuentas),
+                        "publicaciones": len(estado.publicaciones),
+                        "tls": tls_activo,
+                        "cors": True,
+                    }).encode("utf-8")
+            else:
+                self.send_error(404)
+                return
             self.send_response(200)
+            self._enviar_cors()
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(cuerpo)))
             self.end_headers()
@@ -378,6 +402,7 @@ def crear_handler(estado: EstadoServidorD2, tls_activo: bool = False):
             resp = estado.procesar(data)
             cuerpo = json.dumps(resp).encode("utf-8")
             self.send_response(200)
+            self._enviar_cors()
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(cuerpo)))
             self.end_headers()
@@ -390,15 +415,16 @@ def crear_handler(estado: EstadoServidorD2, tls_activo: bool = False):
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Servidor D2 aislado de Entre Acequias (SQLite + Auth PBKDF2 + TLS)")
-    parser.add_argument("--host", default="127.0.0.1")
-    parser.add_argument("--port", type=int, default=8765)
-    parser.add_argument("--db", default="", help="Ruta al archivo SQLite de persistencia")
-    parser.add_argument("--cert", default="", help="Certificado PEM opcional para activar HTTPS/TLS")
-    parser.add_argument("--key", default="", help="Clave privada PEM opcional para activar HTTPS/TLS")
+    parser = argparse.ArgumentParser(description="Servidor D2 aislado de Entre Acequias (SQLite + Auth PBKDF2 + TLS + CORS)")
+    parser.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"))
+    parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8765")))
+    parser.add_argument("--db", default=os.environ.get("DB_PATH", ""), help="Ruta al archivo SQLite de persistencia")
+    parser.add_argument("--cors", default=os.environ.get("CORS_ORIGIN", "*"), help="Origen permitido para CORS (ej. * o https://ivanhoyos2801.github.io)")
+    parser.add_argument("--cert", default=os.environ.get("TLS_CERT", ""), help="Certificado PEM opcional para activar HTTPS/TLS")
+    parser.add_argument("--key", default=os.environ.get("TLS_KEY", ""), help="Clave privada PEM opcional para activar HTTPS/TLS")
     ns = parser.parse_args()
     tls_activo = bool(ns.cert and ns.key)
-    srv = ThreadingHTTPServer((ns.host, ns.port), crear_handler(EstadoServidorD2(ns.db or None), tls_activo))
+    srv = ThreadingHTTPServer((ns.host, ns.port), crear_handler(EstadoServidorD2(ns.db or None), tls_activo, ns.cors))
     if tls_activo:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(certfile=ns.cert, keyfile=ns.key)

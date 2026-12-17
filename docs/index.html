@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Entre Acequias · Gestión rural argentina en pixel art</title>
+  <meta name="description" content="Videojuego rural argentino de gestión agropecuaria en pixel art isométrico ambientado en el Alto Valle de Río Negro. Jugá gratis en el navegador o descargalo para Windows, Linux y macOS." />
+  <style>
+    :root {
+      --carbon: #1d1e22;
+      --panel: #25272c;
+      --crema: #fff1d2;
+      --ambar: #f6b94b;
+      --petroleo: #006b60;
+      --petroleo-h: #00897b;
+      --agua: #5dd8f2;
+      --borde: #6d5c3e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: radial-gradient(circle at top left, #2d382a 0%, var(--carbon) 48%, #151619 100%);
+      color: var(--crema);
+      line-height: 1.55;
+    }
+    a { color: var(--ambar); text-decoration: none; }
+    header {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 40px 20px 28px;
+      text-align: center;
+    }
+    .badge {
+      display: inline-block;
+      padding: 4px 12px;
+      border-radius: 999px;
+      border: 1px solid var(--ambar);
+      background: rgba(246, 185, 75, 0.12);
+      color: var(--ambar);
+      font-size: 13px;
+      letter-spacing: 0.4px;
+      margin-bottom: 14px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(2.1rem, 4.5vw, 3.4rem);
+      color: var(--ambar);
+      letter-spacing: 1px;
+    }
+    .sub {
+      max-width: 720px;
+      margin: 0 auto 24px;
+      font-size: 1.1rem;
+      color: #e8dec5;
+    }
+    .cta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: center;
+      margin-bottom: 28px;
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 13px 22px;
+      border-radius: 10px;
+      font-weight: 600;
+      border: 2px solid var(--ambar);
+      transition: transform 0.14s ease, background 0.14s ease;
+    }
+    .btn:hover { transform: translateY(-2px); }
+    .btn-primary {
+      background: var(--petroleo);
+      color: #ffffff;
+    }
+    .btn-primary:hover { background: var(--petroleo-h); }
+    .btn-sec {
+      background: var(--panel);
+      color: var(--crema);
+    }
+    .hero-shot {
+      width: 100%;
+      max-width: 1040px;
+      border-radius: 14px;
+      border: 2px solid var(--ambar);
+      box-shadow: 0 22px 60px rgba(0, 0, 0, 0.55);
+      image-rendering: pixelated;
+    }
+    main {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 10px 20px 64px;
+    }
+    h2 {
+      color: var(--ambar);
+      margin: 42px 0 16px;
+      font-size: 1.6rem;
+      border-bottom: 1px solid rgba(246, 185, 75, 0.25);
+      padding-bottom: 8px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 16px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--borde);
+      border-radius: 12px;
+      padding: 18px;
+    }
+    .card h3 {
+      margin: 0 0 8px;
+      color: var(--ambar);
+      font-size: 1.08rem;
+    }
+    .card p { margin: 0; color: #e2d8bf; font-size: 0.96rem; }
+    .gallery {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(310px, 1fr));
+      gap: 16px;
+    }
+    .shot {
+      background: var(--panel);
+      border: 1px solid var(--borde);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .shot img {
+      width: 100%;
+      display: block;
+      image-rendering: pixelated;
+    }
+    .shot figcaption {
+      padding: 10px 14px;
+      font-size: 0.9rem;
+      color: #ded2b7;
+    }
+    footer {
+      text-align: center;
+      padding: 28px 20px 44px;
+      color: #a89f8c;
+      font-size: 0.9rem;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <span class="badge">Edición Showcase v2.7.0 · Alto Valle de Río Negro · Gratis</span>
+    <h1>ENTRE ACEQUIAS</h1>
+    <p class="sub">
+      Un juego rural argentino de gestión agropecuaria en pixel art isométrico. Cultivá a tu ritmo sin castigos por ausencia, cuidá el agua de la acequia, armá tu equipo en La Vuelta y comerciá por las seis regiones de Argentina.
+    </p>
+    <div class="cta-row">
+      <a class="btn btn-primary" href="https://ivanhoyos2801.github.io/entre-acequias/">▶ Jugar ahora en el navegador</a>
+      <a class="btn btn-sec" href="https://github.com/IvanHoyos2801/entre-acequias/releases/latest">⬇ Descargar Windows / Linux / macOS</a>
+      <a class="btn btn-sec" href="https://github.com/IvanHoyos2801/entre-acequias">★ Ver en GitHub</a>
+    </div>
+    <img class="hero-shot" src="media/01-menu-showcase.png" alt="Menú Showcase de Entre Acequias sobre la chacra viva al atardecer" />
+  </header>
+
+  <main>
+    <h2>Qué hace único a Entre Acequias</h2>
+    <div class="grid">
+      <div class="card">
+        <h3>🌾 Gestión real sin apuros ni trampas</h3>
+        <p>El reloj avanza en tiempo real incluso con el juego cerrado, pero nunca se pudren los cultivos ni cobramos salarios en ausencia. Incluye planificador «¿Cuándo volvés?» y franja lateral de escritorio (720×120).</p>
+      </div>
+      <div class="card">
+        <h3>💧 Identidad argentina del Alto Valle</h3>
+        <p>Acequia con compuerta y juncos, casa con parra de uvas y mate, monte frutal estacional, guitarra criolla en las 4 estaciones australes y libreta de fauna silvestre (tero, hornero, choique) sin captura.</p>
+      </div>
+      <div class="card">
+        <h3>🤝 Equipo con rostro y agricultura viva</h3>
+        <p>Trabajá junto a Luz Ferreyra, Malena, Ramiro y Nadia (con retratos pixel art, energía y descansos con pan de horno de barro), suelos diferenciados, compostera, colmenar y rotación de cultivos.</p>
+      </div>
+      <div class="card">
+        <h3>⚖️ 6 Regiones + Economía Conectada D2</h3>
+        <p>Expandite desde Río Negro hacia Pampa, Patagonia, Cuyo, Litoral y Noroeste, y conectate opcionalmente al servidor D2 aislado con Bolsa de precios, Remates con anti-sniping y Cooperativa.</p>
+      </div>
+    </div>
+
+    <h2>Galería oficial (Edición Showcase)</h2>
+    <div class="gallery">
+      <figure class="shot">
+        <img src="media/02-chacra-primavera.png" alt="La Vuelta en Primavera al mediodía" />
+        <figcaption><strong>Primavera en La Vuelta:</strong> manzanos en flor, acequia con juncos, trigo, girasoles y horno de barro activo.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="media/03-chacra-otono-atardecer.png" alt="Otoño dorado al atardecer con sombras largas" />
+        <figcaption><strong>Otoño al atardecer:</strong> álamos dorados, hojas caídas, haces solares y sombras direccionales.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="media/04-chacra-invierno-noche.png" alt="Invierno nocturno con luces cálidas" />
+        <figcaption><strong>Invierno de noche:</strong> ventanas cálidas, farol en el puente, horno encendido y luciérnagas sobre la acequia.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="media/05-taller-equipo-retratos.png" alt="Panel Taller con galería de retratos pixel art del equipo" />
+        <figcaption><strong>Equipo de la chacra:</strong> Luz, Malena, Ramiro y Nadia con retratos pixel art y oficios complementarios.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="media/06-diario-logros-fauna.png" alt="Diario con vitrina de 10 logros y libreta ilustrada de fauna" />
+        <figcaption><strong>Logros y Fauna del Valle:</strong> vitrina de 10 medallas y libreta de avistamientos sin captura.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="media/01-menu-showcase.png" alt="Menú de inicio sobre la chacra viva" />
+        <figcaption><strong>Menú Showcase vivo:</strong> paneo suave sobre tu propia chacra con bardas patagónicas al fondo.</figcaption>
+      </figure>
+    </div>
+
+    <h2>Probá y ayudanos a mejorar (Hito 6)</h2>
+    <div class="card">
+      <p>
+        ¿Querés participar de la prueba abierta? Jugá 15 minutos en la versión Web o de escritorio, presioná <strong>F1</strong> y hacé clic en <strong>Exportar Hito 6</strong> para compartir tus métricas anónimas de experiencia.
+        También podés desplegar tu propio servidor cooperativo D2 gratis en Render o Fly.io con <a href="https://github.com/IvanHoyos2801/entre-acequias/blob/main/server/README_DEPLOY.md">esta guía</a>.
+      </p>
+    </div>
+  </main>
+
+  <footer>
+    Entre Acequias · Hecho con Godot 4.7.2 + Python 3 · 91 sprites pixel art artesanales · 13 pistas de audio criollo · 36 suites de verificación automatizada.
+  </footer>
+</body>
+</html>

@@ -1,12 +1,14 @@
-# Próximos pasos tras v2.6.0 (Edición Showcase · Nivel 5 de 5)
+# Próximos pasos tras v2.7.0 (Lanzamiento Público + D2 Web-Ready)
 
-La edición **v2.6.0** de **Entre Acequias** completa los **5 niveles de upgrade visual** sobre el GDD completo (**91 sprites pixel art artesanales**, shaders 2D Web-safe de haces solares y viñeta, Menú Showcase sobre la chacra viva con paneo panorámico y escudo oficial, vitrina ilustrada de logros y tarjetas de fauna, equipo animado con retratos pixel art, partículas de juice y transiciones suaves `Tween`), verificada con **35 suites Godot**, empaquetada (`builds/EntreAcequias-v2.6.0-Windows.zip` + `.sha256`) y publicada en GitHub (`main`, tag `v2.6.0`).
+**Entre Acequias v2.7.0** queda 100% listo para lanzamiento público, con **36 suites Godot**, **91 sprites PNG**, **shaders 2D Web-safe**, **6 capturas oficiales HD**, landing [docs/index.html](docs/index.html), kit listo para subir a **itch.io** ([docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md) + `builds/EntreAcequias-v2.7.0-Web-itchio.zip`), kit para 5 testers ([docs/KIT_TESTERS_HITO6.md](docs/KIT_TESTERS_HITO6.md)) y servidor D2 con **CORS** listo para desplegar gratis en 1 clic en Render ([render.yaml](render.yaml)) o Fly.io ([server/fly.toml](server/fly.toml)).
 
-Próximas acciones recomendadas para lanzamiento público:
+Acciones inmediatas del autor:
 
-1. **Prueba observada con 5 jugadores reales (Hito 6)**:
-   - Ejecutar la sesión siguiendo [06-Guia-Prueba-Jugadores.md](documentation/06-Guia-Prueba-Jugadores.md) y recopilar los informes con `F1` / `?` → **Exportar Hito 6**.
-2. **Despliegue público del Servidor D2**:
-   - Publicar [Dockerfile](server/Dockerfile) en Fly.io / Railway / Render con TLS/HTTPS siguiendo [README_DEPLOY.md](server/README_DEPLOY.md) para habilitar Bolsa, Remates y Cooperativa en línea para todos los jugadores.
-3. **Ajustes finos de balance y distribución (itch.io / Steam / Web)**:
-   - Calibrar tiempos y recompensas en `godot_project/data/` únicamente con datos medidos en las pruebas con jugadores.
+1. **Desplegar el Servidor D2 gratis en Render (2 minutos)**:
+   - Entrar en https://dashboard.render.com → **New → Blueprint** → seleccionar `IvanHoyos2801/entre-acequias` → **Apply**.
+2. **Subir a itch.io (5 minutos)**:
+   - Subir `builds/EntreAcequias-v2.7.0-Web-itchio.zip` + las 6 capturas de `docs/media/` copiando el texto de [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md).
+3. **Mandar el mensaje del Hito 6 a 5 personas**:
+   - Copiar la invitación de [docs/KIT_TESTERS_HITO6.md](docs/KIT_TESTERS_HITO6.md) y recopilar sus comentarios reales.
+4. **Opcional futuro (`v3.0.0`)**:
+   - Expansión de contenido jugable (historia con diálogos de retratos, misiones de estación y nuevas estaciones construibles) guiada por el feedback del Hito 6.

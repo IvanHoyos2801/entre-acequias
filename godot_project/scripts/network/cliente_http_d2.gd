@@ -8,6 +8,7 @@ signal respuesta_recibida(respuesta: Dictionary)
 
 var url_base: String = "http://127.0.0.1:8765"
 var _http: HTTPRequest
+var _ultima_es_salud: bool = false
 
 
 func _ready() -> void:
@@ -35,6 +36,7 @@ func enviar_comando(
 ) -> int:
 	if _http == null:
 		return ERR_UNCONFIGURED
+	_ultima_es_salud = false
 	var payload := {
 		"token": token,
 		"request_id": request_id,
@@ -46,12 +48,23 @@ func enviar_comando(
 	return _http.request(url_base + "/comando", headers, HTTPClient.METHOD_POST, JSON.stringify(payload))
 
 
+func consultar_salud() -> int:
+	if _http == null:
+		return ERR_UNCONFIGURED
+	_ultima_es_salud = true
+	return _http.request(url_base + "/salud", PackedStringArray(), HTTPClient.METHOD_GET)
+
+
 func _al_completar(result: int, response_code: int, _headers: PackedStringArray, body: PackedByteArray) -> void:
+	var era_salud: bool = _ultima_es_salud
+	_ultima_es_salud = false
 	if result != HTTPRequest.RESULT_SUCCESS or response_code != 200:
-		respuesta_recibida.emit({"ok": false, "codigo": "SIN_CONEXION", "mensaje": "Servidor D2 no disponible en %s." % url_base})
+		respuesta_recibida.emit({"ok": false, "_es_salud": era_salud, "codigo": "SIN_CONEXION", "mensaje": "Servidor D2 no disponible en %s." % url_base})
 		return
 	var parsed: Variant = JSON.parse_string(body.get_string_from_utf8())
 	if typeof(parsed) != TYPE_DICTIONARY:
-		respuesta_recibida.emit({"ok": false, "codigo": "RESPUESTA_INVALIDA", "mensaje": "Respuesta JSON inválida."})
+		respuesta_recibida.emit({"ok": false, "_es_salud": era_salud, "codigo": "RESPUESTA_INVALIDA", "mensaje": "Respuesta JSON inválida."})
 		return
+	if era_salud:
+		parsed["_es_salud"] = true
 	respuesta_recibida.emit(parsed)

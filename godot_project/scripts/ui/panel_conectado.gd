@@ -28,6 +28,7 @@ var _lbl_sede: Label
 var _lbl_log: Label
 var _btn_modo: Button
 var _btn_sync: Button
+var _btn_probar: Button
 var _input_url: LineEdit
 var _fila_auth: HBoxContainer
 var _input_usuario: LineEdit
@@ -135,13 +136,22 @@ func _ready() -> void:
 
 	_input_url = LineEdit.new()
 	_input_url.text = cliente_http.url_base
-	_input_url.custom_minimum_size = Vector2(210.0, 28.0)
+	_input_url.placeholder_text = "https://tu-servidor-d2.onrender.com"
+	_input_url.custom_minimum_size = Vector2(230.0, 28.0)
 	_input_url.visible = false
 	_input_url.text_submitted.connect(func(txt: String) -> void:
 		cliente_http.url_base = txt.strip_edges().trim_suffix("/")
 		solicitar_estado_remoto()
 	)
 	fila_url.add_child(_input_url)
+
+	_btn_probar = _boton("Probar conexión", 124.0)
+	_btn_probar.name = "BtnProbarD2"
+	_btn_probar.size_flags_horizontal = 0
+	_btn_probar.visible = false
+	_btn_probar.tooltip_text = "Verificar /salud del servidor D2 (local o nube HTTPS)"
+	_btn_probar.pressed.connect(probar_salud_remota)
+	fila_url.add_child(_btn_probar)
 
 	_fila_auth = HBoxContainer.new()
 	_fila_auth.add_theme_constant_override("separation", 6)
@@ -204,6 +214,8 @@ func configurar_modo_remoto(activo: bool, url: String = "") -> void:
 		_input_url.text = cliente_http.url_base
 	_btn_modo.text = "Modo: HTTP" if modo_remoto else "Modo: Local"
 	_btn_sync.visible = modo_remoto
+	if _btn_probar:
+		_btn_probar.visible = modo_remoto
 	_input_url.visible = modo_remoto
 	_fila_auth.visible = modo_remoto
 	if modo_remoto:
@@ -214,6 +226,15 @@ func configurar_modo_remoto(activo: bool, url: String = "") -> void:
 		_lbl_log.text = "Modo Local aislado activo (determinístico sin red)."
 		_lbl_log.add_theme_color_override("font_color", Color("d7e8c5"))
 	refrescar()
+
+
+func probar_salud_remota() -> int:
+	if cliente_http == null:
+		return ERR_UNCONFIGURED
+	cliente_http.url_base = _input_url.text.strip_edges().trim_suffix("/")
+	_lbl_log.text = "Probando conexión con %s/salud ..." % cliente_http.url_base
+	_lbl_log.add_theme_color_override("font_color", COLOR_RESALTADO)
+	return cliente_http.consultar_salud()
 
 
 func solicitar_estado_remoto() -> int:
@@ -235,6 +256,15 @@ func _enviar_http(token: String, accion: String, args: Dictionary) -> void:
 
 
 func _al_recibir_http(resp: Dictionary) -> void:
+	if bool(resp.get("_es_salud", false)):
+		if bool(resp.get("ok", false)):
+			var cors_txt: String = " · CORS Web OK" if bool(resp.get("cors", false)) else ""
+			_lbl_log.text = "Conexión OK (%s · v%s · %d cuentas%s)." % [cliente_http.url_base, str(resp.get("version", "")), int(resp.get("cuentas", 0)), cors_txt]
+			_lbl_log.add_theme_color_override("font_color", Color("7dffb8"))
+		else:
+			_lbl_log.text = "Sin respuesta en %s/salud (%s)." % [cliente_http.url_base, str(resp.get("codigo", "SIN_CONEXION"))]
+			_lbl_log.add_theme_color_override("font_color", Color("ff9e9e"))
+		return
 	if bool(resp.get("ok", false)):
 		if resp.has("token") and not str(resp["token"]).is_empty():
 			token_remoto = str(resp["token"])

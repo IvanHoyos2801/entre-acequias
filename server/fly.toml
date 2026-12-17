@@ -1,0 +1,36 @@
+# Configuración oficial de Fly.io para el Servidor D2 de Entre Acequias con SQLite persistente.
+# Comandos:
+#   cd server
+#   fly launch --no-deploy --copy-config
+#   fly volumes create ea_d2_data --size 1 --region gru
+#   fly deploy
+
+app = "entre-acequias-d2"
+primary_region = "gru"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  HOST = "0.0.0.0"
+  PORT = "8765"
+  DB_PATH = "/data/servidor_d2.sqlite"
+  CORS_ORIGIN = "*"
+
+[mounts]
+  source = "ea_d2_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8765
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "5s"
+    method = "GET"
+    path = "/salud"
