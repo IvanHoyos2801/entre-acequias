@@ -1,4 +1,4 @@
-# Kit de publicación en itch.io — Entre Acequias (v2.7.0)
+# Kit de publicación en itch.io — Entre Acequias (v2.8.0)
 
 Todo lo que necesitás para subir **Entre Acequias** a [itch.io](https://itch.io) en menos de 10 minutos, con juego directo en el navegador (HTML5) y descargas de escritorio.
 
@@ -23,7 +23,7 @@ Todo lo que necesitás para subir **Entre Acequias** a [itch.io](https://itch.io
 ## 2. Archivos a subir (Uploads)
 
 1. **Web HTML5 (jugable en navegador):**
-   - Subí `builds/EntreAcequias-v2.7.0-Web-itchio.zip` *(generado con `python3 tools/empaquetar_itchio.py --version 2.7.0`)*.
+   - Subí `builds/EntreAcequias-v2.8.0-Web-itchio.zip` *(generado con `python3 tools/empaquetar_itchio.py --version 2.8.0`)*.
    - Marcá: **✔ This file will be played in the browser**.
    - **Viewport dimensions:** `1280` × `720`.
    - **Frame options:** marcá ✔ *Fullscreen button* y ✔ *Click to start* (desbloquea el audio criollo automáticamente en Chrome/Edge/Safari).
@@ -34,7 +34,7 @@ Todo lo que necesitás para subir **Entre Acequias** a [itch.io](https://itch.io
    - `EntreAcequias-macOS.zip` (marcar ✔ macOS)
 3. **Imágenes de portada y capturas:**
    - **Cover image:** `godot_project/portada.png` (o `docs/media/01-menu-showcase.png`).
-   - **Screenshots:** subí las 6 imágenes de `docs/media/01-menu-showcase.png` a `docs/media/06-diario-logros-fauna.png`.
+   - **Screenshots:** subí las 8 imágenes de `docs/media/01-menu-showcase.png` a `docs/media/08-zoom-chacra.png`.
 
 ---
 

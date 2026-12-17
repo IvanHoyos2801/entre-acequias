@@ -12,6 +12,7 @@ var btn_luz_hud: Button = null
 var ico_estacion_hud: TextureRect = null
 var retrato_hud: TextureRect = null
 var capa_atmosfera: ColorRect = null
+var scrim_modales: ColorRect = null
 var _iconos_hud: Dictionary = {}
 var ficha_seleccion: Label = Label.new()
 var prevision_label: Label = Label.new()
@@ -384,9 +385,9 @@ func _construir_interfaz() -> void:
 	panel_construccion.anchor_right = 0.5
 	panel_construccion.anchor_bottom = 1.0
 	panel_construccion.offset_left = -360.0
-	panel_construccion.offset_top = -278.0
+	panel_construccion.offset_top = -236.0
 	panel_construccion.offset_right = 360.0
-	panel_construccion.offset_bottom = -230.0
+	panel_construccion.offset_bottom = -190.0
 	panel_construccion.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel_construccion.visible = false
 	panel_construccion.add_theme_stylebox_override("panel", _crear_estilo_panel(COLOR_CARBON, COLOR_RESALTADO, 10))
@@ -408,9 +409,11 @@ func _construir_interfaz() -> void:
 	btn_rotar.pressed.connect(rotar_preview_construccion)
 	hbox_const.add_child(btn_rotar)
 
-	btn_confirmar_const = _crear_boton("Btn_confirmar_const", "Construir", 122.0, 32.0)
+	btn_confirmar_const = _crear_boton("Btn_confirmar_const", "Construir", 122.0, 30.0)
 	btn_confirmar_const.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	btn_confirmar_const.icon = _cargar_icono_hud("icon_hammer")
+	btn_confirmar_const.add_theme_stylebox_override("normal", _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 7, 2))
+	btn_confirmar_const.add_theme_stylebox_override("hover", _crear_estilo_panel(Color("008275"), Color("ffd470"), 7, 2))
 	btn_confirmar_const.size_flags_horizontal = 0
 	btn_confirmar_const.pressed.connect(confirmar_construccion)
 	hbox_const.add_child(btn_confirmar_const)
@@ -420,7 +423,7 @@ func _construir_interfaz() -> void:
 	btn_canc_const.pressed.connect(cancelar_construccion)
 	hbox_const.add_child(btn_canc_const)
 
-	# Panel inferior principal
+	# Panel inferior principal compacto (v2.8.0 · 176 px para máxima visibilidad de la chacra)
 	var panel_inf := PanelContainer.new()
 	panel_inf.name = "PanelInferior"
 	panel_inf.anchor_left = 0.0
@@ -428,9 +431,9 @@ func _construir_interfaz() -> void:
 	panel_inf.anchor_right = 1.0
 	panel_inf.anchor_bottom = 1.0
 	panel_inf.offset_left = 14.0
-	panel_inf.offset_top = -224.0
+	panel_inf.offset_top = -184.0
 	panel_inf.offset_right = -14.0
-	panel_inf.offset_bottom = -10.0
+	panel_inf.offset_bottom = -8.0
 	panel_inf.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel_inf.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.95), COLOR_RESALTADO, 10))
 	hud.add_child(panel_inf)
@@ -472,8 +475,8 @@ func _construir_interfaz() -> void:
 	col_info.add_child(fila_cultivo)
 
 	selector_receta.name = "SelectorReceta"
-	selector_receta.custom_minimum_size = Vector2(210.0, 30.0)
-	selector_receta.add_theme_font_size_override("font_size", 13)
+	selector_receta.custom_minimum_size = Vector2(204.0, 26.0)
+	selector_receta.add_theme_font_size_override("font_size", 12)
 	for rec_id in RECETAS_UI:
 		var rec: Dictionary = modelo.catalogo.obtener("recipes", rec_id)
 		var txt_dur: String = _formato_duracion_corta(int(rec["seconds"]))
@@ -481,19 +484,19 @@ func _construir_interfaz() -> void:
 	selector_receta.item_selected.connect(func(_i: int) -> void: actualizar())
 	fila_cultivo.add_child(selector_receta)
 
-	var btn_compra := _crear_boton("Btn_comprar_semilla", "Comprar semilla", 136.0, 30.0)
+	var btn_compra := _crear_boton("Btn_comprar_semilla", "Comprar semilla", 132.0, 26.0)
 	btn_compra.pressed.connect(_pulsar_comprar_semilla)
 	fila_cultivo.add_child(btn_compra)
 	botones["comprar_semilla"] = btn_compra
 
-	var btn_repetir := _crear_boton("Btn_repetir_orden", "Repetir", 76.0, 30.0)
+	var btn_repetir := _crear_boton("Btn_repetir_orden", "Repetir", 72.0, 26.0)
 	btn_repetir.size_flags_horizontal = 0
 	btn_repetir.tooltip_text = "Repetir última siembra en la parcela activa"
 	btn_repetir.pressed.connect(func() -> void: repetir_ultima_orden())
 	fila_cultivo.add_child(btn_repetir)
 	botones["repetir"] = btn_repetir
 
-	var btn_mover := _crear_boton("Btn_mover_edificio", "Mover", 68.0, 30.0)
+	var btn_mover := _crear_boton("Btn_mover_edificio", "Mover", 64.0, 26.0)
 	btn_mover.size_flags_horizontal = 0
 	btn_mover.visible = false
 	btn_mover.tooltip_text = "Reubicar sin costo este edificio libre"
@@ -501,7 +504,7 @@ func _construir_interfaz() -> void:
 	fila_cultivo.add_child(btn_mover)
 	botones["mover"] = btn_mover
 
-	prevision_label.add_theme_font_size_override("font_size", 13)
+	prevision_label.add_theme_font_size_override("font_size", 12)
 	prevision_label.add_theme_color_override("font_color", Color("d7e8c5"))
 	prevision_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col_info.add_child(prevision_label)
@@ -510,19 +513,19 @@ func _construir_interfaz() -> void:
 	barra_parcela.max_value = 100.0
 	barra_parcela.value = 0.0
 	barra_parcela.show_percentage = true
-	barra_parcela.custom_minimum_size = Vector2(0.0, 18.0)
+	barra_parcela.custom_minimum_size = Vector2(0.0, 15.0)
 	barra_parcela.add_theme_stylebox_override("background", _crear_estilo_panel(Color("16171a"), Color("5a4e3a"), 4))
 	barra_parcela.add_theme_stylebox_override("fill", _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 4))
 	barra_parcela.add_theme_color_override("font_color", COLOR_CREMA)
 	barra_parcela.visible = false
 	col_info.add_child(barra_parcela)
 
-	estado.add_theme_font_size_override("font_size", 13)
+	estado.add_theme_font_size_override("font_size", 12)
 	estado.add_theme_color_override("font_color", COLOR_CREMA)
 	estado.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col_info.add_child(estado)
 
-	ayuda.add_theme_font_size_override("font_size", 12)
+	ayuda.add_theme_font_size_override("font_size", 11)
 	ayuda.add_theme_color_override("font_color", Color("f9c678"))
 	ayuda.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	col_info.add_child(ayuda)
@@ -530,7 +533,7 @@ func _construir_interfaz() -> void:
 	var col_acciones := VBoxContainer.new()
 	col_acciones.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	col_acciones.size_flags_stretch_ratio = 1.05
-	col_acciones.add_theme_constant_override("separation", 6)
+	col_acciones.add_theme_constant_override("separation", 4)
 	hbox_inf.add_child(col_acciones)
 
 	var grilla_botones := GridContainer.new()
@@ -538,10 +541,10 @@ func _construir_interfaz() -> void:
 	grilla_botones.columns = 2
 	grilla_botones.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	grilla_botones.add_theme_constant_override("h_separation", 8)
-	grilla_botones.add_theme_constant_override("v_separation", 6)
+	grilla_botones.add_theme_constant_override("v_separation", 4)
 	col_acciones.add_child(grilla_botones)
 
-	var btn_sembrar := _crear_boton("Btn_sembrar", "Sembrar trigo", 200.0, 38.0)
+	var btn_sembrar := _crear_boton("Btn_sembrar", "Sembrar trigo", 200.0, 31.0)
 	btn_sembrar.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	btn_sembrar.icon = _cargar_icono_hud("icon_seed")
 	btn_sembrar.add_theme_stylebox_override("normal", _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 7, 2))
@@ -550,27 +553,27 @@ func _construir_interfaz() -> void:
 	grilla_botones.add_child(btn_sembrar)
 	botones["sembrar"] = btn_sembrar
 
-	var btn_moler := _crear_boton("Btn_moler", "Moler 4 trigos → 2 harinas", 200.0, 38.0)
+	var btn_moler := _crear_boton("Btn_moler", "Moler 4 trigos → 2 harinas", 200.0, 31.0)
 	btn_moler.pressed.connect(pulsar.bind("moler"))
 	grilla_botones.add_child(btn_moler)
 	botones["moler"] = btn_moler
 
-	var btn_aceite := _crear_boton("Btn_moler_aceite", "Moler 4 girasoles → 1 aceite", 200.0, 38.0)
+	var btn_aceite := _crear_boton("Btn_moler_aceite", "Moler 4 girasoles → 1 aceite", 200.0, 31.0)
 	btn_aceite.pressed.connect(pulsar.bind("moler_aceite"))
 	grilla_botones.add_child(btn_aceite)
 	botones["moler_aceite"] = btn_aceite
 
-	var btn_entregar := _crear_boton("Btn_entregar", "Entregar 2 harinas +$R 24", 200.0, 38.0)
+	var btn_entregar := _crear_boton("Btn_entregar", "Entregar 2 harinas +$R 24", 200.0, 31.0)
 	btn_entregar.pressed.connect(_pulsar_entregar_club)
 	grilla_botones.add_child(btn_entregar)
 	botones["entregar"] = btn_entregar
 
-	var btn_luz := _crear_boton("Btn_luz", "Delegar en Luz −$R 3", 200.0, 38.0)
+	var btn_luz := _crear_boton("Btn_luz", "Delegar en Luz −$R 3", 200.0, 31.0)
 	btn_luz.pressed.connect(_pulsar_delegar_luz_ui)
 	grilla_botones.add_child(btn_luz)
 	botones["luz"] = btn_luz
 
-	var btn_cancelar := _crear_boton("Btn_cancelar", "Cancelar encargo", 200.0, 38.0)
+	var btn_cancelar := _crear_boton("Btn_cancelar", "Cancelar encargo", 200.0, 31.0)
 	btn_cancelar.pressed.connect(pulsar.bind("cancelar"))
 	grilla_botones.add_child(btn_cancelar)
 	botones["cancelar"] = btn_cancelar
@@ -580,24 +583,38 @@ func _construir_interfaz() -> void:
 	col_acciones.add_child(fila_almacen)
 
 	selector_venta.name = "SelectorVenta"
-	selector_venta.custom_minimum_size = Vector2(150.0, 34.0)
+	selector_venta.custom_minimum_size = Vector2(150.0, 29.0)
 	selector_venta.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	selector_venta.add_theme_font_size_override("font_size", 13)
+	selector_venta.add_theme_font_size_override("font_size", 12)
 	for prod_id in PRODUCTOS_VENTA_UI:
 		var prod: Dictionary = modelo.catalogo.obtener("products", prod_id)
 		selector_venta.add_item("%s ($R %d)" % [str(prod["name"]), int(prod["price"])])
 	selector_venta.item_selected.connect(func(_i: int) -> void: actualizar())
 	fila_almacen.add_child(selector_venta)
 
-	var btn_vender_uno := _crear_boton("Btn_vender_uno", "Vender 1", 96.0, 34.0)
+	var btn_vender_uno := _crear_boton("Btn_vender_uno", "Vender 1", 96.0, 29.0)
 	btn_vender_uno.pressed.connect(_pulsar_vender_uno)
 	fila_almacen.add_child(btn_vender_uno)
 	botones["vender_uno"] = btn_vender_uno
 
-	var btn_vender := _crear_boton("Btn_vender", "Vender todo", 160.0, 34.0)
+	var btn_vender := _crear_boton("Btn_vender", "Vender todo", 160.0, 29.0)
 	btn_vender.pressed.connect(pulsar.bind("vender"))
 	fila_almacen.add_child(btn_vender)
 	botones["vender"] = btn_vender
+
+	# Velo oscuro translúcido (scrim) detrás de paneles modales (v2.8.0 · clic fuera cierra el modal)
+	scrim_modales = ColorRect.new()
+	scrim_modales.name = "ScrimModales"
+	scrim_modales.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	scrim_modales.color = Color(0.04, 0.05, 0.07, 0.56)
+	scrim_modales.visible = false
+	scrim_modales.mouse_filter = Control.MOUSE_FILTER_STOP
+	scrim_modales.gui_input.connect(func(ev: InputEvent) -> void:
+		if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+			_cerrar_otros_modales(null)
+			_actualizar_visibilidad_guia()
+	)
+	hud.add_child(scrim_modales)
 
 	# Panel modal de Taller, Mejoras, Cría, Maquinaria, Investigación y Automatización (EA-017..021)
 	panel_taller = PanelTaller.new()
@@ -606,10 +623,10 @@ func _construir_interfaz() -> void:
 	panel_taller.anchor_top = 0.5
 	panel_taller.anchor_right = 0.5
 	panel_taller.anchor_bottom = 0.5
-	panel_taller.offset_left = -425.0
-	panel_taller.offset_top = -205.0
-	panel_taller.offset_right = 425.0
-	panel_taller.offset_bottom = 128.0
+	panel_taller.offset_left = -430.0
+	panel_taller.offset_top = -208.0
+	panel_taller.offset_right = 430.0
+	panel_taller.offset_bottom = 166.0
 	panel_taller.visible = false
 	panel_taller.comando_ejecutado.connect(func() -> void:
 		error = not guardar()
@@ -629,10 +646,10 @@ func _construir_interfaz() -> void:
 	panel_conectado.anchor_top = 0.5
 	panel_conectado.anchor_right = 0.5
 	panel_conectado.anchor_bottom = 0.5
-	panel_conectado.offset_left = -430.0
-	panel_conectado.offset_top = -205.0
-	panel_conectado.offset_right = 430.0
-	panel_conectado.offset_bottom = 128.0
+	panel_conectado.offset_left = -445.0
+	panel_conectado.offset_top = -208.0
+	panel_conectado.offset_right = 445.0
+	panel_conectado.offset_bottom = 166.0
 	panel_conectado.visible = false
 	panel_conectado.cerrar_solicitado.connect(func() -> void: alternar_panel_conectado(false))
 	hud.add_child(panel_conectado)
@@ -644,10 +661,10 @@ func _construir_interfaz() -> void:
 	panel_mapa.anchor_top = 0.5
 	panel_mapa.anchor_right = 0.5
 	panel_mapa.anchor_bottom = 0.5
-	panel_mapa.offset_left = -430.0
-	panel_mapa.offset_top = -232.0
-	panel_mapa.offset_right = 430.0
-	panel_mapa.offset_bottom = 112.0
+	panel_mapa.offset_left = -435.0
+	panel_mapa.offset_top = -208.0
+	panel_mapa.offset_right = 435.0
+	panel_mapa.offset_bottom = 166.0
 	panel_mapa.visible = false
 	panel_mapa.comando_ejecutado.connect(func() -> void:
 		error = not guardar()
@@ -668,9 +685,9 @@ func _construir_interfaz() -> void:
 	panel_eventos.anchor_right = 0.5
 	panel_eventos.anchor_bottom = 0.5
 	panel_eventos.offset_left = -430.0
-	panel_eventos.offset_top = -232.0
+	panel_eventos.offset_top = -208.0
 	panel_eventos.offset_right = 430.0
-	panel_eventos.offset_bottom = 112.0
+	panel_eventos.offset_bottom = 166.0
 	panel_eventos.visible = false
 	panel_eventos.comando_ejecutado.connect(func() -> void:
 		error = not guardar()
@@ -694,10 +711,10 @@ func _construir_interfaz() -> void:
 	panel_ayuda.anchor_top = 0.5
 	panel_ayuda.anchor_right = 0.5
 	panel_ayuda.anchor_bottom = 0.5
-	panel_ayuda.offset_left = -420.0
-	panel_ayuda.offset_top = -250.0
-	panel_ayuda.offset_right = 420.0
-	panel_ayuda.offset_bottom = 132.0
+	panel_ayuda.offset_left = -430.0
+	panel_ayuda.offset_top = -208.0
+	panel_ayuda.offset_right = 430.0
+	panel_ayuda.offset_bottom = 166.0
 	panel_ayuda.visible = false
 	panel_ayuda.cerrar_solicitado.connect(func() -> void: alternar_panel_ayuda(false))
 	panel_ayuda.exportar_hito6_solicitado.connect(func() -> void:
@@ -862,17 +879,17 @@ func _construir_interfaz() -> void:
 	)
 	hb_guia.add_child(btn_cerrar_guia)
 
-	# Notificación flotante Toast no intrusiva (arriba a la derecha · v1.6.0)
+	# Notificación flotante Toast no intrusiva (v2.8.0 · franja y=112..144 arriba de todos los modales y lejos de BarraConstruccion)
 	panel_toast = PanelContainer.new()
 	panel_toast.name = "PanelToastValle"
 	panel_toast.anchor_left = 1.0
 	panel_toast.anchor_top = 0.0
 	panel_toast.anchor_right = 1.0
 	panel_toast.anchor_bottom = 0.0
-	panel_toast.offset_left = -410.0
+	panel_toast.offset_left = -420.0
 	panel_toast.offset_top = 112.0
 	panel_toast.offset_right = -14.0
-	panel_toast.offset_bottom = 146.0
+	panel_toast.offset_bottom = 144.0
 	panel_toast.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel_toast.visible = false
 	panel_toast.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.94), COLOR_RESALTADO, 8))
@@ -1509,10 +1526,8 @@ func _al_avistar_fauna(especie_id: String) -> void:
 func _actualizar_visibilidad_guia() -> void:
 	if not panel_guia or not lbl_guia:
 		return
-	var algun_modal: bool = (
-		construyendo
-		or en_modo_franja
-		or (panel_taller and panel_taller.visible)
+	var hay_panel_modal: bool = (
+		(panel_taller and panel_taller.visible)
 		or (panel_mapa and panel_mapa.visible)
 		or (panel_eventos and panel_eventos.visible)
 		or (panel_conectado and panel_conectado.visible)
@@ -1520,6 +1535,9 @@ func _actualizar_visibilidad_guia() -> void:
 		or (panel_planificador and panel_planificador.visible)
 		or (panel_cartel and panel_cartel.visible)
 	)
+	if scrim_modales:
+		scrim_modales.visible = hay_panel_modal
+	var algun_modal: bool = construyendo or en_modo_franja or hay_panel_modal
 	var txt_g: String = "" if algun_modal else texto_guia_interactiva()
 	panel_guia.visible = not txt_g.is_empty()
 	if panel_guia.visible:
@@ -2162,20 +2180,19 @@ func actualizar() -> void:
 	_actualizar_boton_luz_hud()
 
 	var inv: Dictionary = d["inv"]
-	estado.text = "Semillas T:%d A:%d G:%d Z:%d  ·  Cosecha T:%d A:%d G:%d Z:%d  ·  H:%d Ac:%d Hv:%d Pan:%d" % [
-		int(inv["sem_trigo"]),
-		int(inv["sem_arveja"]),
-		int(inv["sem_girasol"]),
-		int(inv["sem_anco"]),
-		int(inv["trigo"]),
-		int(inv["arveja"]),
-		int(inv["girasol"]),
-		int(inv["anco"]),
-		int(inv["harina"]),
-		int(inv["aceite"]),
-		int(inv["huevo"]),
-		int(inv["pan"]),
-	]
+	var lista_sem: Array[String] = []
+	for par_s in [["sem_trigo", "Trigo"], ["sem_arveja", "Arveja"], ["sem_girasol", "Girasol"], ["sem_anco", "Anco"]]:
+		var cs: int = int(inv[par_s[0]])
+		if cs > 0:
+			lista_sem.append("%s %d" % [par_s[1], cs])
+	var lista_st: Array[String] = []
+	for par_p in [["trigo", "Trigo"], ["arveja", "Arveja"], ["girasol", "Girasol"], ["anco", "Anco"], ["harina", "Harina"], ["aceite", "Aceite"], ["huevo", "Huevos"], ["pan", "Pan"]]:
+		var cp: int = int(inv[par_p[0]])
+		if cp > 0:
+			lista_st.append("%s %d" % [par_p[1], cp])
+	var txt_sem_hud: String = " · ".join(lista_sem) if not lista_sem.is_empty() else "ninguna"
+	var txt_st_hud: String = " · ".join(lista_st) if not lista_st.is_empty() else "sin cosecha aún"
+	estado.text = "Semillas: %s  |  Galpón: %s" % [txt_sem_hud, txt_st_hud]
 
 	# Evaluar botones sobre copias profundas del modelo.
 	var p_sel: Dictionary = d["parcelas"][parcela_activa_idx]

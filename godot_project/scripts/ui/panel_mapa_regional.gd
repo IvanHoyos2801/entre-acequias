@@ -226,31 +226,69 @@ func _dibujar_mapa_argentina() -> void:
 	var h: float = _lienzo_mapa.size.y
 	if w <= 10.0 or h <= 10.0:
 		return
-	# Silueta estilizada de Argentina (orientativa, 02-Arte.md)
+	# v2.8.0: Océano Atlántico con líneas náuticas suaves y rosa de los vientos
+	for gy in [0.22, 0.44, 0.66, 0.86]:
+		_lienzo_mapa.draw_line(Vector2(4.0, h * gy), Vector2(w - 4.0, h * gy), Color(0.55, 0.78, 0.88, 0.10), 1.0)
+	for ond in [Vector2(0.78, 0.58), Vector2(0.74, 0.72), Vector2(0.68, 0.82)]:
+		_lienzo_mapa.draw_line(Vector2(w * ond.x, h * ond.y), Vector2(w * (ond.x + 0.08), h * ond.y), Color(0.65, 0.88, 0.96, 0.22), 1.2)
+	# Silueta fiel de Argentina (24 vértices: NOA, Misiones, Río de la Plata, Península Valdés, Patagonia)
 	var silueta := PackedVector2Array([
-		Vector2(w * 0.36, h * 0.06),
-		Vector2(w * 0.56, h * 0.08),
-		Vector2(w * 0.80, h * 0.22),
-		Vector2(w * 0.74, h * 0.36),
-		Vector2(w * 0.76, h * 0.49),
-		Vector2(w * 0.62, h * 0.58),
-		Vector2(w * 0.56, h * 0.70),
-		Vector2(w * 0.48, h * 0.87),
-		Vector2(w * 0.44, h * 0.95),
-		Vector2(w * 0.34, h * 0.92),
-		Vector2(w * 0.28, h * 0.72),
-		Vector2(w * 0.27, h * 0.48),
-		Vector2(w * 0.30, h * 0.24),
+		Vector2(w * 0.36, h * 0.05),  # Jujuy
+		Vector2(w * 0.50, h * 0.06),  # Salta norte
+		Vector2(w * 0.68, h * 0.14),  # Formosa
+		Vector2(w * 0.77, h * 0.20),  # Corrientes norte
+		Vector2(w * 0.87, h * 0.17),  # Misiones noreste
+		Vector2(w * 0.84, h * 0.24),  # Misiones sur
+		Vector2(w * 0.74, h * 0.30),  # Uruguay/Entre Ríos
+		Vector2(w * 0.71, h * 0.40),  # Río de la Plata
+		Vector2(w * 0.76, h * 0.46),  # Costa bonaerense (Mar del Plata)
+		Vector2(w * 0.65, h * 0.52),  # Bahía Blanca
+		Vector2(w * 0.58, h * 0.56),  # Golfo San Matías
+		Vector2(w * 0.60, h * 0.62),  # Península Valdés
+		Vector2(w * 0.52, h * 0.69),  # Golfo San Jorge
+		Vector2(w * 0.53, h * 0.76),  # Santa Cruz costa
+		Vector2(w * 0.45, h * 0.86),  # Río Gallegos
+		Vector2(w * 0.35, h * 0.86),  # Sur continental
+		Vector2(w * 0.33, h * 0.74),  # Andes patagónicos
+		Vector2(w * 0.31, h * 0.60),  # Neuquén / Río Negro cordillera
+		Vector2(w * 0.28, h * 0.45),  # Mendoza / San Juan
+		Vector2(w * 0.29, h * 0.30),  # La Rioja / Catamarca
+		Vector2(w * 0.31, h * 0.16),  # Salta / Puna
 	])
-	_lienzo_mapa.draw_colored_polygon(silueta, Color("4c6e3b"))
+	# Sombra costera suave + territorio principal
+	var sombra_s := PackedVector2Array()
+	for pt in silueta:
+		sombra_s.append(pt + Vector2(2.5, 2.5))
+	_lienzo_mapa.draw_colored_polygon(sombra_s, Color(0.05, 0.10, 0.14, 0.45))
+	_lienzo_mapa.draw_colored_polygon(silueta, Color("4f783d"))
+	# Matiz estepario patagónico en la mitad sur
+	_lienzo_mapa.draw_colored_polygon(PackedVector2Array([
+		Vector2(w * 0.31, h * 0.60), Vector2(w * 0.58, h * 0.56),
+		Vector2(w * 0.60, h * 0.62), Vector2(w * 0.52, h * 0.69),
+		Vector2(w * 0.53, h * 0.76), Vector2(w * 0.45, h * 0.86),
+		Vector2(w * 0.35, h * 0.86), Vector2(w * 0.33, h * 0.74),
+	]), Color("6e7d47"))
 	var borde_s := PackedVector2Array(silueta)
 	borde_s.append(silueta[0])
-	_lienzo_mapa.draw_polyline(borde_s, Color("8fb569"), 1.6)
-	# Cordillera andina sutil sobre el borde oeste
-	_lienzo_mapa.draw_polyline(PackedVector2Array([
-		Vector2(w * 0.34, h * 0.10), Vector2(w * 0.31, h * 0.35),
-		Vector2(w * 0.30, h * 0.62), Vector2(w * 0.34, h * 0.88),
-	]), Color("9e8c72"), 2.0)
+	_lienzo_mapa.draw_polyline(borde_s, Color("a2cc78"), 1.6)
+	# Tierra del Fuego e Islas Malvinas
+	var tdf := PackedVector2Array([
+		Vector2(w * 0.39, h * 0.89), Vector2(w * 0.47, h * 0.90),
+		Vector2(w * 0.50, h * 0.95), Vector2(w * 0.41, h * 0.95),
+	])
+	_lienzo_mapa.draw_colored_polygon(tdf, Color("6e7d47"))
+	_lienzo_mapa.draw_polyline(PackedVector2Array([tdf[0], tdf[1], tdf[2], tdf[3], tdf[0]]), Color("a2cc78"), 1.2)
+	_lienzo_mapa.draw_circle(Vector2(w * 0.64, h * 0.88), 2.6, Color("6e7d47"))
+	_lienzo_mapa.draw_circle(Vector2(w * 0.69, h * 0.89), 2.4, Color("6e7d47"))
+	# Cordillera de los Andes con crestas nevadas sutiles
+	var andes := PackedVector2Array([
+		Vector2(w * 0.33, h * 0.12), Vector2(w * 0.31, h * 0.28),
+		Vector2(w * 0.30, h * 0.45), Vector2(w * 0.33, h * 0.64),
+		Vector2(w * 0.36, h * 0.82),
+	])
+	_lienzo_mapa.draw_polyline(andes, Color("9e886b"), 2.4)
+	for ap in andes:
+		_lienzo_mapa.draw_circle(ap, 1.8, Color(0.92, 0.96, 1.0, 0.72))
 
 	# Rutas punteadas desde Valle de los Sauces hacia las demás regiones
 	var p_valle: Vector2 = PINES_MAPA["valle"]["pos"] * Vector2(w, h)
@@ -258,7 +296,7 @@ func _dibujar_mapa_argentina() -> void:
 		if reg_id == "valle":
 			continue
 		var p_dest: Vector2 = PINES_MAPA[reg_id]["pos"] * Vector2(w, h)
-		_lienzo_mapa.draw_dashed_line(p_valle, p_dest, Color(0.96, 0.73, 0.29, 0.48), 1.4, 4.0)
+		_lienzo_mapa.draw_dashed_line(p_valle, p_dest, Color(0.96, 0.73, 0.29, 0.55), 1.4, 4.0)
 
 	# Pines de las 6 regiones (dorado=seleccionada, verde=habilitada, turquesa=activa, gris=pendiente)
 	var fuente: Font = ThemeDB.fallback_font
@@ -271,12 +309,19 @@ func _dibujar_mapa_argentina() -> void:
 		var act: bool = (reg_id == "pampa" and bool(reg_d.get("tambo_activo", false))) or bool(puestos.get(reg_id, {}).get("activo", false))
 		var col_pin: Color = Color("34c2e0") if act else (Color("67d66b") if hab else Color("8c949e"))
 		if sel:
-			_lienzo_mapa.draw_circle(p, 9.0, Color(COLOR_RESALTADO.r, COLOR_RESALTADO.g, COLOR_RESALTADO.b, 0.38))
+			_lienzo_mapa.draw_circle(p, 9.5, Color(COLOR_RESALTADO.r, COLOR_RESALTADO.g, COLOR_RESALTADO.b, 0.36))
 		_lienzo_mapa.draw_circle(p, 5.5 if sel else 4.5, COLOR_RESALTADO if sel else col_pin)
 		_lienzo_mapa.draw_arc(p, 5.5 if sel else 4.5, 0.0, TAU, 14, COLOR_CARBON, 1.4)
 		if fuente:
 			var sig: String = str(PINES_MAPA[reg_id]["sigla"])
+			_lienzo_mapa.draw_string(fuente, p + Vector2(9.0, 5.0), sig, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(0.05, 0.08, 0.10, 0.85))
 			_lienzo_mapa.draw_string(fuente, p + Vector2(8.0, 4.0), sig, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, COLOR_RESALTADO if sel else COLOR_CREMA)
+	# Rosa de los vientos mínima abajo derecha
+	if fuente:
+		var rc := Vector2(w - 20.0, h - 22.0)
+		_lienzo_mapa.draw_line(rc + Vector2(0.0, -8.0), rc + Vector2(0.0, 8.0), Color(0.96, 0.73, 0.29, 0.55), 1.2)
+		_lienzo_mapa.draw_line(rc + Vector2(-7.0, 0.0), rc + Vector2(7.0, 0.0), Color(0.96, 0.73, 0.29, 0.45), 1.0)
+		_lienzo_mapa.draw_string(fuente, rc + Vector2(-3.5, -10.0), "N", HORIZONTAL_ALIGNMENT_LEFT, -1, 9, COLOR_RESALTADO)
 
 
 func _ciclar_estacion() -> void:

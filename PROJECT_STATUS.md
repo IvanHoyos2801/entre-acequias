@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 2.7.0 (Lanzamiento Público + Servidor D2 Web-Ready CORS/Render/Fly.io + Galería Oficial HD, Landing Showcase, Kit itch.io/Hito 6 y 91 Sprites PNG · 36 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 2.8.0 (Gran Pulido Visual & UX · 95 Sprites PNG con Pasto Sereno, Personajes Orgánicos, Camino Continuo, Scrim Modal, Mapa Fiel de Argentina y 0 Solapamientos · Servidor D2 Público Oficial · 37 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

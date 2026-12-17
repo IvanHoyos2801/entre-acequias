@@ -136,8 +136,9 @@ func _ready() -> void:
 
 	_input_url = LineEdit.new()
 	_input_url.text = cliente_http.url_base
-	_input_url.placeholder_text = "https://tu-servidor-d2.onrender.com"
-	_input_url.custom_minimum_size = Vector2(230.0, 28.0)
+	_input_url.placeholder_text = "https://entre-acequias-d2.onrender.com"
+	_input_url.add_theme_font_size_override("font_size", 12)
+	_input_url.custom_minimum_size = Vector2(288.0, 26.0)
 	_input_url.visible = false
 	_input_url.text_submitted.connect(func(txt: String) -> void:
 		cliente_http.url_base = txt.strip_edges().trim_suffix("/")
@@ -160,13 +161,15 @@ func _ready() -> void:
 
 	_input_usuario = LineEdit.new()
 	_input_usuario.placeholder_text = "usuario (ej: chacra_sur)"
-	_input_usuario.custom_minimum_size = Vector2(180.0, 28.0)
+	_input_usuario.add_theme_font_size_override("font_size", 12)
+	_input_usuario.custom_minimum_size = Vector2(200.0, 26.0)
 	_fila_auth.add_child(_input_usuario)
 
 	_input_clave = LineEdit.new()
 	_input_clave.placeholder_text = "contraseña (mín. 4)"
 	_input_clave.secret = true
-	_input_clave.custom_minimum_size = Vector2(160.0, 28.0)
+	_input_clave.add_theme_font_size_override("font_size", 12)
+	_input_clave.custom_minimum_size = Vector2(170.0, 26.0)
 	_fila_auth.add_child(_input_clave)
 
 	var btn_reg := _boton("Registrar cuenta", 136.0)

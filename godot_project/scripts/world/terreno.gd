@@ -157,7 +157,8 @@ func _cargar_sprites() -> void:
 		"crop_wheat_1", "crop_wheat_2", "crop_wheat_3", "crop_pea", "crop_sunflower", "crop_pumpkin",
 		"house_base", "house_roof", "shed", "cistern", "coop_hens", "oven_idle", "oven_lit", "worker_luz",
 		"worker_malena", "worker_ramiro", "worker_nadia",
-		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno", "tractor",
+		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno",
+		"tree_primavera_b", "tree_verano_b", "tree_otono_b", "tree_invierno_b", "tractor",
 		"windmill_base", "composter", "apiary", "sign_post", "fauna_tero", "fauna_hornero", "fauna_choique",
 		"sparkle_harvest",
 	]
@@ -702,6 +703,20 @@ func _dibujar_horizonte_patagonico() -> void:
 		Vector2(2400.0, y_h + 44.0),
 	])
 	draw_colored_polygon(poly_b2, barda_media)
+	# Capa 3 (v2.8.0): Franja orgánica de monte bajo y alameda lejana suavizando el horizonte con el prado
+	var col_sil: Color = Color("466b2d") if franja_horaria == "mediodia" else (Color("5c5a2b") if franja_horaria == "manana" else (Color("5c3e26") if franja_horaria == "atardecer" else Color("13222b")))
+	var pts_h := PackedVector2Array([Vector2(-1400.0, y_h + 48.0)])
+	for k in range(44):
+		var hx: float = -1350.0 + float(k) * 86.0
+		var onda: float = sin(float(k) * 0.9) * 6.0 + cos(float(k) * 2.1) * 4.0
+		pts_h.append(Vector2(hx, y_h + 30.0 + onda))
+	pts_h.append(Vector2(2400.0, y_h + 48.0))
+	draw_colored_polygon(pts_h, col_sil)
+	for ak in range(-14, 24):
+		var ax: float = ORIGEN_GRILLA.x + float(ak) * 58.0 + float((ak * 19) % 15)
+		var ah: float = 11.0 + float(abs(ak * 7) % 10)
+		draw_circle(Vector2(ax, y_h + 26.0 - ah * 0.5), 6.0 + float(abs(ak) % 4), col_sil)
+		draw_rect(Rect2(ax - 3.5, y_h + 24.0 - ah * 0.4, 7.0, ah * 0.7), col_sil, true)
 
 
 func _dibujar_juncos_acequia() -> void:
@@ -783,14 +798,20 @@ func _dibujar_clima_estacional() -> void:
 
 func _dibujar_alamos_estacionales() -> void:
 	var tex_arbol := _spr("tree_" + estacion_actual)
+	var tex_arbol_b := _spr("tree_" + estacion_actual + "_b")
+	if tex_arbol_b == null:
+		tex_arbol_b = tex_arbol
 	if not tex_arbol:
 		return
 	var amp_viento: float = 0.0 if movimiento_reducido else (2.4 if clima_actual == "brisa" else 0.6)
 	for cel in ALAMOS_EXTERIOR:
 		var ce: Vector2 = _cm(cel)
 		_dibujar_sombra_proyectada(ce + Vector2(0.0, 2.0), 14.0, 6.5)
+		var es_b: bool = posmod(cel.x * 7 + cel.y * 13, 2) == 1
+		var tex_e := tex_arbol_b if es_b else tex_arbol
+		var off_ye: float = 64.0 if (es_b and tex_arbol_b != tex_arbol) else 56.0
 		var vaiv_e: float = sin(anim_tiempo * 1.9 + float(cel.x * 2 + cel.y)) * amp_viento
-		draw_texture(tex_arbol, ce - Vector2(16.0 - vaiv_e, 56.0))
+		draw_texture(tex_e, ce - Vector2(16.0 - vaiv_e, off_ye))
 	for cel in ALAMOS_BORDE:
 		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
 			continue
@@ -799,8 +820,11 @@ func _dibujar_alamos_estacionales() -> void:
 		if estacion_actual == "otono":
 			draw_circle(c + Vector2(-6.0, 3.0), 2.0, Color("e68a28"))
 			draw_circle(c + Vector2(7.0, 2.0), 1.8, Color("f6b94b"))
+		var es_b2: bool = posmod(cel.x * 11 + cel.y * 5, 2) == 1
+		var tex_i := tex_arbol_b if es_b2 else tex_arbol
+		var off_yi: float = 64.0 if (es_b2 and tex_arbol_b != tex_arbol) else 56.0
 		var vaiven: float = sin(anim_tiempo * 2.1 + float(cel.x + cel.y)) * amp_viento
-		draw_texture(tex_arbol, c - Vector2(16.0 - vaiven, 56.0))
+		draw_texture(tex_i, c - Vector2(16.0 - vaiven, off_yi))
 	# Monte frutal típico del Alto Valle (manzanos/perales estacionales · Nivel 3/5)
 	var tex_frutal := _spr("apple_tree_" + estacion_actual)
 	if tex_frutal:
@@ -825,25 +849,48 @@ func _dibujar_alamos_estacionales() -> void:
 
 
 func _dibujar_camino_y_cercos() -> void:
-	# Lajas de piedra entre la casa, las parcelas y el puente (01-construccion.png)
+	# v2.8.0: Patio acogedor de tierra apisonada frente a Casa/Galpón y sendero orgánico continuo
+	var col_tierra_ext := Color(0.68, 0.56, 0.39, 0.42)
+	var col_tierra_int := Color(0.75, 0.64, 0.46, 0.58)
+	for cel_pat in [Vector2i(2, 2), Vector2i(3, 2), Vector2i(4, 2), Vector2i(5, 2)]:
+		var cp: Vector2 = _cm(cel_pat)
+		var pts_p := PackedVector2Array()
+		for k in range(12):
+			var a: float = float(k) * TAU / 12.0
+			pts_p.append(cp + Vector2(cos(a) * 26.0, sin(a) * 13.0))
+		draw_colored_polygon(pts_p, col_tierra_ext)
+	var prev_cam: Vector2 = Vector2.ZERO
+	var hay_cam: bool = false
 	for cel in CAMINO_LAJAS:
 		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
+			hay_cam = false
 			continue
 		var c: Vector2 = _cm(cel)
-		for ox in [-10.0, 2.0, 12.0]:
+		if hay_cam and prev_cam.distance_to(c) < 60.0:
+			draw_line(prev_cam, c, col_tierra_ext, 18.0)
+			draw_line(prev_cam, c, col_tierra_int, 11.0)
+		var pts_c := PackedVector2Array()
+		for k in range(10):
+			var a2: float = float(k) * TAU / 10.0
+			pts_c.append(c + Vector2(cos(a2) * 18.0, sin(a2) * 9.0))
+		draw_colored_polygon(pts_c, col_tierra_int)
+		prev_cam = c
+		hay_cam = true
+		# Lajas de piedra incrustadas en el sendero de tierra
+		for ox in [-9.0, 2.0, 11.0]:
 			var oy: float = ox * 0.25
 			draw_colored_polygon(PackedVector2Array([
-				c + Vector2(ox - 5.0, oy),
-				c + Vector2(ox, oy - 3.0),
-				c + Vector2(ox + 5.0, oy),
-				c + Vector2(ox, oy + 3.0),
-			]), Color("c4b49a"))
+				c + Vector2(ox - 4.5, oy),
+				c + Vector2(ox, oy - 2.6),
+				c + Vector2(ox + 4.5, oy),
+				c + Vector2(ox, oy + 2.6),
+			]), Color("cfc0a6"))
 			draw_polyline(PackedVector2Array([
-				c + Vector2(ox - 5.0, oy),
-				c + Vector2(ox, oy - 3.0),
-				c + Vector2(ox + 5.0, oy),
-				c + Vector2(ox, oy + 3.0),
-				c + Vector2(ox - 5.0, oy),
+				c + Vector2(ox - 4.5, oy),
+				c + Vector2(ox, oy - 2.6),
+				c + Vector2(ox + 4.5, oy),
+				c + Vector2(ox, oy + 2.6),
+				c + Vector2(ox - 4.5, oy),
 			]), Color("8c7d68"), 1.0)
 
 	# Alambrado rural de postes de madera bordeando la acequia (respetando el puente)
@@ -922,8 +969,8 @@ func _dibujar_fondo_valle() -> void:
 	var tex_lav := _spr("lavender_clump")
 	var tex_marg := _spr("daisy_patch")
 	var tex_roca := _spr("rock_valley")
-	for y in range(-14, Grilla.ALTO + 14):
-		for x in range(-14, Grilla.ANCHO + 14):
+	for y in range(-20, Grilla.ALTO + 20):
+		for x in range(-20, Grilla.ANCHO + 20):
 			if x >= 0 and x < Grilla.ANCHO and y >= 0 and y < Grilla.ALTO:
 				continue
 			var cel := Vector2i(x, y)
@@ -1253,11 +1300,15 @@ func _dibujar_parcela_individual(idx: int, celda: Vector2i, info: Dictionary) ->
 				sufijo = " · +1 trigo"
 			_dibujar_etiqueta_mundo(c + Vector2(0.0, -24.0), "Parcela %d · Libre%s" % [idx + 1, sufijo], COLOR_CREMA)
 		else:
+			# Pulso guía sutil en Parcela 1 durante el inicio (cuando aún no sembró nada)
+			if idx == 0 and not bool(estado_vista.get("cosecha_activa", false)) and int(estado_vista.get("trigo_en_galpon", 0)) == 0 and int(estado_vista.get("harina_en_galpon", 0)) == 0:
+				var p_al: float = 0.65 if movimiento_reducido else (0.45 + 0.40 * absf(sin(anim_tiempo * 2.6)))
+				draw_polyline(_cerrar_poligono(poly), Color(COLOR_RESALTADO.r, COLOR_RESALTADO.g, COLOR_RESALTADO.b, p_al), 2.2)
 			# Marcador sutil sobre el borde sin tapar el terreno
 			var fuente_m: Font = ThemeDB.fallback_font
 			if fuente_m:
 				var m_txt: String = "P%d" % (idx + 1)
-				draw_string(fuente_m, c + Vector2(-6.0, 4.0), m_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.96, 0.85, 0.72))
+				draw_string(fuente_m, c + Vector2(-6.0, 4.0), m_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.96, 0.85, 0.78))
 
 
 func _dibujar_cultivo_parcela(c: Vector2, cultivo: String, progreso: float) -> void:
@@ -1496,12 +1547,16 @@ func _dibujar_etiqueta_mundo(pos: Vector2, texto: String, color_texto: Color) ->
 	var fuente: Font = ThemeDB.fallback_font
 	if fuente == null:
 		return
-	var tam: int = 11
+	var z_cam: int = camara.zoom_entero if camara else 1
+	var tam: int = 8 if z_cam >= 3 else (9 if z_cam == 2 else 11)
+	var pad_x: float = 4.0 if z_cam >= 2 else 6.0
+	var alto_c: float = 12.0 if z_cam >= 2 else 16.0
+	var off_y: float = 9.0 if z_cam >= 2 else 12.0
 	var ancho: float = fuente.get_string_size(texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam).x
-	var fondo_rect := Rect2(pos.x - ancho * 0.5 - 6.0, pos.y - 12.0, ancho + 12.0, 16.0)
-	draw_rect(Rect2(fondo_rect.position + Vector2(1.0, 2.0), fondo_rect.size), Color(0.0, 0.0, 0.0, 0.30), true)
-	draw_rect(fondo_rect, Color(0.11, 0.11, 0.13, 0.78), true)
-	draw_rect(fondo_rect, Color(COLOR_RESALTADO.r, COLOR_RESALTADO.g, COLOR_RESALTADO.b, 0.58), false, 1.0)
+	var fondo_rect := Rect2(pos.x - ancho * 0.5 - pad_x, pos.y - off_y, ancho + pad_x * 2.0, alto_c)
+	draw_rect(Rect2(fondo_rect.position + Vector2(1.0, 1.5), fondo_rect.size), Color(0.0, 0.0, 0.0, 0.28), true)
+	draw_rect(fondo_rect, Color(0.11, 0.11, 0.13, 0.80), true)
+	draw_rect(fondo_rect, Color(COLOR_RESALTADO.r, COLOR_RESALTADO.g, COLOR_RESALTADO.b, 0.55), false, 1.0)
 	draw_string(fuente, Vector2(pos.x - ancho * 0.5, pos.y), texto, HORIZONTAL_ALIGNMENT_LEFT, -1, tam, color_texto)
 
 

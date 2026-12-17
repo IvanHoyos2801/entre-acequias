@@ -4,17 +4,17 @@
 
 **Entre Acequias** es un videojuego rural argentino de gestión agropecuaria en pixel art isométrico (`2:1`), ambientado en **La Vuelta** (Alto Valle de Río Negro) y expandido hacia las seis regiones productivas de Argentina. Desarrollado en **Godot 4.7.2** (GDScript) + **Python 3** estándar (simulaciones económicas, verificación automatizada y servidor D2 aislado con CORS y SQLite).
 
-## Galería oficial (v2.7.0 · Edición Showcase)
+## Galería oficial (v2.8.0 · Gran Pulido Visual & UX)
 
-| Primavera en La Vuelta | Otoño al atardecer |
+| Primavera en La Vuelta | Zoom 2× · Granjero, camino y cultivos |
 |---|---|
-| ![Primavera](docs/media/02-chacra-primavera.png) | ![Otoño](docs/media/03-chacra-otono-atardecer.png) |
+| ![Primavera](docs/media/02-chacra-primavera.png) | ![Zoom 2x](docs/media/08-zoom-chacra.png) |
 
-| Invierno de noche | Equipo con retratos pixel art |
+| Mapa fiel de Argentina | Otoño al atardecer |
 |---|---|
-| ![Invierno](docs/media/04-chacra-invierno-noche.png) | ![Equipo](docs/media/05-taller-equipo-retratos.png) |
+| ![Mapa](docs/media/07-mapa-argentina.png) | ![Otoño](docs/media/03-chacra-otono-atardecer.png) |
 
-## Características principales (v2.7.0 · Lanzamiento Público + D2 Web-Ready)
+## Características principales (v2.8.0 · Gran Pulido Visual & UX + D2 Público)
 
 - **Chacra en tiempo real con progreso offline exacto** (`EA-001` a `EA-021`):
   - Grilla isométrica `12×12`, cámara con zoom entero (`1×/2×/3×`), **giro de vista en 90° (`Q`/`G` y `↶`/`↷`)**, seguimiento con doble clic, reubicación gratuita de edificios libres (**Mover**) y protagonista personalizable (nombre, camisa y sombrero) con navegación BFS.
@@ -26,7 +26,7 @@
   - Suelos (`franco`, `arenoso`, `arcilloso`), **Compostera**, **Colmenar** (`+1 girasol`), **Vivero** (semilla seleccionada), ahorro por lluvia, salud vegetal, **Cartel personalizable** y **Libreta de Fauna Silvestre** (`tero`, `hornero`, `choique` sin captura).
 - **6 Regiones Productivas de Argentina y 4 Estaciones Australes**:
   - Valle de los Sauces, Pampa húmeda (Tambo Holando en Colonia La Espiga), Patagonia (Puesto La Jarilla), Cuyo (Vista del Parral), Litoral (Puerto Lapacho) y Noroeste (Quebrada del Molle).
-  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con **91 sprites pixel art artesanales con hue-shifting y dithering Bayer 2×2** (prado continuo sin costuras, alameda de álamos, monte frutal estacional, compuerta y juncos con reflejos dinámicos, casa con parra/mate/bici, leña, fardos, bebedero, equipo animado en la chacra, **5 retratos pixel art** en HUD/Taller, **escudo ilustrado y vitrina visual de logros/fauna**, **Menú Showcase sobre la chacra viva**, partículas de juice, transiciones `Tween` y **shaders 2D Web-safe** de haces solares y viñeta) y **13 pistas WAV**.
+  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con **95 sprites pixel art artesanales con hue-shifting y dithering Bayer 2×2** (prado sereno de bajo ruido, camino continuo de tierra con lajas, alameda variada de álamos, monte frutal estacional, compuerta y juncos con reflejos dinámicos, casa con parra/mate/bici, leña, fardos, bebedero, personajes orgánicos con *colored outlines*, **5 retratos pixel art** en HUD/Taller, **Mapa fiel de Argentina**, **Menú Showcase sobre la chacra viva**, scrim modal, partículas de juice, transiciones `Tween` y **shaders 2D Web-safe**) y **13 pistas WAV**.
 - **Eventos del Valle, Clima Dinámico y Cuaderno de Logros**:
   - **Fiesta de la Acequia** (`7 días`, 3 hitos únicos y medalla del valle), **Copa Nacional de Productores** (`24 h` con récord), selector de clima (`Despejado`, `Brisa`, `Lluvia mansa`, `Helada suave`) y **10 Logros del Valle**.
   - **Guía Interactiva 1/5..5/5**, persistencia independiente de ajustes (`100%/125%/150%`, `movimiento_reducido`, volumen), **restauración segura de respaldo `.bak`** y registrador local offline del Hito 6.
@@ -50,7 +50,7 @@
 python3 tests/verify.py
 ```
 
-Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + CORS + Auth PBKDF2 + Remates + Contratistas`) y las **36 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
+Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + CORS + Auth PBKDF2 + Remates + Contratistas`) y las **37 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
 
 ## Servidor D2 y Empaquetado Release
 

@@ -58,11 +58,10 @@ func _ready() -> void:
 
 	var lbl_atajos := Label.new()
 	lbl_atajos.text = (
-		"Atajos:  [1/2] Parcela  ·  [P] ¿Cuándo volvés?  ·  [Q/G] Girar vista 90°  ·  [M] Mapa  ·  [T] Taller/Pedidos\n"
-		+ "[E] Eventos/clima  ·  [L] Luz día  ·  [B] Bolsa D2  ·  [F] Franja  ·  [R] Rotar obra  ·  [Espacio] Centrar\n"
-		+ "[F1] Ayuda/Libreta  ·  [Esc] Cerrar/Menú  ·  Doble clic en el granjero para seguirlo  ·  Clic en cartel/fauna"
+		"Atajos: [1/2] Parcela · [P] Plan · [Q/G] Girar 90° · [M] Mapa · [T] Taller · [E] Eventos · [L] Luz día\n"
+		+ "[B] Bolsa D2 · [F] Franja · [R] Rotar obra · [Espacio] Centrar · [F1] Diario · [Esc] Cerrar · Doble clic: seguir"
 	)
-	lbl_atajos.add_theme_font_size_override("font_size", 13)
+	lbl_atajos.add_theme_font_size_override("font_size", 12)
 	lbl_atajos.add_theme_color_override("font_color", COLOR_CREMA)
 	lbl_atajos.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	raiz.add_child(lbl_atajos)

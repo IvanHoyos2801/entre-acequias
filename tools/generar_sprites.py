@@ -156,37 +156,37 @@ def en_rombo(x: int, y: int, cx: int = 32, cy: int = 16, rx: float = 32.0, ry: f
 
 
 def _pasto_hue_shift(paleta: tuple[str, str, str, str, str], semilla: int, con_flores: bool = False) -> Canvas:
-    # Paleta de 5 tonos con hue-shifting: sombra fría -> base -> medio -> cálido -> punta sol
+    # Nivel v2.8.0: Prado sereno de bajo ruido (estándar comercial indie) con claros suaves y mechoncitos agrupados
     c = Canvas(64, 32)
     cols = [hex_rgba(h) for h in paleta]
     for y in range(32):
         for x in range(64):
             if en_rombo(x, y):
-                # Ruido determinista orgánico sin costuras en bordes
-                h = ((x * 37 + y * 91 + semilla * 17) ^ ((x + semilla) * 13 + y * 23)) % 29
-                if h < 4:
-                    c.p(x, y, cols[0])
-                elif h < 14:
+                # Ondas suaves en bloques 3x2 para textura orgánica calma (sin ruido sal-y-pimienta)
+                gx, gy = (x + semilla * 3) // 3, (y + semilla * 2) // 2
+                n = ((gx * 19 + gy * 37 + semilla * 11) ^ (gx * 7 - gy * 13)) % 16
+                if n < 3:
                     c.p(x, y, cols[1])
-                elif h < 22:
+                elif n < 13:
                     c.p(x, y, cols[2])
-                elif h < 27:
-                    c.p(x, y, cols[3])
                 else:
-                    c.p(x, y, cols[4])
-    # Matitas de pasto con luz superior cálida
-    tufts = [(18, 16), (34, 11), (45, 17), (28, 22), (39, 19)]
+                    c.p(x, y, cols[3])
+    # Apenas 3-4 mechoncitos artesanales de pasto agrupados con sombra y punta cálida
+    tufts = [(19, 15), (36, 12), (44, 18), (29, 21)]
     for idx, (bx, by) in enumerate(tufts):
-        ox = bx + ((semilla * 3 + idx * 5) % 5) - 2
-        oy = by + ((semilla * 7 + idx * 3) % 3) - 1
-        if en_rombo(ox, oy, 32, 16, 28.0, 14.0):
+        if (idx + semilla) % 4 == 0:
+            continue
+        ox = bx + ((semilla * 5 + idx * 3) % 5) - 2
+        oy = by + ((semilla * 3 + idx * 5) % 3) - 1
+        if en_rombo(ox, oy, 32, 16, 26.0, 12.5):
             c.p(ox, oy, cols[0])
-            c.p(ox - 1, oy - 1, cols[3])
+            c.p(ox + 1, oy, cols[0])
+            c.p(ox - 1, oy - 1, cols[1])
             c.p(ox + 1, oy - 1, cols[3])
             c.p(ox, oy - 2, cols[4])
     if con_flores:
-        fl_cols = [hex_rgba("fff8e0"), hex_rgba("ffd95e"), hex_rgba("b68de8")]
-        fx, fy = 26 + (semilla * 7) % 14, 13 + (semilla * 5) % 8
+        fl_cols = [hex_rgba("fff9e6"), hex_rgba("ffe066"), hex_rgba("c59ef2")]
+        fx, fy = 26 + (semilla * 7) % 14, 13 + (semilla * 5) % 7
         c.p(fx, fy + 1, cols[0])
         c.p(fx, fy, fl_cols[semilla % 3])
         c.p(fx + 2, fy + 1, fl_cols[(semilla + 1) % 3])
@@ -195,8 +195,8 @@ def _pasto_hue_shift(paleta: tuple[str, str, str, str, str], semilla: int, con_f
 
 
 def gen_terrenos() -> None:
-    # Pasto primaveral sin costuras + 2 variaciones orgánicas
-    pal_prim = ("5a8f34", "72ad3c", "82bd43", "98cf52", "b6e068")
+    # Pasto primaveral armónico y sereno + 2 variaciones suaves
+    pal_prim = ("4d8230", "6ca63d", "7ab344", "88bf4d", "a8d962")
     _pasto_hue_shift(pal_prim, 1, False).save("terrain_grass.png")
     _pasto_hue_shift(pal_prim, 2, True).save("terrain_grass_v2.png")
     _pasto_hue_shift(pal_prim, 3, False).save("terrain_grass_v3.png")
@@ -251,12 +251,15 @@ def gen_terrenos() -> None:
                     else:
                         w.p(x, y, ag_med)
                 elif u < 0.76:
-                    # Piedras redondas de la orilla
-                    h = (x * 7 + y * 13) % 9
-                    w.p(x, y, piedra2 if h == 0 else (piedra1 if h < 4 else (or_cl if h < 7 else or_os)))
+                    # Piedras redondas de la orilla con mechoncitos de pasto invadiendo el borde
+                    h = (x * 7 + y * 13) % 11
+                    if u > 0.67 and h in (2, 8):
+                        w.p(x, y, hex_rgba("6ca63d"))
+                    else:
+                        w.p(x, y, piedra2 if h == 0 else (piedra1 if h < 4 else (or_cl if h < 8 else or_os)))
                 else:
-                    # Transición orgánica a pasto
-                    w.p(x, y, hex_rgba("5a8f34") if ((x + y) % 2 == 0) else hex_rgba("72ad3c"))
+                    # Transición suave idéntica al prado base
+                    w.p(x, y, hex_rgba("6ca63d") if ((x // 2 + y) % 3 == 0) else hex_rgba("7ab344"))
     w.line(38, 12, 26, 18, esp)
     w.line(35, 16, 25, 21, esp)
     w.p(32, 15, hex_rgba("ffffff"))
@@ -597,47 +600,63 @@ def gen_arquitectura() -> None:
 
 
 def gen_personajes() -> None:
+    # Nivel v2.8.0: Personajes con silueta orgánica redondeada, pañuelo de campo y colored outlines
     def _dibujar_granjero(espaldas: bool, mira_x: int, paso: int) -> Canvas:
         d = Canvas(48, 64)
-        d.ellipse(24, 59, 9, 4, (18, 28, 38, 80))
+        d.ellipse(24, 59, 9, 3, (18, 28, 38, 72))
         dy_izq = -3 if paso == 1 else (1 if paso == 2 else 0)
         dy_der = 1 if paso == 1 else (-3 if paso == 2 else 0)
         br_izq = 2 if paso == 1 else (-2 if paso == 2 else 0)
         br_der = -2 if paso == 1 else (2 if paso == 2 else 0)
-        out = hex_rgba("2b1e16")
-        # Botas
-        d.rect(17, 52 + dy_izq, 6, 8, out)
-        d.rect(18, 53 + dy_izq, 4, 6, hex_rgba("5c3920"))
-        d.rect(25, 52 + dy_der, 6, 8, out)
-        d.rect(26, 53 + dy_der, 4, 6, hex_rgba("4a2d18"))
-        # Bombacha de campo / pantalón azul-petróleo
-        d.rect(17, 39, 14, 15, out)
-        d.rect(18, 40, 6, 13, hex_rgba("3b6c94"))
-        d.rect(24, 40, 6, 13, hex_rgba("2a5070"))
-        # Camisa con sombreado y cinto
-        d.rect(15, 25, 18, 16, out)
-        d.rect(16, 26, 9, 14, hex_rgba("e05d3c"))
-        d.rect(25, 26, 7, 14, hex_rgba("b53f24"))
-        d.rect(16, 38, 16, 2, hex_rgba("52311a"))
+        out_piel = hex_rgba("7a4932")
+        out_ropa = hex_rgba("5e2016")
+        out_pant = hex_rgba("1d3247")
+        out_bota = hex_rgba("361f12")
+        # Botas redondeadas con brillo
+        d.ellipse(20, 56 + dy_izq, 3, 4, out_bota)
+        d.rect(18, 53 + dy_izq, 4, 5, hex_rgba("6b4226"))
+        d.p(19, 54 + dy_izq, hex_rgba("96623c"))
+        d.ellipse(28, 56 + dy_der, 3, 4, out_bota)
+        d.rect(26, 53 + dy_der, 4, 5, hex_rgba("57351d"))
+        # Bombacha de campo / pantalón con pliegue
+        d.poly([(18, 40), (30, 40), (31, 53), (25, 53), (24, 46), (23, 53), (17, 53)], out_pant)
+        d.rect(18, 41, 5, 11, hex_rgba("4578a3"))
+        d.rect(25, 41, 5, 11, hex_rgba("325c80"))
+        # Torso con hombros redondeados y cinto criollo
+        d.ellipse(24, 33, 8, 8, out_ropa)
+        d.ellipse(24, 33, 7, 7, hex_rgba("e66340"))
+        d.poly([(24, 26), (31, 28), (31, 39), (24, 39)], hex_rgba("c24527"))
+        d.rect(17, 38, 14, 2, hex_rgba("59361d"))
         d.rect(22, 38, 4, 2, hex_rgba("f6b94b"))
-        # Brazos
-        d.rect(12, 27 + br_izq, 4, 12, hex_rgba("c94a2d"))
-        d.rect(32, 27 + br_der, 4, 12, hex_rgba("9e341c"))
-        d.rect(12, 37 + br_izq, 4, 3, hex_rgba("f2c69e"))
-        d.rect(32, 37 + br_der, 4, 3, hex_rgba("d9a67c"))
-        # Cabeza y expresión
-        d.circle(24, 20, 7, out)
+        # Pañuelo celeste/crema al cuello
+        d.poly([(19, 26), (29, 26), (24, 31)], hex_rgba("fff4db"))
+        d.line(20, 26, 28, 26, hex_rgba("d9c298"))
+        # Brazos orgánicos con manos
+        d.ellipse(15, 32 + br_izq, 3, 6, out_ropa)
+        d.rect(14, 28 + br_izq, 3, 8, hex_rgba("d95434"))
+        d.circle(15, 37 + br_izq, 2, hex_rgba("f5c8a0"))
+        d.ellipse(33, 32 + br_der, 3, 6, out_ropa)
+        d.rect(31, 28 + br_der, 3, 8, hex_rgba("b53c20"))
+        d.circle(33, 37 + br_der, 2, hex_rgba("dea981"))
+        # Cabeza redondeada con sombra bajo el sombrero y expresión cálida
+        d.circle(24, 20, 7, out_piel)
         d.circle(24, 20, 6, hex_rgba("59361e" if espaldas else "f5c9a1"))
         if not espaldas:
-            d.p(21 + mira_x, 19, out)
-            d.p(27 + mira_x, 19, out)
-            d.line(23 + mira_x, 22, 25 + mira_x, 22, hex_rgba("c27c5c"))
-        # Sombrero de paja criollo con cinta bordó y luz superior
-        d.rect(11, 13, 26, 4, hex_rgba("bfa049"))
-        d.rect(12, 12, 24, 3, hex_rgba("f2d277"))
-        d.rect(16, 6, 16, 7, hex_rgba("e3be5d"))
-        d.rect(17, 6, 8, 5, hex_rgba("fae294"))
-        d.rect(16, 11, 16, 2, hex_rgba("8f2d1b"))
+            # Sombra suave bajo el ala del sombrero + rubor + ojos con brillo
+            d.rect(19, 15, 10, 2, hex_rgba("dba47d"))
+            d.rect(20 + mira_x, 19, 2, 2, hex_rgba("2b1d14"))
+            d.p(20 + mira_x, 19, hex_rgba("ffffff"))
+            d.rect(26 + mira_x, 19, 2, 2, hex_rgba("2b1d14"))
+            d.p(26 + mira_x, 19, hex_rgba("ffffff"))
+            d.p(19 + mira_x, 21, (230, 128, 112, 130))
+            d.p(28 + mira_x, 21, (230, 128, 112, 130))
+            d.line(22 + mira_x, 23, 25 + mira_x, 23, hex_rgba("b5674e"))
+        # Sombrero criollo de paja curvado con cinta bordó
+        d.ellipse(24, 14, 13, 3, hex_rgba("8f6a28"))
+        d.ellipse(24, 13, 12, 2, hex_rgba("f2d277"))
+        d.ellipse(24, 10, 7, 4, hex_rgba("8f6a28"))
+        d.ellipse(24, 10, 6, 3, hex_rgba("fae294"))
+        d.rect(18, 11, 12, 2, hex_rgba("a32e1c"))
         return d
 
     _dibujar_granjero(False, 0, 0).save("avatar.png")
@@ -646,37 +665,43 @@ def gen_personajes() -> None:
             nombre_out = f"avatar_{sufijo}.png" if paso == 0 else f"avatar_{sufijo}_{paso}.png"
             _dibujar_granjero(espaldas, mira_x, paso).save(nombre_out)
 
-    # Luz Ferreyra (pañuelo verde petróleo y camisa crema)
+    # Luz Ferreyra (silueta orgánica, pañuelo verde petróleo y camisa crema)
     lz = Canvas(48, 64)
-    out = hex_rgba("2b1e16")
-    lz.ellipse(24, 59, 9, 4, (18, 28, 38, 80))
-    lz.rect(18, 53, 5, 7, hex_rgba("5c3a20"))
-    lz.rect(25, 53, 5, 7, hex_rgba("4a2d18"))
-    lz.rect(17, 40, 14, 14, hex_rgba("395066"))
-    lz.rect(15, 25, 18, 16, out)
-    lz.rect(16, 26, 9, 14, hex_rgba("fff5de"))
-    lz.rect(25, 26, 7, 14, hex_rgba("e6d6b8"))
-    lz.rect(17, 25, 14, 5, hex_rgba("006b60"))
-    lz.rect(19, 26, 8, 2, hex_rgba("009988"))
-    lz.circle(24, 20, 7, out)
+    lz.ellipse(24, 59, 9, 3, (18, 28, 38, 72))
+    lz.ellipse(20, 56, 3, 4, hex_rgba("3d2415"))
+    lz.ellipse(28, 56, 3, 4, hex_rgba("3d2415"))
+    lz.rect(18, 53, 4, 5, hex_rgba("6b4226"))
+    lz.rect(26, 53, 4, 5, hex_rgba("57351d"))
+    lz.poly([(18, 40), (30, 40), (31, 53), (25, 53), (24, 46), (23, 53), (17, 53)], hex_rgba("27394a"))
+    lz.rect(18, 41, 5, 11, hex_rgba("45627d"))
+    lz.rect(25, 41, 5, 11, hex_rgba("344b61"))
+    lz.ellipse(24, 33, 8, 8, hex_rgba("8f7d60"))
+    lz.ellipse(24, 33, 7, 7, hex_rgba("fff5de"))
+    lz.poly([(24, 26), (31, 28), (31, 39), (24, 39)], hex_rgba("e6d6b8"))
+    lz.poly([(18, 26), (30, 26), (24, 32)], hex_rgba("006b60"))
+    lz.line(20, 27, 28, 27, hex_rgba("1fa898"))
+    lz.circle(24, 20, 7, hex_rgba("7a4932"))
     lz.circle(24, 20, 6, hex_rgba("f0be96"))
-    lz.p(21, 19, out)
-    lz.p(27, 19, out)
-    lz.rect(14, 11, 20, 5, hex_rgba("4a3120"))
-    lz.rect(15, 11, 9, 3, hex_rgba("6e4b34"))
+    lz.rect(20, 19, 2, 2, hex_rgba("2b1d14"))
+    lz.p(20, 19, hex_rgba("ffffff"))
+    lz.rect(26, 19, 2, 2, hex_rgba("2b1d14"))
+    lz.p(26, 19, hex_rgba("ffffff"))
+    lz.ellipse(24, 14, 9, 4, hex_rgba("382417"))
+    lz.ellipse(24, 13, 8, 3, hex_rgba("5c3d28"))
+    lz.circle(31, 15, 3, hex_rgba("f6b94b"))
     lz.save("worker_luz.png")
 
 
 def gen_estaciones() -> None:
     paletas = {
-        "verano": ("488227", "629e31", "76b33b", "8ec74a", "addb5e"),
-        "otono": ("7d7328", "998c32", "b0a03a", "c9b247", "e3ca62"),
-        "invierno": ("4d6355", "657d6d", "7b9484", "95ad9e", "b8ccc0"),
+        "verano": ("3f7524", "5c962f", "6ca837", "7cb842", "9ed457"),
+        "otono": ("736924", "948630", "a69638", "baa642", "d9c159"),
+        "invierno": ("475c4f", "62786a", "718a7b", "839c8d", "a5bdb0"),
     }
     for est, pal in paletas.items():
         _pasto_hue_shift(pal, 5, False).save(f"terrain_grass_{est}.png")
 
-    # Álamos columnares del Alto Valle (32x64, pivote 16,58) — hue-shifting y silueta rica!
+    # Álamos columnares del Alto Valle — 2 variantes por estación (32x64 estándar + 32x72 esbelto)
     copa_cols = {
         "primavera": ("265928", "448a30", "6dc23e", "a2e354", "e0f786"),
         "verano": ("1b4a22", "32752a", "53a336", "7ecc47", "aee66c"),
@@ -684,24 +709,29 @@ def gen_estaciones() -> None:
         "invierno": ("4a3b30", "6e5a4a", "8f7b6b", "b8c8d4", "e6f2fa"),
     }
     for est, (c0, c1, c2, c3, c4) in copa_cols.items():
-        tr = Canvas(32, 64)
-        tr.ellipse(18, 58, 10, 4, (18, 30, 38, 62))
-        tr.rect(14, 38, 4, 21, hex_rgba("593a24"))
-        tr.line(15, 38, 15, 58, hex_rgba("8a5f3e"))
-        if est == "invierno":
-            for bx, by in [(8, 29), (24, 27), (9, 19), (23, 17), (12, 11), (20, 10), (16, 4)]:
-                tr.line(16, 41, bx, by, hex_rgba(c1))
-                tr.circle(bx, by, 1, hex_rgba(c4))
-        else:
-            for cy, r in [(35, 9), (27, 9), (19, 8), (12, 6), (6, 4)]:
-                tr.circle(17, cy + 1, r, hex_rgba(c0))
-                tr.circle(16, cy, r - 1, hex_rgba(c1))
-                tr.circle(14, cy - 1, max(2, r - 2), hex_rgba(c2))
-                tr.circle(12, cy - 2, max(1, r - 4), hex_rgba(c3))
-            for fx, fy in [(11, 31), (13, 22), (12, 14), (14, 7), (15, 4)]:
-                tr.p(fx, fy, hex_rgba(c4))
-                tr.p(fx + 1, fy, hex_rgba(c4))
-        tr.save(f"tree_{est}.png")
+        for variante, alto, clusters in [
+            ("", 64, [(35, 9, 0), (27, 9, 0), (19, 8, 0), (12, 6, 0), (6, 4, 0)]),
+            ("_b", 72, [(44, 8, -1), (36, 9, 1), (27, 8, -1), (19, 7, 1), (12, 5, 0), (6, 3, 0)]),
+        ]:
+            tr = Canvas(32, alto)
+            base_y = alto - 6
+            tr.ellipse(18, base_y, 10, 4, (18, 30, 38, 60))
+            tr.rect(14, base_y - 20, 4, 21, hex_rgba("593a24"))
+            tr.line(15, base_y - 20, 15, base_y, hex_rgba("8a5f3e"))
+            if est == "invierno":
+                for bx, by in [(8, base_y - 29), (24, base_y - 31), (9, base_y - 39), (23, base_y - 41), (12, base_y - 47), (20, base_y - 48), (16, 6)]:
+                    tr.line(16, base_y - 17, bx, by, hex_rgba(c1))
+                    tr.circle(bx, by, 1, hex_rgba(c4))
+            else:
+                for cy, r, ox in clusters:
+                    tr.circle(17 + ox, cy + 1, r, hex_rgba(c0))
+                    tr.circle(16 + ox, cy, r - 1, hex_rgba(c1))
+                    tr.circle(14 + ox, cy - 1, max(2, r - 2), hex_rgba(c2))
+                    tr.circle(12 + ox, cy - 2, max(1, r - 4), hex_rgba(c3))
+                for cy, r, ox in clusters[::2]:
+                    tr.p(12 + ox, cy - 2, hex_rgba(c4))
+                    tr.p(13 + ox, cy - 2, hex_rgba(c4))
+            tr.save(f"tree_{est}{variante}.png")
 
     # Tractor rural Surco 65 (64x48, pivote 32,36)
     tc = Canvas(64, 48)
@@ -1102,67 +1132,65 @@ def gen_nivel4_equipo_y_retratos() -> None:
         w = Canvas(48, 64)
         w.ellipse(24, 59, 9, 4, (18, 28, 38, 76))
         # Botas
-        w.rect(17, 52, 6, 8, out)
-        w.rect(18, 53, 4, 6, hex_rgba("5e3a20"))
-        w.rect(25, 52, 6, 8, out)
-        w.rect(26, 53, 4, 6, hex_rgba("4a2d18"))
-        # Pantalón / pollera de campo
-        w.rect(17, 39, 14, 14, out)
-        w.rect(18, 40, 6, 12, hex_rgba(pant1))
-        w.rect(24, 40, 6, 12, hex_rgba(pant2))
-        # Torso + delantal / chaleco
-        w.rect(16, 26, 16, 14, out)
-        w.rect(17, 27, 8, 12, hex_rgba(camisa1))
-        w.rect(25, 27, 6, 12, hex_rgba(camisa2))
+        # Botas redondeadas + pantalón orgánico
+        w.ellipse(20, 56, 3, 4, hex_rgba("361f12"))
+        w.rect(18, 53, 4, 5, hex_rgba("6b4226"))
+        w.ellipse(28, 56, 3, 4, hex_rgba("361f12"))
+        w.rect(26, 53, 4, 5, hex_rgba("57351d"))
+        w.poly([(18, 40), (30, 40), (31, 53), (25, 53), (24, 46), (23, 53), (17, 53)], hex_rgba("273340"))
+        w.rect(18, 41, 5, 11, hex_rgba(pant1))
+        w.rect(25, 41, 5, 11, hex_rgba(pant2))
+        # Torso redondeado + delantal / chaleco
+        w.ellipse(24, 33, 8, 8, hex_rgba("59483b"))
+        w.ellipse(24, 33, 7, 7, hex_rgba(camisa1))
+        w.poly([(24, 26), (31, 28), (31, 39), (24, 39)], hex_rgba(camisa2))
         if accesorio == "delantal_verde":
             w.rect(19, 30, 10, 13, hex_rgba("4c8738"))
             w.rect(20, 31, 8, 11, hex_rgba("69ad4c"))
-            # Regadera metálica en mano derecha
             w.rect(32, 34, 6, 5, hex_rgba("8aa0ad"))
             w.line(37, 36, 40, 33, hex_rgba("b8ccd6"))
         elif accesorio == "delantal_harina":
             w.rect(19, 29, 10, 14, hex_rgba("f5ebd6"))
             w.rect(20, 30, 8, 12, hex_rgba("fff9eb"))
-            # Pala de panadero
             w.line(33, 24, 33, 48, hex_rgba("8a5a32"))
             w.rect(31, 20, 5, 5, hex_rgba("cfa068"))
         elif accesorio == "chaleco_flete":
             w.rect(17, 27, 4, 11, hex_rgba("b8442a"))
             w.rect(27, 27, 4, 11, hex_rgba("8f321d"))
-            # Cajoncito en brazos
             w.rect(14, 34, 10, 7, hex_rgba("a67142"))
             w.rect(15, 35, 8, 5, hex_rgba("cfa068"))
-        # Brazos
-        w.rect(12, 27, 5, 10, out)
-        w.rect(13, 28, 3, 8, hex_rgba(camisa1))
-        w.rect(31, 27, 5, 10, out)
-        w.rect(32, 28, 3, 8, hex_rgba(camisa2))
-        # Cabeza con sombreado cálido
-        w.rect(17, 13, 14, 14, out)
-        w.rect(18, 14, 12, 12, hex_rgba("f2c29b"))
-        w.rect(26, 14, 4, 12, hex_rgba("db9f76"))
-        # Pelo y ojos
+        # Brazos orgánicos con manos
+        w.ellipse(15, 32, 3, 5, hex_rgba("59483b"))
+        w.rect(14, 28, 3, 7, hex_rgba(camisa1))
+        w.circle(15, 36, 2, hex_rgba("f5c8a0"))
+        w.ellipse(33, 32, 3, 5, hex_rgba("59483b"))
+        w.rect(31, 28, 3, 7, hex_rgba(camisa2))
+        w.circle(33, 36, 2, hex_rgba("dea981"))
+        # Cabeza redondeada con expresión amable
+        w.circle(24, 20, 7, hex_rgba("7a4932"))
+        w.circle(24, 20, 6, hex_rgba("f2c29b"))
         w.rect(18, 14, 12, 3, hex_rgba(pelo))
-        w.rect(17, 16, 2, 6, hex_rgba(pelo))
-        w.rect(29, 16, 2, 6, hex_rgba(pelo))
+        w.rect(17, 16, 2, 5, hex_rgba(pelo))
+        w.rect(29, 16, 2, 5, hex_rgba(pelo))
         w.rect(20, 19, 2, 2, hex_rgba("241a14"))
+        w.p(20, 19, hex_rgba("ffffff"))
         w.rect(26, 19, 2, 2, hex_rgba("241a14"))
+        w.p(26, 19, hex_rgba("ffffff"))
         w.line(22, 23, 25, 23, hex_rgba("b5624a"))
-        # Sombrero / Boina / Gorra
+        # Sombrero / Boina / Gorra redondeados
         if sombrero == "paja":
-            w.rect(12, 12, 24, 3, out)
-            w.rect(13, 13, 22, 2, hex_rgba("f0c467"))
-            w.rect(17, 8, 14, 5, out)
-            w.rect(18, 9, 12, 4, hex_rgba("d9a343"))
-            w.rect(18, 12, 12, 1, hex_rgba("3c822c"))
+            w.ellipse(24, 14, 12, 3, hex_rgba("8f6a28"))
+            w.ellipse(24, 13, 11, 2, hex_rgba("f0c467"))
+            w.ellipse(24, 10, 6, 3, hex_rgba("d9a343"))
+            w.rect(19, 11, 10, 2, hex_rgba("3c822c"))
         elif sombrero == "boina":
-            w.rect(15, 10, 18, 5, out)
-            w.rect(16, 11, 16, 3, hex_rgba("2e4a6b"))
-            w.rect(18, 10, 11, 2, hex_rgba("4a709c"))
-            w.p(24, 9, hex_rgba("241a14"))
+            w.ellipse(24, 12, 9, 4, hex_rgba("1d2f45"))
+            w.ellipse(24, 12, 8, 3, hex_rgba("2e4a6b"))
+            w.ellipse(22, 11, 5, 2, hex_rgba("4a709c"))
+            w.p(24, 8, hex_rgba("1d2f45"))
         elif sombrero == "gorra":
-            w.rect(16, 10, 16, 5, out)
-            w.rect(17, 11, 14, 3, hex_rgba("006b60"))
+            w.ellipse(24, 12, 8, 4, hex_rgba("00453d"))
+            w.ellipse(24, 12, 7, 3, hex_rgba("006b60"))
             w.rect(24, 13, 10, 2, hex_rgba("004d44"))
         w.save(nombre)
 
