@@ -73,6 +73,11 @@ var volumen_audio_actual: int = 70
 var camara_guardada_pos: Vector2 = CamaraChacra.POSICION_INICIAL
 var camara_guardada_zoom: int = 1
 var _camara_menu_base_pos: Vector2 = CamaraChacra.POSICION_INICIAL
+var _estilo_btn_normal: StyleBoxFlat = null
+var _estilo_btn_cta_oro: StyleBoxFlat = null
+var _estilo_btn_cta_acento: StyleBoxFlat = null
+var _ultimo_clic_parcela_idx: int = -1
+var _ultimo_clic_parcela_ms: int = 0
 var _tiempo_menu_paneo: float = 0.0
 
 @onready var mundo: Terreno = $Mundo
@@ -256,6 +261,7 @@ func _construir_interfaz() -> void:
 	var btn_taller := _crear_boton("Btn_taller", "Taller", 76.0, 28.0)
 	btn_taller.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	btn_taller.icon = _cargar_icono_hud("icon_wrench")
+	btn_taller.tooltip_text = "Taller: Horno, Equipo, Agro, Pedidos 6h y Perfil (T)"
 	btn_taller.pressed.connect(func() -> void: alternar_panel_taller(not panel_taller.visible))
 	hbox_obra.add_child(btn_taller)
 	botones["taller"] = btn_taller
@@ -263,11 +269,13 @@ func _construir_interfaz() -> void:
 	var btn_mapa := _crear_boton("Btn_mapa", "Mapa", 72.0, 28.0)
 	btn_mapa.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	btn_mapa.icon = _cargar_icono_hud("icon_map")
+	btn_mapa.tooltip_text = "Mapa de las 6 Regiones de Argentina (M)"
 	btn_mapa.pressed.connect(func() -> void: alternar_panel_mapa(not panel_mapa.visible))
 	hbox_obra.add_child(btn_mapa)
 	botones["mapa"] = btn_mapa
 
 	var btn_eventos := _crear_boton("Btn_eventos", "Eventos", 68.0, 28.0)
+	btn_eventos.tooltip_text = "Eventos del Valle, Clima y Estación"
 	btn_eventos.pressed.connect(func() -> void: alternar_panel_eventos(not panel_eventos.visible))
 	hbox_obra.add_child(btn_eventos)
 	botones["eventos"] = btn_eventos
@@ -309,6 +317,7 @@ func _construir_interfaz() -> void:
 	btn_franja.name = "BtnFranjaLateral"
 	btn_franja.text = "Franja"
 	btn_franja.tooltip_text = "Cambiar a Franja lateral de escritorio (F)"
+	btn_franja.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn_franja.custom_minimum_size = Vector2(68.0, 26.0)
 	btn_franja.pressed.connect(func() -> void: alternar_franja_escritorio(not en_modo_franja))
 	hbox_cam.add_child(btn_franja)
@@ -318,6 +327,7 @@ func _construir_interfaz() -> void:
 	btn_gir_izq.name = "BtnGirarIzq"
 	btn_gir_izq.text = "↶"
 	btn_gir_izq.tooltip_text = "Girar vista 90° izquierda (Q)"
+	btn_gir_izq.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn_gir_izq.custom_minimum_size = Vector2(26.0, 26.0)
 	btn_gir_izq.pressed.connect(func() -> void: girar_camara_paso(-1))
 	hbox_cam.add_child(btn_gir_izq)
@@ -326,6 +336,7 @@ func _construir_interfaz() -> void:
 	btn_gir_der.name = "BtnGirarDer"
 	btn_gir_der.text = "↷"
 	btn_gir_der.tooltip_text = "Girar vista 90° derecha (G)"
+	btn_gir_der.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn_gir_der.custom_minimum_size = Vector2(26.0, 26.0)
 	btn_gir_der.pressed.connect(func() -> void: girar_camara_paso(1))
 	hbox_cam.add_child(btn_gir_der)
@@ -333,6 +344,8 @@ func _construir_interfaz() -> void:
 	var btn_menos := Button.new()
 	btn_menos.name = "BtnZoomMenos"
 	btn_menos.text = "−"
+	btn_menos.tooltip_text = "Alejar zoom de cámara (−)"
+	btn_menos.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn_menos.custom_minimum_size = Vector2(26.0, 26.0)
 	btn_menos.pressed.connect(func() -> void:
 		if mundo and mundo.camara:
@@ -351,6 +364,8 @@ func _construir_interfaz() -> void:
 	var btn_mas := Button.new()
 	btn_mas.name = "BtnZoomMas"
 	btn_mas.text = "+"
+	btn_mas.tooltip_text = "Acercar zoom de cámara (+)"
+	btn_mas.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn_mas.custom_minimum_size = Vector2(26.0, 26.0)
 	btn_mas.pressed.connect(func() -> void:
 		if mundo and mundo.camara:
@@ -361,6 +376,8 @@ func _construir_interfaz() -> void:
 	var btn_centrar := Button.new()
 	btn_centrar.name = "BtnCentrar"
 	btn_centrar.text = "Centrar"
+	btn_centrar.tooltip_text = "Centrar cámara en la chacra"
+	btn_centrar.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn_centrar.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	btn_centrar.pressed.connect(func() -> void:
 		if mundo and mundo.camara:
@@ -371,7 +388,8 @@ func _construir_interfaz() -> void:
 	var btn_ayuda := Button.new()
 	btn_ayuda.name = "BtnAyuda"
 	btn_ayuda.text = "?"
-	btn_ayuda.tooltip_text = "Atajos de teclado y Diario (F1)"
+	btn_ayuda.tooltip_text = "Atajos de teclado, Logros y Diario (F1)"
+	btn_ayuda.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	btn_ayuda.custom_minimum_size = Vector2(26.0, 26.0)
 	btn_ayuda.pressed.connect(func() -> void: alternar_panel_ayuda(not panel_ayuda.visible))
 	hbox_cam.add_child(btn_ayuda)
@@ -998,6 +1016,7 @@ func _crear_boton(nombre: String, texto: String, ancho_min: float, alto_min: flo
 	b.text = texto
 	b.custom_minimum_size = Vector2(ancho_min, alto_min)
 	b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	b.add_theme_font_size_override("font_size", 13)
 	b.add_theme_color_override("font_color", COLOR_CREMA)
 	b.add_theme_color_override("font_focus_color", Color.WHITE)
@@ -1006,13 +1025,16 @@ func _crear_boton(nombre: String, texto: String, ancho_min: float, alto_min: flo
 
 	var estilo_normal := _crear_estilo_panel(Color("2d2e33"), Color("8f7a56"), 7)
 	estilo_normal.border_width_bottom = 2
-	var estilo_hover := _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 7, 2)
+	var estilo_hover := _crear_estilo_panel(COLOR_SELECCION, Color("ffd970"), 7, 2)
+	var estilo_pressed := _crear_estilo_panel(Color("004d45"), COLOR_RESALTADO, 7, 2)
+	estilo_pressed.shadow_size = 1
+	estilo_pressed.shadow_offset = Vector2(0.0, 0.0)
 	var estilo_focus := _crear_estilo_panel(COLOR_SELECCION, COLOR_RESALTADO, 7, 2)
 	var estilo_disabled := _crear_estilo_panel(Color("1c1d20"), Color("3e4047"), 7)
 
 	b.add_theme_stylebox_override("normal", estilo_normal)
 	b.add_theme_stylebox_override("hover", estilo_hover)
-	b.add_theme_stylebox_override("pressed", estilo_hover)
+	b.add_theme_stylebox_override("pressed", estilo_pressed)
 	b.add_theme_stylebox_override("focus", estilo_focus)
 	b.add_theme_stylebox_override("disabled", estilo_disabled)
 	return b
@@ -1106,6 +1128,9 @@ func confirmar_construccion() -> bool:
 			audio_valle.reproducir_sfx("construir")
 		if mundo:
 			mundo.lanzar_particulas(construccion_celda, "construir")
+			mundo.animar_rebote_celda(construccion_celda)
+			if mundo.protagonista:
+				mundo.protagonista.iniciar_accion(0.65)
 		if construccion_es_movimiento:
 			mostrar_toast("Edificio reubicado sin costo en (%d,%d)" % [construccion_celda.x, construccion_celda.y])
 		error = not guardar()
@@ -1830,8 +1855,18 @@ func _producto_venta_seleccionado() -> String:
 
 
 func _al_elegir_parcela(indice: int, _celda: Vector2i) -> void:
+	var ahora_ms: int = Time.get_ticks_msec()
+	var es_doble_clic: bool = (indice == _ultimo_clic_parcela_idx) and (ahora_ms - _ultimo_clic_parcela_ms <= 450)
+	_ultimo_clic_parcela_idx = indice
+	_ultimo_clic_parcela_ms = ahora_ms
 	parcela_activa_idx = clampi(indice, 0, modelo.d["parcelas"].size() - 1)
 	seleccion_actual = "parcela_activa" if parcela_activa_idx == 0 else ("parcela_%d" % (parcela_activa_idx + 1))
+	if es_doble_clic:
+		var p_dob: Dictionary = modelo.d["parcelas"][parcela_activa_idx]
+		if str(p_dob.get("estado", "")) == "libre" and botones.has("sembrar") and not botones["sembrar"].disabled:
+			_ultimo_clic_parcela_idx = -1
+			_pulsar_siembra_ui()
+			return
 	actualizar()
 	_enfocar_control_parcela()
 
@@ -1918,6 +1953,9 @@ func _pulsar_siembra_ui() -> void:
 			var cel_sem := Vector2i(int(p_c["celda_x"]), int(p_c["celda_y"]))
 			mundo.lanzar_texto_flotante(cel_sem, "Sembrado", Color("7dffb8"))
 			mundo.lanzar_particulas(cel_sem, "sembrar")
+			mundo.animar_rebote_celda(cel_sem)
+			if mundo.protagonista:
+				mundo.protagonista.iniciar_accion(0.75)
 	error = not guardar()
 	actualizar()
 
@@ -1944,6 +1982,9 @@ func _pulsar_entregar_club() -> void:
 		registrar_diario("Entrega cumplida para el club de la colonia.")
 		if mundo:
 			mundo.lanzar_texto_flotante(Vector2i(5, 1), "+Entrega club", COLOR_RESALTADO)
+			mundo.lanzar_particulas(Vector2i(5, 1), "moneda")
+			if mundo.protagonista:
+				mundo.protagonista.iniciar_accion(0.65)
 	error = not guardar()
 	actualizar()
 
@@ -2268,6 +2309,16 @@ func actualizar() -> void:
 	botones["moler"].text = "Moler %d trigos → 2 harinas" % modelo.trigo_para_harina
 	botones["moler_aceite"].text = "Moler 4 girasoles → 1 aceite"
 	botones["vender"].text = "Vender todo +$R %d" % modelo.valor_venta_total_libre()
+
+	# Resalte dinámico de llamada a la acción (UX v3.0): destaca en dorado cuando un pedido está listo para entregar
+	if _estilo_btn_normal == null:
+		_estilo_btn_normal = _crear_estilo_panel(Color("2d2e33"), Color("8f7a56"), 7)
+		_estilo_btn_normal.border_width_bottom = 2
+		_estilo_btn_cta_oro = _crear_estilo_panel(Color("6e4a14"), COLOR_RESALTADO, 7, 2)
+		_estilo_btn_cta_acento = _crear_estilo_panel(Color("264a46"), COLOR_RESALTADO, 7, 1)
+		_estilo_btn_cta_acento.border_width_bottom = 2
+	botones["entregar"].add_theme_stylebox_override("normal", _estilo_btn_cta_oro if not botones["entregar"].disabled else _estilo_btn_normal)
+	botones["moler"].add_theme_stylebox_override("normal", _estilo_btn_cta_acento if (not botones["moler"].disabled and botones["entregar"].disabled) else _estilo_btn_normal)
 
 	if bool(d["luz"]) and str(d["luz_estado"]) == "esperando_molino":
 		ayuda.text = "Luz apartó 4 trigos y espera a que se libere el molino ($R %d reservados). Podés cancelar." % modelo.jornal_luz

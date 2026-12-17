@@ -235,11 +235,9 @@ def gen_arboles_y_flora() -> None:
 
 def gen_fauna_patagonica() -> None:
     # =========================================================================
-    # 1. TERO DEL CAMINO (32x32) — diseñado pixel a pixel (copete, pecho negro, ojo rubí)
+    # 1. TERO DEL CAMINO ANIMADO EN 2 FRAMES (fauna_tero.png + fauna_tero_2.png · 32x32)
     # =========================================================================
-    tr = Canvas(32, 32)
-    tr.ellipse(16, 26, 7, 3, (16, 28, 38, 56))
-    tero_grid = [
+    tero_grid_1 = [
         "....KK...........",
         ".....KK..........",
         "......KK.GGG.....",
@@ -260,52 +258,57 @@ def gen_fauna_patagonica() -> None:
         "....R....R.......",
         "...RR...RR.......",
     ]
-    tr.pixel_grid(
-        tero_grid,
-        {
-            "K": hex_rgba("202429"),
-            "G": hex_rgba("9da6ad"),
-            "W": hex_rgba("faf7f0"),
-            "R": hex_rgba("d94a3d"),
-            "P": hex_rgba("f07356"),
-        },
-        ox=8,
-        oy=7,
-    )
-    # Brillo del ala y del ojo rubí
-    tr.p(17, 10, hex_rgba("ff4033"))
-    tr.line(10, 17, 13, 17, hex_rgba("cbd3d9"))
-    tr.sel_out(dark_factor=0.42, alpha_thr=200)
-    tr.save("fauna_tero.png")
+    tero_grid_2 = [
+        "...KK............",
+        "....KK...........",
+        ".....KK..GGG.....",
+        ".......GGRGG.....",
+        ".......GGGGGPPKK.",
+        "......GGGGWW.....",
+        ".....KGGGWW......",
+        "....KKGGWWW......",
+        "...KKKKGWWWW.....",
+        "..GGKKKWWWWW.....",
+        ".GGGKKWWWWWW.....",
+        ".GGGGWWWWWW......",
+        "..GGGGWWWW.......",
+        "....WWWWW........",
+        "....R...R........",
+        "...R.....R.......",
+        "..R......R.......",
+        ".RR......R.......",
+        "........RR.......",
+    ]
+    pal_tero = {
+        "K": hex_rgba("202429"),
+        "G": hex_rgba("9da6ad"),
+        "W": hex_rgba("faf7f0"),
+        "R": hex_rgba("d94a3d"),
+        "P": hex_rgba("f07356"),
+    }
+    for fname_t, grid_t, oy_t in [("fauna_tero.png", tero_grid_1, 7), ("fauna_tero_2.png", tero_grid_2, 6)]:
+        tr = Canvas(32, 32)
+        tr.ellipse(16, 26, 7, 3, (16, 28, 38, 56))
+        tr.pixel_grid(grid_t, pal_tero, ox=8, oy=oy_t)
+        tr.p(17, oy_t + 3, hex_rgba("ff4033"))
+        tr.line(10, oy_t + 10, 13, oy_t + 10, hex_rgba("cbd3d9"))
+        tr.sel_out(dark_factor=0.42, alpha_thr=200)
+        tr.save(fname_t)
 
     # =========================================================================
-    # 2. POSTE CON NIDO DE BARRO Y PAREJA DE HORNEROS (36x44)
+    # 2. HORNEROS EN 2 FRAMES (fauna_hornero.png + fauna_hornero_2.png cantando · 36x44)
     # =========================================================================
-    ho = Canvas(36, 44)
-    ho.ellipse(18, 38, 8, 3, (16, 28, 38, 56))
-    # Poste de quebracho con vetas
-    ho.rect(16, 18, 4, 21, hex_rgba("5e3b1f"))
-    ho.line(16, 18, 16, 38, hex_rgba("96643a"))
-    ho.line(19, 18, 19, 38, hex_rgba("3d2412"))
-    # Nido globoso de barro esculpido con textura y entrada lateral en arco
-    for y in range(6, 21):
-        for x in range(11, 26):
-            dx = (x - 18) / 7.2
-            dy = (y - 13) / 7.2
-            if dx * dx + dy * dy <= 1.0:
-                luz = -dx * 0.6 - dy * 0.7
-                h = (hash2(x, y, 41) % 6) / 30.0
-                v = luz + h
-                col = hex_rgba("8f562e") if v < -0.2 else (hex_rgba("bd7846") if v < 0.25 else hex_rgba("e0a06c"))
-                ho.p(x, y, col)
-    # Entrada lateral oscura
-    ho.ellipse(21, 14, 3, 4, hex_rgba("2e1a0d"))
-    ho.line(19, 11, 22, 11, hex_rgba("e8b282"))
-    # Dos horneros rufo-canela posados con silueta definida
-    hornero_g = [
+    hornero_g1 = [
         "..RR..",
         ".RKKP.",
         "RRRR..",
+        ".RWW..",
+        "..L...",
+    ]
+    hornero_g2 = [
+        "R.RR..",
+        "RRKKP.",
+        ".RRR..",
         ".RWW..",
         "..L...",
     ]
@@ -316,16 +319,33 @@ def gen_fauna_patagonica() -> None:
         "W": hex_rgba("e8cfb0"),
         "L": hex_rgba("543824"),
     }
-    ho.pixel_grid(hornero_g, pal_h, ox=6, oy=12, flip_x=True)
-    ho.pixel_grid(hornero_g, pal_h, ox=24, oy=12, flip_x=False)
-    ho.sel_out(dark_factor=0.42, alpha_thr=200)
-    ho.save("fauna_hornero.png")
+    for fname_h, gh in [("fauna_hornero.png", hornero_g1), ("fauna_hornero_2.png", hornero_g2)]:
+        ho = Canvas(36, 44)
+        ho.ellipse(18, 38, 8, 3, (16, 28, 38, 56))
+        ho.rect(16, 18, 4, 21, hex_rgba("5e3b1f"))
+        ho.line(16, 18, 16, 38, hex_rgba("96643a"))
+        ho.line(19, 18, 19, 38, hex_rgba("3d2412"))
+        for y in range(6, 21):
+            for x in range(11, 26):
+                dx = (x - 18) / 7.2
+                dy = (y - 13) / 7.2
+                if dx * dx + dy * dy <= 1.0:
+                    luz = -dx * 0.6 - dy * 0.7
+                    h = (hash2(x, y, 41) % 6) / 30.0
+                    v = luz + h
+                    col = hex_rgba("8f562e") if v < -0.2 else (hex_rgba("bd7846") if v < 0.25 else hex_rgba("e0a06c"))
+                    ho.p(x, y, col)
+        ho.ellipse(21, 14, 3, 4, hex_rgba("2e1a0d"))
+        ho.line(19, 11, 22, 11, hex_rgba("e8b282"))
+        ho.pixel_grid(gh, pal_h, ox=6, oy=12, flip_x=True)
+        ho.pixel_grid(gh, pal_h, ox=24, oy=12, flip_x=False)
+        ho.sel_out(dark_factor=0.42, alpha_thr=200)
+        ho.save(fname_h)
 
     # =========================================================================
-    # 3. PAREJA DE CHOIQUES EN LA BARDA (44x36)
+    # 3. PAREJA DE CHOIQUES EN 2 FRAMES (fauna_choique.png + fauna_choique_2.png · 44x36)
     # =========================================================================
-    ch = Canvas(44, 36)
-    choique_g = [
+    choique_g1 = [
         "........BBB.",
         ".......BBKP.",
         ".......BB...",
@@ -341,6 +361,22 @@ def gen_fauna_patagonica() -> None:
         "..L....L....",
         "..L....L....",
     ]
+    choique_g2 = [
+        "............",
+        "............",
+        ".........BBB",
+        "........BBKP",
+        ".......BB...",
+        "..GGGGGBB...",
+        ".GGWGGWGG...",
+        "GGGWGGGGGG..",
+        ".GGGGGGGG...",
+        "..GGGGG.....",
+        "...L..L.....",
+        "..L....L....",
+        "..L....L....",
+        ".L......L...",
+    ]
     pal_ch = {
         "B": hex_rgba("b8b09e"),
         "G": hex_rgba("8a8375"),
@@ -349,12 +385,17 @@ def gen_fauna_patagonica() -> None:
         "P": hex_rgba("5e5244"),
         "L": hex_rgba("6e6253"),
     }
-    ch.ellipse(14, 29, 6, 2, (16, 28, 38, 48))
-    ch.ellipse(29, 27, 6, 2, (16, 28, 38, 48))
-    ch.pixel_grid(choique_g, pal_ch, ox=8, oy=16, flip_x=False)
-    ch.pixel_grid(choique_g, pal_ch, ox=23, oy=14, flip_x=False)
-    ch.sel_out(dark_factor=0.42, alpha_thr=200)
-    ch.save("fauna_choique.png")
+    for fname_c, g_a, g_b in [
+        ("fauna_choique.png", choique_g1, choique_g1),
+        ("fauna_choique_2.png", choique_g2, choique_g1),
+    ]:
+        ch = Canvas(44, 36)
+        ch.ellipse(14, 29, 6, 2, (16, 28, 38, 48))
+        ch.ellipse(29, 27, 6, 2, (16, 28, 38, 48))
+        ch.pixel_grid(g_a, pal_ch, ox=8, oy=16, flip_x=False)
+        ch.pixel_grid(g_b, pal_ch, ox=23, oy=14, flip_x=False)
+        ch.sel_out(dark_factor=0.42, alpha_thr=200)
+        ch.save(fname_c)
 
 
 def gen_iconos_y_emblemas() -> None:

@@ -169,7 +169,7 @@ func _ready() -> void:
 	lbl_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_aviso.add_theme_font_size_override("font_size", 13)
 	lbl_aviso.add_theme_color_override("font_color", COLOR_RESALTADO)
-	lbl_aviso.text = "La Vuelta · Río Negro · Edición 2.9.0 Pixel Art HD"
+	lbl_aviso.text = "La Vuelta · Río Negro · Edición 3.0.0 Vida en la Chacra"
 	vbox.add_child(lbl_aviso)
 
 	# Subpanel de Ajustes accesible antes de entrar a la chacra

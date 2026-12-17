@@ -7,6 +7,7 @@ extends Node2D
 
 signal paso_a_celda(celda: Vector2i)
 signal llego_a_destino(celda: Vector2i)
+signal paso_polvo(pos_mundo: Vector2)
 
 const VELOCIDAD_PX: float = 128.0
 
@@ -21,7 +22,12 @@ var color_camisa: String = "crema"
 var tipo_sombrero: String = "paja"
 var nombre_granjero: String = "Granjero"
 var fase_paso: float = 0.0
+var _tiempo_idle: float = 0.0
+var _tiempo_accion: float = 0.0
+var _ultimo_paso_polvo: int = -1
 var _tex_avatar: Texture2D = null
+var _tex_idle_s: Texture2D = null
+var _tex_work: Array[Texture2D] = []
 var _tex_dirs: Dictionary = {}
 var _tex_walk: Dictionary = {}
 
@@ -30,6 +36,11 @@ func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if ResourceLoader.exists("res://assets/sprites/avatar.png"):
 		_tex_avatar = load("res://assets/sprites/avatar.png")
+	if ResourceLoader.exists("res://assets/sprites/avatar_s_idle.png"):
+		_tex_idle_s = load("res://assets/sprites/avatar_s_idle.png")
+	for rw in ["res://assets/sprites/avatar_work_1.png", "res://assets/sprites/avatar_work_2.png"]:
+		if ResourceLoader.exists(rw):
+			_tex_work.append(load(rw))
 	for d_id in ["n", "s", "e", "o"]:
 		var r: String = "res://assets/sprites/avatar_%s.png" % d_id
 		var base_tex: Texture2D = load(r) if ResourceLoader.exists(r) else _tex_avatar
@@ -65,6 +76,18 @@ func aplicar_perfil(perfil: Dictionary) -> void:
 
 func esta_caminando() -> bool:
 	return not ruta.is_empty()
+
+
+func esta_actuando() -> bool:
+	return _tiempo_accion > 0.0
+
+
+func iniciar_accion(duracion: float = 0.72) -> void:
+	if movimiento_reducido:
+		return
+	_tiempo_accion = maxf(0.2, duracion)
+	direccion_cardinal = "s"
+	queue_redraw()
 
 
 func ir_a(destino: Vector2i, es_transitable: Callable) -> bool:
@@ -106,12 +129,28 @@ func avanzar_paso(delta: float) -> void:
 			position += vector.normalized() * restante
 			restante = 0.0
 	fase_paso += delta * 10.0
+	var paso_i: int = int(fase_paso * 0.5)
+	if not movimiento_reducido and paso_i != _ultimo_paso_polvo:
+		_ultimo_paso_polvo = paso_i
+		paso_polvo.emit(position)
 	queue_redraw()
 
 
 func _process(delta: float) -> void:
+	var redibujar: bool = false
 	if not ruta.is_empty():
 		avanzar_paso(delta)
+		return
+	if _tiempo_accion > 0.0:
+		_tiempo_accion = maxf(0.0, _tiempo_accion - delta)
+		redibujar = true
+	elif not movimiento_reducido:
+		var prev_slot: int = int(_tiempo_idle / 1.9)
+		_tiempo_idle += delta
+		if int(_tiempo_idle / 1.9) != prev_slot:
+			redibujar = true
+	if redibujar:
+		queue_redraw()
 
 
 func cuadro_animacion() -> int:
@@ -123,9 +162,19 @@ func cuadro_animacion() -> int:
 func _draw() -> void:
 	# Anclaje en (0, 0) a nivel de los pies sobre el centro de la baldosa (pivote 24,60 en 48x64).
 	var balanceo: float = 0.0 if movimiento_reducido else (absf(sin(fase_paso)) * -2.0 if esta_caminando() else 0.0)
-	var cuadros: Array = _tex_walk.get(direccion_cardinal, [])
-	var idx: int = cuadro_animacion()
-	var tex: Texture2D = cuadros[idx] if idx < cuadros.size() and cuadros[idx] != null else _tex_dirs.get(direccion_cardinal, _tex_avatar)
+	var tex: Texture2D = null
+	if _tiempo_accion > 0.0 and not _tex_work.is_empty() and not movimiento_reducido:
+		var w_idx: int = int(_tiempo_accion * 7.5) % _tex_work.size()
+		tex = _tex_work[w_idx]
+	elif esta_caminando():
+		var cuadros: Array = _tex_walk.get(direccion_cardinal, [])
+		var idx: int = cuadro_animacion()
+		tex = cuadros[idx] if idx < cuadros.size() and cuadros[idx] != null else _tex_dirs.get(direccion_cardinal, _tex_avatar)
+	else:
+		if not movimiento_reducido and direccion_cardinal == "s" and _tex_idle_s != null and (int(_tiempo_idle / 1.9) % 2 == 1):
+			tex = _tex_idle_s
+		else:
+			tex = _tex_dirs.get(direccion_cardinal, _tex_avatar)
 	if tex:
 		var tinte: Color = Color.WHITE
 		match color_camisa:

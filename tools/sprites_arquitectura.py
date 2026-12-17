@@ -425,79 +425,9 @@ def gen_arquitectura() -> None:
     ci.save("cistern.png")
 
     # =========================================================================
-    # 5. GALLINERO CON CORRAL TEJIDO, VELETA Y 3 GALLINAS (128x96)
+    # 5. GALLINERO ANIMADO EN 2 FRAMES (coop_hens.png y coop_hens_2.png · 128x96)
     # =========================================================================
-    co = Canvas(128, 96)
-    # Base del corral (pasto + tierra pisoteada + pajitas)
-    co.poly([(64, 41), (115, 66), (64, 91), (13, 66)], hex_rgba("6b8f36"))
-    co.dither_poly([(64, 45), (109, 66), (64, 87), (19, 66)], hex_rgba("8ca84c"), hex_rgba("a38c52"), 0.35)
-    for sx, sy in [(38, 70), (54, 77), (74, 75), (89, 68), (61, 69), (47, 65)]:
-        co.line(sx, sy, sx + 3, sy + 1, hex_rgba("e6c86e"))
-
-    # Postes traseros y laterales del corral
-    postes = [(16, 66), (39, 77), (64, 89), (89, 77), (112, 66)]
-    for px, py in [(16, 66), (112, 66)]:
-        co.rect(px - 1, py - 12, 3, 13, hex_rgba("5e3a1e"))
-        co.line(px - 1, py - 12, px - 1, py, hex_rgba("9c6a3e"))
-
-    # Casita del gallinero en madera con tablones
-    draw_wood_planks_iso(
-        co,
-        [(35, 57), (64, 71), (64, 46), (35, 32)],
-        hex_rgba("db9f63"),
-        hex_rgba("bf8249"),
-        hex_rgba("966233"),
-        hex_rgba("59371a"),
-        plank_w=5,
-        seed=41,
-        vertical=True,
-    )
-    draw_wood_planks_iso(
-        co,
-        [(64, 71), (93, 57), (93, 32), (64, 46)],
-        hex_rgba("a6703f"),
-        hex_rgba("87572e"),
-        hex_rgba("694120"),
-        hex_rgba("422712"),
-        plank_w=5,
-        seed=43,
-        vertical=True,
-    )
-    # Puertita y rampa con listones
-    co.poly([(45, 62), (56, 67), (56, 54), (45, 49)], hex_rgba("2b190d"))
-    co.poly([(42, 69), (51, 73), (56, 66), (47, 62)], hex_rgba("c9965c"))
-    for rx, ry in [(45, 67), (47, 65), (49, 63)]:
-        co.line(rx, ry, rx + 5, ry + 2, hex_rgba("784d26"))
-    # Ventanita lateral derecha con barrotes
-    co.poly([(73, 59), (83, 54), (83, 45), (73, 50)], hex_rgba("3b2210"))
-    co.poly([(75, 58), (81, 55), (81, 47), (75, 50)], hex_rgba("2b4d5e"))
-    co.line(78, 49, 78, 56, hex_rgba("b8834d"))
-
-    # Techo de tejas terracota esculpido + veleta de gallito
-    _draw_terracotta_roof(co, (64, 16), (98, 33), (64, 50), (30, 33), rows=7)
-    co.line(64, 16, 64, 7, hex_rgba("363a40"))
-    co.line(61, 11, 67, 11, hex_rgba("5c626b"))
-    # Silueta del gallito dorado en la veleta
-    co.pixel_grid(
-        [
-            "..YY.",
-            ".YYY.",
-            "YYYYY",
-            ".YYY.",
-        ],
-        {"Y": hex_rgba("ffd24c")},
-        ox=62,
-        oy=4,
-    )
-    co.p(65, 4, hex_rgba("e64230"))
-
-    # Bebedero azul con reflejo
-    co.ellipse(95, 68, 5, 3, hex_rgba("5e3a1e"))
-    co.ellipse(95, 67, 4, 2, hex_rgba("28b8d9"))
-    co.p(94, 66, hex_rgba("c9f7ff"))
-
-    # 3 Gallinas artesanales con cresta, pico, ala y cola
-    gallina_grid = [
+    gallina_idle = [
         "....R...",
         "...CCCY.",
         "..CCCC..",
@@ -505,44 +435,110 @@ def gen_arquitectura() -> None:
         ".CCCC...",
         "..L.L...",
     ]
-    for gx, gy, c_main, c_wing, flip in [
-        (42, 70, "fff8e6", "e0d2b4", False),
-        (61, 76, "f2c263", "c99138", True),
-        (79, 68, "d96e3c", "a34822", False),
-    ]:
-        co.ellipse(gx + 3, gy + 5, 4, 1, (20, 30, 20, 70))
-        co.pixel_grid(
-            gallina_grid,
-            {
-                "R": hex_rgba("e03a2b"),
-                "Y": hex_rgba("f6b94b"),
-                "C": hex_rgba(c_main),
-                "W": hex_rgba(c_wing),
-                "L": hex_rgba("d98a2b"),
-            },
-            ox=gx,
-            oy=gy,
-            flip_x=flip,
-        )
-        # Ojito nítido
-        co.p(gx + (2 if flip else 5), gy + 1, hex_rgba("1f1814"))
+    gallina_picotea = [
+        "........",
+        ".....R..",
+        "..CCCCY.",
+        "CCWWCCC.",
+        ".CCCCC..",
+        "..L..L..",
+    ]
+    for fname_co, fase_co in [("coop_hens.png", 0), ("coop_hens_2.png", 1)]:
+        co = Canvas(128, 96)
+        co.poly([(64, 41), (115, 66), (64, 91), (13, 66)], hex_rgba("6b8f36"))
+        co.dither_poly([(64, 45), (109, 66), (64, 87), (19, 66)], hex_rgba("8ca84c"), hex_rgba("a38c52"), 0.35)
+        for sx, sy in [(38, 70), (54, 77), (74, 75), (89, 68), (61, 69), (47, 65)]:
+            co.line(sx, sy, sx + 3, sy + 1, hex_rgba("e6c86e"))
 
-    # Postes frontales y tejido de alambre romboidal
-    for px, py in postes[1:4]:
-        co.rect(px - 1, py - 11, 3, 12, hex_rgba("5e3a1e"))
-        co.line(px - 1, py - 11, px - 1, py, hex_rgba("9c6a3e"))
-    for t in range(1, 14):
-        u = t / 14.0
-        lx, ly = int(16 + (64 - 16) * u), int(64 + (87 - 64) * u)
-        rx, ry = int(64 + (112 - 64) * u), int(87 + (64 - 87) * u)
-        co.line(lx, ly - 7, lx, ly - 1, (215, 226, 232, 130))
-        co.line(rx, ry - 7, rx, ry - 1, (215, 226, 232, 130))
-    co.line(16, 58, 64, 81, hex_rgba("e3edf2", 195))
-    co.line(64, 81, 112, 58, hex_rgba("e3edf2", 195))
-    co.line(16, 62, 64, 85, hex_rgba("c2d0d9", 150))
-    co.line(64, 85, 112, 62, hex_rgba("c2d0d9", 150))
-    co.sel_out(dark_factor=0.44, alpha_thr=200)
-    co.save("coop_hens.png")
+        postes = [(16, 66), (39, 77), (64, 89), (89, 77), (112, 66)]
+        for px, py in [(16, 66), (112, 66)]:
+            co.rect(px - 1, py - 12, 3, 13, hex_rgba("5e3a1e"))
+            co.line(px - 1, py - 12, px - 1, py, hex_rgba("9c6a3e"))
+
+        draw_wood_planks_iso(
+            co,
+            [(35, 57), (64, 71), (64, 46), (35, 32)],
+            hex_rgba("db9f63"),
+            hex_rgba("bf8249"),
+            hex_rgba("966233"),
+            hex_rgba("59371a"),
+            plank_w=5,
+            seed=41,
+            vertical=True,
+        )
+        draw_wood_planks_iso(
+            co,
+            [(64, 71), (93, 57), (93, 32), (64, 46)],
+            hex_rgba("a6703f"),
+            hex_rgba("87572e"),
+            hex_rgba("694120"),
+            hex_rgba("422712"),
+            plank_w=5,
+            seed=43,
+            vertical=True,
+        )
+        co.poly([(45, 62), (56, 67), (56, 54), (45, 49)], hex_rgba("2b190d"))
+        co.poly([(42, 69), (51, 73), (56, 66), (47, 62)], hex_rgba("c9965c"))
+        for rx, ry in [(45, 67), (47, 65), (49, 63)]:
+            co.line(rx, ry, rx + 5, ry + 2, hex_rgba("784d26"))
+        co.poly([(73, 59), (83, 54), (83, 45), (73, 50)], hex_rgba("3b2210"))
+        co.poly([(75, 58), (81, 55), (81, 47), (75, 50)], hex_rgba("2b4d5e"))
+        co.line(78, 49, 78, 56, hex_rgba("b8834d"))
+
+        _draw_terracotta_roof(co, (64, 16), (98, 33), (64, 50), (30, 33), rows=7)
+        co.line(64, 16, 64, 7, hex_rgba("363a40"))
+        co.line(61, 11, 67, 11, hex_rgba("5c626b"))
+        co.pixel_grid(
+            ["..YY.", ".YYY.", "YYYYY", ".YYY."],
+            {"Y": hex_rgba("ffe066" if fase_co == 1 else "ffd24c")},
+            ox=62,
+            oy=4,
+            flip_x=(fase_co == 1),
+        )
+        co.p(63 if fase_co == 1 else 65, 4, hex_rgba("e64230"))
+
+        co.ellipse(95, 68, 5, 3, hex_rgba("5e3a1e"))
+        co.ellipse(95, 67, 4, 2, hex_rgba("28b8d9"))
+        co.p(94 + fase_co, 66, hex_rgba("c9f7ff"))
+
+        gallinas_cfg = [
+            (42 + fase_co * 2, 70, "fff8e6", "e0d2b4", False, fase_co == 1),
+            (61 - fase_co * 2, 76, "f2c263", "c99138", True, fase_co == 0),
+            (79 + fase_co, 68, "d96e3c", "a34822", False, fase_co == 1),
+        ]
+        for gx, gy, c_main, c_wing, flip, pic in gallinas_cfg:
+            co.ellipse(gx + 3, gy + 5, 4, 1, (20, 30, 20, 70))
+            co.pixel_grid(
+                gallina_picotea if pic else gallina_idle,
+                {
+                    "R": hex_rgba("e03a2b"),
+                    "Y": hex_rgba("f6b94b"),
+                    "C": hex_rgba(c_main),
+                    "W": hex_rgba(c_wing),
+                    "L": hex_rgba("d98a2b"),
+                },
+                ox=gx,
+                oy=gy,
+                flip_x=flip,
+            )
+            ey = gy + (2 if pic else 1)
+            co.p(gx + (2 if flip else 5), ey, hex_rgba("1f1814"))
+
+        for px, py in postes[1:4]:
+            co.rect(px - 1, py - 11, 3, 12, hex_rgba("5e3a1e"))
+            co.line(px - 1, py - 11, px - 1, py, hex_rgba("9c6a3e"))
+        for t in range(1, 14):
+            u = t / 14.0
+            lx, ly = int(16 + (64 - 16) * u), int(64 + (87 - 64) * u)
+            rx, ry = int(64 + (112 - 64) * u), int(87 + (64 - 87) * u)
+            co.line(lx, ly - 7, lx, ly - 1, (215, 226, 232, 130))
+            co.line(rx, ry - 7, rx, ry - 1, (215, 226, 232, 130))
+        co.line(16, 58, 64, 81, hex_rgba("e3edf2", 195))
+        co.line(64, 81, 112, 58, hex_rgba("e3edf2", 195))
+        co.line(16, 62, 64, 85, hex_rgba("c2d0d9", 150))
+        co.line(64, 85, 112, 62, hex_rgba("c2d0d9", 150))
+        co.sel_out(dark_factor=0.44, alpha_thr=200)
+        co.save(fname_co)
 
     # =========================================================================
     # 6. HORNO DE BARRO TRADICIONAL (128x96 — apagado y encendido)

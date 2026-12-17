@@ -18,6 +18,7 @@ def _dibujar_persona_full(
     perfil: int = 0,  # 0=frente/espalda, 1=derecha (e), -1=izquierda (o)
     paso: int = 0,
     accesorio: str = "",
+    modo_anim: str = "",  # "", "idle_respira", "trabajo_1", "trabajo_2", "equipo_2"
 ) -> Canvas:
     """Construye un personaje 48x64 estilizado (estilo RPG cozy indie) con postura natural y sel-out."""
     c = Canvas(48, 64)
@@ -39,12 +40,12 @@ def _dibujar_persona_full(
     c_bota_s = hex_rgba("452815")
     c_bota_l = hex_rgba("9c653c")
 
-    # Cinemática de caminata orgánica
-    bob = -1 if paso in (1, 2) else 0
+    # Cinemática de caminata, respiración y trabajo agrícola
+    bob = -1 if paso in (1, 2) else (1 if modo_anim in ("idle_respira", "trabajo_2") else (-1 if modo_anim == "trabajo_1" else 0))
     leg_l = -2 if paso == 1 else (2 if paso == 2 else 0)
     leg_r = 2 if paso == 1 else (-2 if paso == 2 else 0)
-    arm_l = 2 if paso == 1 else (-2 if paso == 2 else 0)
-    arm_r = -2 if paso == 1 else (2 if paso == 2 else 0)
+    arm_l = 2 if paso == 1 else (-2 if paso == 2 else (-3 if modo_anim == "trabajo_1" else (2 if modo_anim == "trabajo_2" else 0)))
+    arm_r = -2 if paso == 1 else (2 if paso == 2 else (-4 if modo_anim == "trabajo_1" else (3 if modo_anim == "trabajo_2" else (-2 if modo_anim == "equipo_2" else 0))))
 
     # --- PIERNAS Y BOTAS DE CAMPO ---
     if perfil == 0:
@@ -159,32 +160,59 @@ def _dibujar_persona_full(
         c.rect(ax, ty + 2, 4, 6, c_cam_l if perfil > 0 else c_cam_s)
         c.rect(ax + (1 if perfil > 0 else 0), ty + 8, 3, 4, c_piel)
 
-    # --- HERRAMIENTAS DE EQUIPO EN MANO ---
-    if accesorio == "delantal_verde":
-        # Regadera galvanizada en mano derecha
-        c.rect(33, ty + 8, 6, 5, hex_rgba("8fa3b3"))
-        c.line(33, ty + 8, 33, ty + 12, hex_rgba("dcecf7"))
-        c.line(39, ty + 10, 42, ty + 7, hex_rgba("bed0de"))
-        c.p(43, ty + 6, hex_rgba("e8f6ff"))
+    # --- HERRAMIENTAS DE EQUIPO Y ACCIÓN AGRÍCOLA EN MANO ---
+    if modo_anim == "trabajo_1":
+        # Azadón criollo alzado preparándose para labrar/sembrar
+        c.line(31, ty - 1, 41, ty - 11, hex_rgba("784b26"))
+        c.line(31, ty - 2, 41, ty - 12, hex_rgba("c28e5b"))
+        c.poly([(39, ty - 12), (44, ty - 8), (42, ty - 5), (38, ty - 9)], hex_rgba("9bb0bf"))
+        c.line(40, ty - 11, 43, ty - 8, hex_rgba("eef7fc"))
+    elif modo_anim == "trabajo_2":
+        # Azadón bajando hacia la tierra con chispita de suelo/riego
+        c.line(31, ty + 8, 41, ty + 20, hex_rgba("784b26"))
+        c.line(32, ty + 8, 42, ty + 20, hex_rgba("c28e5b"))
+        c.poly([(38, ty + 19), (44, ty + 18), (43, ty + 23), (38, ty + 22)], hex_rgba("869ba8"))
+        c.p(43, ty + 17, hex_rgba("8cd94e"))
+        c.p(40, ty + 15, hex_rgba("59dcf2"))
+    elif accesorio == "delantal_verde":
+        # Regadera galvanizada en mano derecha (en equipo_2 inclinada con gotitas turquesa!)
+        dy_reg = -2 if modo_anim == "equipo_2" else 0
+        c.rect(33, ty + 8 + dy_reg, 6, 5, hex_rgba("8fa3b3"))
+        c.line(33, ty + 8 + dy_reg, 33, ty + 12 + dy_reg, hex_rgba("dcecf7"))
+        c.line(39, ty + 10 + dy_reg, 42, ty + (12 if modo_anim == "equipo_2" else 7) + dy_reg, hex_rgba("bed0de"))
+        c.p(43, ty + (12 if modo_anim == "equipo_2" else 6) + dy_reg, hex_rgba("e8f6ff"))
+        if modo_anim == "equipo_2":
+            c.p(44, ty + 15, hex_rgba("59dcf2"))
+            c.p(42, ty + 18, hex_rgba("c9f7ff"))
+            c.p(45, ty + 19, hex_rgba("22b0d1"))
     elif accesorio == "delantal_harina":
-        # Pala de panadero de madera bien separada a la derecha
-        c.line(35, ty - 6, 35, ty + 22, hex_rgba("8a5a32"))
-        c.line(36, ty - 6, 36, ty + 22, hex_rgba("c28e5b"))
-        c.rect(32, ty - 10, 7, 5, hex_rgba("cfa068"))
-        c.line(33, ty - 9, 37, ty - 9, hex_rgba("f0cc97"))
+        # Pala de panadero de madera (en equipo_2 levantada con un pancito recién horneado!)
+        dy_pa = -4 if modo_anim == "equipo_2" else 0
+        c.line(35, ty - 6 + dy_pa, 35, ty + 22 + dy_pa, hex_rgba("8a5a32"))
+        c.line(36, ty - 6 + dy_pa, 36, ty + 22 + dy_pa, hex_rgba("c28e5b"))
+        c.rect(32, ty - 10 + dy_pa, 7, 5, hex_rgba("cfa068"))
+        c.line(33, ty - 9 + dy_pa, 37, ty - 9 + dy_pa, hex_rgba("f0cc97"))
+        if modo_anim == "equipo_2":
+            c.ellipse(35, ty - 11 + dy_pa, 3, 2, hex_rgba("d98634"))
+            c.p(34, ty - 12 + dy_pa, hex_rgba("ffe399"))
     elif accesorio == "chaleco_flete":
-        # Cajón de manzanas al frente-izquierda
-        c.rect(11, ty + 7, 11, 7, hex_rgba("9c6638"))
-        c.rect(12, ty + 8, 9, 5, hex_rgba("c48a54"))
-        c.line(11, ty + 10, 21, ty + 10, hex_rgba("5e3a1c"))
-        c.circle(14, ty + 6, 2, hex_rgba("e63e2e"))
-        c.circle(18, ty + 6, 2, hex_rgba("82d44e"))
-        c.p(13, ty + 5, hex_rgba("ff9e85"))
+        # Cajón de manzanas al frente-izquierda (en equipo_2 lo levanta 2 px al paso)
+        dy_cj = -2 if modo_anim == "equipo_2" else 0
+        c.rect(11, ty + 7 + dy_cj, 11, 7, hex_rgba("9c6638"))
+        c.rect(12, ty + 8 + dy_cj, 9, 5, hex_rgba("c48a54"))
+        c.line(11, ty + 10 + dy_cj, 21, ty + 10 + dy_cj, hex_rgba("5e3a1c"))
+        c.circle(14, ty + 6 + dy_cj, 2, hex_rgba("e63e2e"))
+        c.circle(18, ty + 6 + dy_cj, 2, hex_rgba("82d44e"))
+        c.p(13, ty + 5 + dy_cj, hex_rgba("ff9e85"))
     elif accesorio == "mate_luz":
-        # Matecito con bombilla en mano izquierda
-        c.circle(13, ty + 9, 2, hex_rgba("784622"))
-        c.p(12, ty + 8, hex_rgba("bd804d"))
-        c.line(13, ty + 7, 15, ty + 4, hex_rgba("dcecf7"))
+        # Matecito con bombilla en mano izquierda (en equipo_2 lo alza con vaporcito cálido!)
+        dy_m = -3 if modo_anim == "equipo_2" else 0
+        c.circle(13, ty + 9 + dy_m, 2, hex_rgba("784622"))
+        c.p(12, ty + 8 + dy_m, hex_rgba("bd804d"))
+        c.line(13, ty + 7 + dy_m, 15, ty + 4 + dy_m, hex_rgba("dcecf7"))
+        if modo_anim == "equipo_2":
+            c.p(12, ty + 3 + dy_m, hex_rgba("f2f7fa"))
+            c.p(13, ty + 1 + dy_m, hex_rgba("ffffff"))
 
     # --- CUELLO Y CABEZA EXPRESIVA ---
     hy = 13 + bob
@@ -421,10 +449,22 @@ def _dibujar_retrato_hd(
 
 
 def gen_personajes_y_retratos() -> None:
-    # Protagonista (13 frames: avatar.png + s/n/e/o x 0/1/2)
+    # Protagonista (16 frames: avatar + s/n/e/o x 0/1/2 + idle respiración + trabajo 1 y 2)
     _dibujar_persona_full(
         "f5c9a1", "d99e75", "5c3820", "e05b38", "b53c20", "4578a3", "2e5678", "fff4db", "paja_roja"
     ).save("avatar.png")
+    _dibujar_persona_full(
+        "f5c9a1", "d99e75", "5c3820", "e05b38", "b53c20", "4578a3", "2e5678", "fff4db", "paja_roja",
+        modo_anim="idle_respira",
+    ).save("avatar_s_idle.png")
+    _dibujar_persona_full(
+        "f5c9a1", "d99e75", "5c3820", "e05b38", "b53c20", "4578a3", "2e5678", "fff4db", "paja_roja",
+        modo_anim="trabajo_1",
+    ).save("avatar_work_1.png")
+    _dibujar_persona_full(
+        "f5c9a1", "d99e75", "5c3820", "e05b38", "b53c20", "4578a3", "2e5678", "fff4db", "paja_roja",
+        modo_anim="trabajo_2",
+    ).save("avatar_work_2.png")
 
     for sufijo, espaldas, perfil in [("s", False, 0), ("n", True, 0), ("e", False, 1), ("o", False, -1)]:
         for paso in (0, 1, 2):
@@ -434,26 +474,16 @@ def gen_personajes_y_retratos() -> None:
                 espaldas=espaldas, perfil=perfil, paso=paso,
             ).save(nombre)
 
-    # Equipo de La Vuelta (4 cuerpos enteros 48x64 con herramientas)
-    _dibujar_persona_full(
-        "ebb891", "cc936a", "332218", "fff5de", "decba8", "46637d", "30475c", "006e63", "panuelo_luz",
-        accesorio="mate_luz",
-    ).save("worker_luz.png")
-
-    _dibujar_persona_full(
-        "f5c9a4", "d9a17a", "5c341f", "ebdab8", "ccb48a", "4b5d73", "354457", "d4f0a8", "paja_verde",
-        accesorio="delantal_verde",
-    ).save("worker_malena.png")
-
-    _dibujar_persona_full(
-        "e6b38a", "c99167", "6b6058", "dce6ed", "b5c6d4", "5c4636", "403024", "c9b697", "boina",
-        accesorio="delantal_harina",
-    ).save("worker_ramiro.png")
-
-    _dibujar_persona_full(
-        "edb991", "cf976e", "241a16", "f2c459", "cf9e36", "384d63", "263747", "fff4db", "gorra",
-        accesorio="chaleco_flete",
-    ).save("worker_nadia.png")
+    # Equipo de La Vuelta (8 sprites: 2 frames animados para cada integrante)
+    equipo_specs = [
+        ("worker_luz",    ("ebb891", "cc936a", "332218", "fff5de", "decba8", "46637d", "30475c", "006e63", "panuelo_luz"), "mate_luz"),
+        ("worker_malena", ("f5c9a4", "d9a17a", "5c341f", "ebdab8", "ccb48a", "4b5d73", "354457", "d4f0a8", "paja_verde"), "delantal_verde"),
+        ("worker_ramiro", ("e6b38a", "c99167", "6b6058", "dce6ed", "b5c6d4", "5c4636", "403024", "c9b697", "boina"), "delantal_harina"),
+        ("worker_nadia",  ("edb991", "cf976e", "241a16", "f2c459", "cf9e36", "384d63", "263747", "fff4db", "gorra"), "chaleco_flete"),
+    ]
+    for base_nom, params, acc in equipo_specs:
+        _dibujar_persona_full(*params, accesorio=acc, modo_anim="").save(f"{base_nom}.png")
+        _dibujar_persona_full(*params, accesorio=acc, modo_anim="equipo_2").save(f"{base_nom}_2.png")
 
     # 5 Retratos artesanales 48x48
     _dibujar_retrato_hd("portrait_granjero.png", "38633e", "24422c", "f5c9a1", "d99e75", "5c3820", "d95332", "a6361c", "paja_roja", "fff4db")

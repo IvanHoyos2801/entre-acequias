@@ -55,13 +55,14 @@ def gen_terrenos() -> None:
     }.items():
         _pasto_hue_shift(pal, 5, False).save(f"terrain_grass_{est}.png")
 
-    # Tierra labrada rica en relieve (seca y húmeda) con terrones orgánicos y borde acolchado
-    for fname, borde, sombra, base, cresta, brillo in [
-        ("terrain_soil.png", "452a16", "633d22", "8a5836", "a87047", "c48d60"),
-        ("terrain_soil_wet.png", "29170c", "3d2313", "57351e", "6e4529", "875a3a"),
+    # Tierra labrada rica en relieve (seca y húmeda) con terrones orgánicos, humedad brillante y borde acolchado
+    for fname, borde, sombra, base, cresta, brillo, humeda in [
+        ("terrain_soil.png", "452a16", "633d22", "8a5836", "a87047", "c48d60", False),
+        ("terrain_soil_wet.png", "26150a", "3b2111", "54321c", "6c4327", "855939", True),
     ]:
         s = Canvas(64, 32)
         cb, cs, cba, cc, cbr = hex_rgba(borde), hex_rgba(sombra), hex_rgba(base), hex_rgba(cresta), hex_rgba(brillo)
+        br_agua = hex_rgba("5cc9e6", 150)
         for y in range(32):
             for x in range(64):
                 if en_rombo(x, y, 32, 16, 30.5, 15.0):
@@ -72,7 +73,7 @@ def gen_terrenos() -> None:
                     else:
                         banda = (x // 2 + y) % 6
                         if banda == 0:
-                            s.p(x, y, cs)
+                            s.p(x, y, br_agua if (humeda and (x * 3 + y * 7) % 19 == 0) else cs)
                         elif banda == 1:
                             s.p(x, y, cb if h > 1 else cs)
                         elif banda in (2, 3):
@@ -83,44 +84,50 @@ def gen_terrenos() -> None:
                             s.p(x, y, cbr if h < 3 else cc)
         s.save(fname)
 
-    # Acequia turquesa con cantos rodados patagónicos y agua cristalina (64x32)
-    w = Canvas(64, 32)
+    # Acequia turquesa animada en 2 frames (terrain_water.png y terrain_water_2.png · 64x32)
     or_os, or_cl = hex_rgba("574c3f"), hex_rgba("877968")
     piedra1, piedra2 = hex_rgba("bab09f"), hex_rgba("ded6c5")
     ag_prof, ag_med, ag_luz = hex_rgba("127394"), hex_rgba("20b0d4"), hex_rgba("59dcf2")
     esp = hex_rgba("d4f9ff")
-    for y in range(32):
-        for x in range(64):
-            if en_rombo(x, y):
-                u = abs((x - 32) / 32.0 + (y - 16) / 16.0)
-                if u < 0.54:
-                    if u > 0.44:
-                        w.p(x, y, ag_prof)
-                    elif ((x + y * 2) % 9) < 2:
-                        w.p(x, y, ag_luz)
+    for fname_w, fase_w in [("terrain_water.png", 0), ("terrain_water_2.png", 4)]:
+        w = Canvas(64, 32)
+        for y in range(32):
+            for x in range(64):
+                if en_rombo(x, y):
+                    u = abs((x - 32) / 32.0 + (y - 16) / 16.0)
+                    if u < 0.54:
+                        if u > 0.44:
+                            w.p(x, y, ag_prof)
+                        elif ((x + y * 2 + fase_w) % 9) < 2:
+                            w.p(x, y, ag_luz)
+                        else:
+                            w.p(x, y, ag_med)
+                    elif u < 0.77:
+                        gx, gy = x // 2, y // 2
+                        h = hash2(gx, gy, 29) % 9
+                        if u > 0.68 and h in (2, 7):
+                            w.p(x, y, hex_rgba("6ca63d"))
+                        elif (x % 2 == 0 and y % 2 == 0) and h < 4:
+                            w.p(x, y, piedra2)
+                        elif h < 5:
+                            w.p(x, y, piedra1)
+                        elif h < 7:
+                            w.p(x, y, or_cl)
+                        else:
+                            w.p(x, y, or_os)
                     else:
-                        w.p(x, y, ag_med)
-                elif u < 0.77:
-                    # Cantos rodados redondos agrupados en bloques 2x2 con brillo arriba-izq
-                    gx, gy = x // 2, y // 2
-                    h = hash2(gx, gy, 29) % 9
-                    if u > 0.68 and h in (2, 7):
-                        w.p(x, y, hex_rgba("6ca63d"))
-                    elif (x % 2 == 0 and y % 2 == 0) and h < 4:
-                        w.p(x, y, piedra2)
-                    elif h < 5:
-                        w.p(x, y, piedra1)
-                    elif h < 7:
-                        w.p(x, y, or_cl)
-                    else:
-                        w.p(x, y, or_os)
-                else:
-                    w.p(x, y, hex_rgba("6ca63d") if ((x // 2 + y) % 3 == 0) else hex_rgba("7ab344"))
-    w.line(39, 12, 27, 18, esp)
-    w.line(35, 16, 25, 21, esp)
-    w.p(33, 14, hex_rgba("ffffff"))
-    w.p(28, 19, hex_rgba("ffffff"))
-    w.save("terrain_water.png")
+                        w.p(x, y, hex_rgba("6ca63d") if ((x // 2 + y) % 3 == 0) else hex_rgba("7ab344"))
+        if fase_w == 0:
+            w.line(39, 12, 27, 18, esp)
+            w.line(35, 16, 25, 21, esp)
+            w.p(33, 14, hex_rgba("ffffff"))
+            w.p(28, 19, hex_rgba("ffffff"))
+        else:
+            w.line(36, 13, 24, 19, esp)
+            w.line(40, 14, 30, 19, esp)
+            w.p(37, 13, hex_rgba("ffffff"))
+            w.p(26, 20, hex_rgba("ffffff"))
+        w.save(fname_w)
 
     # Puente de madera con tablones veteados y postes torneados (64x32)
     b = Canvas(64, 32)
@@ -145,31 +152,34 @@ def gen_terrenos() -> None:
     b.sel_out(dark_factor=0.42, alpha_thr=200)
     b.save("terrain_bridge.png")
 
-    # Compuerta de la acequia (64x48) con sillares de piedra y volante de hierro
-    sg = Canvas(64, 48)
-    for px, py in [(15, 18), (38, 28)]:
-        draw_stone_wall_iso(
-            sg,
-            [(px, py - 8), (px + 10, py - 8), (px + 10, py + 6), (px, py + 6)],
-            (hex_rgba("4f4840"), hex_rgba("786f63"), hex_rgba("a39889"), hex_rgba("d1c7b8")),
-            seed=px,
-        )
-        sg.rect(px, py - 9, 10, 2, hex_rgba("ded6c5"))
-    # Viga superior de quebracho y tornillo/volante metálico
-    sg.line(19, 12, 43, 24, hex_rgba("4a2d15"))
-    sg.line(19, 11, 43, 23, hex_rgba("a66e3c"))
-    sg.line(19, 10, 43, 22, hex_rgba("dba870"))
-    sg.rect(29, 7, 4, 15, hex_rgba("4a5661"))
-    sg.line(30, 7, 30, 21, hex_rgba("a6b9c7"))
-    sg.rect(25, 5, 12, 3, hex_rgba("784b26"))
-    sg.line(26, 5, 35, 5, hex_rgba("e6bc80"))
-    sg.poly([(24, 18), (38, 25), (38, 33), (24, 26)], hex_rgba("5e3a1c"))
-    for fx in range(25, 38, 2):
-        fy = 26 + (fx - 25) // 2
-        sg.line(fx, fy, fx - 2, fy + 6, hex_rgba("cff6ff"))
-        sg.p(fx - 2, fy + 7, hex_rgba("ffffff"))
-    sg.sel_out(dark_factor=0.42, alpha_thr=200)
-    sg.save("sluice_gate.png")
+    # Compuerta de la acequia en 2 frames animados (sluice_gate.png y sluice_gate_2.png · 64x48)
+    for fname_sg, fase_sg in [("sluice_gate.png", 0), ("sluice_gate_2.png", 1)]:
+        sg = Canvas(64, 48)
+        for px, py in [(15, 18), (38, 28)]:
+            draw_stone_wall_iso(
+                sg,
+                [(px, py - 8), (px + 10, py - 8), (px + 10, py + 6), (px, py + 6)],
+                (hex_rgba("4f4840"), hex_rgba("786f63"), hex_rgba("a39889"), hex_rgba("d1c7b8")),
+                seed=px,
+            )
+            sg.rect(px, py - 9, 10, 2, hex_rgba("ded6c5"))
+        sg.line(19, 12, 43, 24, hex_rgba("4a2d15"))
+        sg.line(19, 11, 43, 23, hex_rgba("a66e3c"))
+        sg.line(19, 10, 43, 22, hex_rgba("dba870"))
+        sg.rect(29, 7, 4, 15, hex_rgba("4a5661"))
+        sg.line(30, 7, 30, 21, hex_rgba("a6b9c7"))
+        sg.rect(25, 5, 12, 3, hex_rgba("784b26"))
+        sg.line(26, 5, 35, 5, hex_rgba("e6bc80"))
+        sg.poly([(24, 18), (38, 25), (38, 33), (24, 26)], hex_rgba("5e3a1c"))
+        for fx in range(25 + fase_sg, 38, 2):
+            fy = 26 + (fx - 25) // 2
+            largo = 7 if (fx + fase_sg) % 4 == 0 else 5
+            sg.line(fx, fy, fx - 2, fy + largo, hex_rgba("cff6ff"))
+            sg.p(fx - 2, fy + largo + 1, hex_rgba("ffffff"))
+            if fase_sg == 1 and fx % 4 == 1:
+                sg.p(fx - 3, fy + largo + 2, hex_rgba("8cecff"))
+        sg.sel_out(dark_factor=0.42, alpha_thr=200)
+        sg.save(fname_sg)
 
 
 def gen_cultivos() -> None:

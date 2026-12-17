@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 2.9.0 (Rediseño Integral de Sprites Pixel Art HD · Motor Sel-Out, Follaje Orgánico, Arquitectura Esculpida, Personajes/Retratos y Fauna Pixel a Pixel · 95 Sprites PNG · Servidor D2 Público Oficial · 38 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 3.0.0 (Edición Vida en la Chacra · 108 Sprites PNG con Frames Animados de Personajes, Equipo, Agua, Fauna y Gallinero · Squash & Stretch, Tooltips Contextuales, Doble Clic Rápido y CTA Dinámicas · Servidor D2 Público · 39 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

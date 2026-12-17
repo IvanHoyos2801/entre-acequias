@@ -102,6 +102,7 @@ var preview_construccion: Dictionary = {}
 var _sprites: Dictionary = {}
 var textos_flotantes: Array[Dictionary] = []
 var particulas_evento: Array[Dictionary] = []
+var rebotes_celda: Dictionary = {}
 
 var estado_vista: Dictionary = {
 	"cosecha_activa": false,
@@ -143,6 +144,8 @@ func _ready() -> void:
 		protagonista.configurar(CELDA_INICIAL_PROTAGONISTA, ORIGEN_GRILLA)
 		protagonista.paso_a_celda.connect(func(_c: Vector2i) -> void: queue_redraw())
 		protagonista.llego_a_destino.connect(func(_c: Vector2i) -> void: queue_redraw())
+		if protagonista.has_signal("paso_polvo") and not protagonista.paso_polvo.is_connected(lanzar_polvo_pisada):
+			protagonista.paso_polvo.connect(lanzar_polvo_pisada)
 	queue_redraw()
 
 
@@ -150,16 +153,19 @@ func _cargar_sprites() -> void:
 	var nombres: Array[String] = [
 		"terrain_grass", "terrain_grass_v2", "terrain_grass_v3",
 		"terrain_grass_verano", "terrain_grass_otono", "terrain_grass_invierno",
-		"terrain_soil", "terrain_soil_wet", "terrain_water", "terrain_bridge", "sluice_gate", "bush_flowers",
+		"terrain_soil", "terrain_soil_wet", "terrain_water", "terrain_water_2", "terrain_bridge",
+		"sluice_gate", "sluice_gate_2", "bush_flowers",
 		"shrub_valley", "lavender_clump", "daisy_patch", "rock_valley",
 		"reeds_bank", "woodpile_bench", "hay_bales", "water_trough",
 		"apple_tree_primavera", "apple_tree_verano", "apple_tree_otono", "apple_tree_invierno",
 		"crop_wheat_1", "crop_wheat_2", "crop_wheat_3", "crop_pea", "crop_sunflower", "crop_pumpkin",
-		"house_base", "house_roof", "shed", "cistern", "coop_hens", "oven_idle", "oven_lit", "worker_luz",
-		"worker_malena", "worker_ramiro", "worker_nadia",
+		"house_base", "house_roof", "shed", "cistern", "coop_hens", "coop_hens_2", "oven_idle", "oven_lit",
+		"worker_luz", "worker_luz_2", "worker_malena", "worker_malena_2",
+		"worker_ramiro", "worker_ramiro_2", "worker_nadia", "worker_nadia_2",
 		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno",
 		"tree_primavera_b", "tree_verano_b", "tree_otono_b", "tree_invierno_b", "tractor",
-		"windmill_base", "composter", "apiary", "sign_post", "fauna_tero", "fauna_hornero", "fauna_choique",
+		"windmill_base", "composter", "apiary", "sign_post",
+		"fauna_tero", "fauna_tero_2", "fauna_hornero", "fauna_hornero_2", "fauna_choique", "fauna_choique_2",
 		"sparkle_harvest",
 	]
 	for n in nombres:
@@ -212,6 +218,17 @@ func _process(delta: float) -> void:
 				vivas_p.append(pt)
 		particulas_evento = vivas_p
 		necesita_redibujo = true
+	if not rebotes_celda.is_empty():
+		var borrar_r: Array = []
+		for k in rebotes_celda.keys():
+			var t_r: float = float(rebotes_celda[k]) + delta
+			if t_r >= 0.34:
+				borrar_r.append(k)
+			else:
+				rebotes_celda[k] = t_r
+		for kb in borrar_r:
+			rebotes_celda.erase(kb)
+		necesita_redibujo = true
 	if not movimiento_reducido:
 		necesita_redibujo = true
 	if necesita_redibujo:
@@ -253,18 +270,50 @@ func lanzar_texto_flotante(celda: Vector2i, texto: String, color: Color = COLOR_
 	queue_redraw()
 
 
+func animar_rebote_celda(celda: Vector2i) -> void:
+	if movimiento_reducido or not Grilla.en_limites(celda):
+		return
+	rebotes_celda[celda] = 0.0
+	queue_redraw()
+
+
+func _escala_rebote(celda: Vector2i) -> Vector2:
+	if movimiento_reducido or not rebotes_celda.has(celda):
+		return Vector2.ONE
+	var u: float = clampf(float(rebotes_celda[celda]) / 0.34, 0.0, 1.0)
+	var amp: float = sin(u * PI * 2.0) * (1.0 - u) * 0.14
+	return Vector2(1.0 + amp, 1.0 - amp)
+
+
+func lanzar_polvo_pisada(pos_mundo: Vector2) -> void:
+	if movimiento_reducido or particulas_evento.size() > 64:
+		return
+	for i in range(2):
+		particulas_evento.append({
+			"pos": pos_mundo + Vector2(float(i * 4 - 2), -1.0),
+			"vel": Vector2(float(i * 12 - 6), -14.0 - float(i) * 4.0),
+			"color": Color(0.86, 0.78, 0.62, 0.72),
+			"radio": 1.6,
+			"edad": 0.0,
+			"duracion": 0.35,
+		})
+	queue_redraw()
+
+
 func lanzar_particulas(celda: Vector2i, tipo: String = "cosecha") -> void:
-	# Nivel 5/5: micro-feedback visual liviano al sembrar, cosechar, cobrar o construir
+	# Nivel 5/5 + v3.0: micro-feedback visual liviano al sembrar, regar, cosechar, cobrar o construir
 	var base: Vector2 = _cm(celda) + Vector2(0.0, -14.0)
 	var paleta: Array[Color] = [Color("ffd94a"), Color("fff5c2"), Color("8de356")]
 	match tipo:
 		"sembrar":
-			paleta = [Color("78b842"), Color("b4e86b"), Color("9c6a40")]
+			paleta = [Color("78b842"), Color("b4e86b"), Color("59dcf2")]
+		"agua":
+			paleta = [Color("22b0d1"), Color("59dcf2"), Color("d4f9ff")]
 		"moneda":
 			paleta = [Color("ffd24c"), Color("fff2a6"), Color("f6b94b")]
 		"construir":
 			paleta = [Color("fff1d2"), Color("f6b94b"), Color("d4c4a1")]
-	var total: int = 4 if movimiento_reducido else 10
+	var total: int = 4 if movimiento_reducido else 12
 	for i in range(total):
 		var ang: float = -PI * 0.85 + (float(i) / maxf(1.0, float(total - 1))) * (PI * 0.70)
 		var spd: float = 34.0 + float((i * 17) % 28)
@@ -963,7 +1012,8 @@ func _dibujar_fondo_valle() -> void:
 	var tex_p0 := _spr(clave_pasto)
 	var tex_p2 := _spr("terrain_grass_v2") if estacion_actual == "primavera" else tex_p0
 	var tex_p3 := _spr("terrain_grass_v3") if estacion_actual == "primavera" else tex_p0
-	var tex_agua := _spr("terrain_water")
+	var frame_agua: bool = not movimiento_reducido and (int(anim_tiempo * 2.4) % 2 == 1)
+	var tex_agua := _spr("terrain_water_2") if (frame_agua and _spr("terrain_water_2")) else _spr("terrain_water")
 	var tex_flor := _spr("bush_flowers")
 	var tex_arb := _spr("shrub_valley")
 	var tex_lav := _spr("lavender_clump")
@@ -1007,7 +1057,8 @@ func _dibujar_grilla() -> void:
 		tex_pasto = _spr("terrain_grass")
 	var tex_p2 := _spr("terrain_grass_v2") if estacion_actual == "primavera" else tex_pasto
 	var tex_p3 := _spr("terrain_grass_v3") if estacion_actual == "primavera" else tex_pasto
-	var tex_compuerta := _spr("sluice_gate")
+	var frame_comp: bool = not movimiento_reducido and (int(anim_tiempo * 3.2) % 2 == 1)
+	var tex_compuerta := _spr("sluice_gate_2") if (frame_comp and _spr("sluice_gate_2")) else _spr("sluice_gate")
 	for y in range(Grilla.ALTO):
 		for x in range(Grilla.ANCHO):
 			var celda := Vector2i(x, y)
@@ -1041,7 +1092,8 @@ func _dibujar_grilla() -> void:
 
 func _dibujar_baldosa_acequia(celda: Vector2i, poly: PackedVector2Array) -> void:
 	var c: Vector2 = _cm(celda)
-	var tex_agua := _spr("terrain_water")
+	var frame_agua: bool = not movimiento_reducido and (int(anim_tiempo * 2.4) % 2 == 1)
+	var tex_agua := _spr("terrain_water_2") if (frame_agua and _spr("terrain_water_2")) else _spr("terrain_water")
 	if tex_agua:
 		draw_texture(tex_agua, c - Vector2(32.0, 16.0))
 	else:
@@ -1272,7 +1324,7 @@ func _dibujar_parcela_individual(idx: int, celda: Vector2i, info: Dictionary) ->
 	draw_polyline(_cerrar_poligono(poly), Color(0.32, 0.20, 0.10, 0.65), 1.6)
 
 	if est == "activa":
-		_dibujar_cultivo_parcela(c, cultivo, progreso)
+		_dibujar_cultivo_parcela(c, cultivo, progreso, _escala_rebote(celda))
 		if progreso >= 0.85 and not movimiento_reducido:
 			var tex_sp := _spr("sparkle_harvest")
 			for di in range(3):
@@ -1311,7 +1363,7 @@ func _dibujar_parcela_individual(idx: int, celda: Vector2i, info: Dictionary) ->
 				draw_string(fuente_m, c + Vector2(-6.0, 4.0), m_txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(1.0, 0.96, 0.85, 0.78))
 
 
-func _dibujar_cultivo_parcela(c: Vector2, cultivo: String, progreso: float) -> void:
+func _dibujar_cultivo_parcela(c: Vector2, cultivo: String, progreso: float, escala: Vector2 = Vector2.ONE) -> void:
 	var clave := "crop_wheat_1"
 	match cultivo:
 		"arveja":
@@ -1325,7 +1377,9 @@ func _dibujar_cultivo_parcela(c: Vector2, cultivo: String, progreso: float) -> v
 	var tex := _spr(clave)
 	if tex:
 		var brisa: float = 0.0 if movimiento_reducido else sin(anim_tiempo * 2.3 + c.x * 0.05) * (1.8 if clima_actual == "brisa" else 0.7)
-		draw_texture(tex, c - Vector2(32.0 - brisa, 48.0))
+		var tam := Vector2(64.0 * escala.x, 64.0 * escala.y)
+		var pos_d := c + Vector2(-tam.x * 0.5 + brisa, 16.0 - tam.y)
+		draw_texture_rect(tex, Rect2(pos_d, tam), false)
 		return
 	var alto: float = 5.0 if progreso < 0.33 else (10.0 if progreso < 0.85 else 14.0)
 	draw_line(c, c + Vector2(0.0, -alto), Color("f4c44e"), 2.5)
@@ -1339,23 +1393,19 @@ func _dibujar_edificios_extra() -> void:
 		var h: int = int(ext["alto"])
 		var base: PackedVector2Array = _rr(ini, w, h)
 		var centro: Vector2 = (base[0] + base[2]) * 0.5
+		var esc_e: Vector2 = _escala_rebote(ini)
 		if id_ext == "gallinero":
 			_dibujar_sombra_proyectada(centro + Vector2(0.0, 6.0), 42.0, 18.0)
-			var tex_coop := _spr("coop_hens")
+			var activo_g: bool = bool(estado_vista.get("gallinero_activo", false))
+			var vel_g: float = 2.6 if activo_g else 1.4
+			var frame_co: bool = not movimiento_reducido and (int(anim_tiempo * vel_g) % 2 == 1)
+			var tex_coop := _spr("coop_hens_2") if (frame_co and _spr("coop_hens_2")) else _spr("coop_hens")
 			if tex_coop:
-				draw_texture(tex_coop, centro - Vector2(64.0, 66.0))
+				var tam_c := Vector2(128.0 * esc_e.x, 96.0 * esc_e.y)
+				draw_texture_rect(tex_coop, Rect2(centro + Vector2(-tam_c.x * 0.5, 30.0 - tam_c.y), tam_c), false)
 			else:
 				draw_colored_polygon(base, Color("8a9d4a"))
 				draw_polyline(_cerrar_poligono(base), Color("6e4d30"), 2.0)
-			var activo_g: bool = bool(estado_vista.get("gallinero_activo", false))
-			# Vida animada: 3 gallinitas picoteando suavemente alrededor del gallinero
-			var t_g: float = 0.0 if movimiento_reducido else anim_tiempo
-			for gi in range(3):
-				var off_x: float = (-18.0 + float(gi) * 18.0) + sin(t_g * (1.8 + float(gi) * 0.4) + float(gi) * 2.1) * (5.0 if activo_g else 2.0)
-				var off_y: float = 12.0 + float(gi % 2) * 5.0 + absf(cos(t_g * 3.2 + float(gi))) * (-2.0 if not movimiento_reducido else 0.0)
-				var gp := centro + Vector2(off_x, off_y)
-				draw_circle(gp, 3.2, Color("fff6e0") if gi == 0 else (Color("e6b86a") if gi == 1 else Color("d97a4a")))
-				draw_circle(gp + Vector2(2.5, -2.0), 1.4, Color("c84b31"))
 			if activo_g or _area_en_foco(ini, Vector2i(w, h)):
 				var txt_g: String = "Gallinero · %s" % (str(estado_vista.get("gallinero_texto", "")) if activo_g else "libre")
 				_dibujar_etiqueta_mundo(centro + Vector2(0.0, -44.0), txt_g, COLOR_RESALTADO if activo_g else COLOR_CREMA)
@@ -1364,7 +1414,8 @@ func _dibujar_edificios_extra() -> void:
 			var activo_h: bool = bool(estado_vista.get("horno_activo", false))
 			var tex_ov := _spr("oven_lit" if activo_h else "oven_idle")
 			if tex_ov:
-				draw_texture(tex_ov, centro - Vector2(64.0, 66.0))
+				var tam_o := Vector2(128.0 * esc_e.x, 96.0 * esc_e.y)
+				draw_texture_rect(tex_ov, Rect2(centro + Vector2(-tam_o.x * 0.5, 30.0 - tam_o.y), tam_o), false)
 			else:
 				draw_colored_polygon(base, Color("9a8873"))
 				draw_polyline(_cerrar_poligono(base), Color("5d4d3e"), 2.0)
@@ -1461,20 +1512,25 @@ func _dibujar_fauna_silvestre() -> void:
 			continue
 		var c: Vector2 = _cm(cel)
 		var avistado: bool = bool(libreta.get(eid, false))
-		var tex_f := _spr("fauna_" + eid)
+		var vel_f: float = 2.0 if eid == "tero" else (1.5 if eid == "hornero" else 1.1)
+		var f2: bool = not movimiento_reducido and (int(t_f * vel_f) % 2 == 1)
+		var tex_f := _spr("fauna_" + eid + "_2") if (f2 and _spr("fauna_" + eid + "_2")) else _spr("fauna_" + eid)
 		var salto: float = 0.0 if movimiento_reducido else (absf(sin(t_f * 2.6)) * -2.0 if eid == "tero" else 0.0)
 		if tex_f:
 			var piv := Vector2(16.0, 26.0) if eid == "tero" else (Vector2(18.0, 38.0) if eid == "hornero" else Vector2(22.0, 30.0))
 			draw_texture(tex_f, c - piv + Vector2(0.0, salto))
 		else:
 			draw_circle(c + Vector2(0.0, -6.0), 5.0, COLOR_CREMA)
+		if eid == "hornero" and f2 and not movimiento_reducido:
+			var fy_n: float = fmod(t_f * 1.5, 1.0)
+			draw_circle(c + Vector2(10.0 + fy_n * 4.0, -34.0 - fy_n * 8.0), 1.8, Color(1.0, 0.92, 0.56, (1.0 - fy_n) * 0.9))
 		var marca_col: Color = Color("7dffb8") if avistado else COLOR_RESALTADO
 		var pulso_f: float = 1.0 if (movimiento_reducido or avistado) else (0.75 + 0.25 * sin(t_f * 4.0))
 		draw_circle(c + Vector2(0.0, -38.0 if eid == "hornero" else -24.0), 3.0 * pulso_f, marca_col)
 
 
 func _dibujar_equipo_chacra() -> void:
-	# Nivel 4/5: integrantes del equipo visibles y animados en la chacra (Malena, Ramiro, Nadia)
+	# Nivel 4/5 + v3.0: integrantes del equipo visibles y animados en 2 frames en la chacra
 	var lista: Array = estado_vista.get("equipo_visibles", [])
 	if lista.is_empty():
 		return
@@ -1491,11 +1547,12 @@ func _dibujar_equipo_chacra() -> void:
 		var cel: Vector2i = puestos[tid]
 		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
 			continue
-		var tex_w := _spr("worker_" + tid)
+		var fase_id: float = 0.0 if tid == "malena" else (2.1 if tid == "ramiro" else 4.2)
+		var f2_w: bool = not movimiento_reducido and (int(t_e * 1.6 + fase_id) % 2 == 1)
+		var tex_w := _spr("worker_" + tid + "_2") if (f2_w and _spr("worker_" + tid + "_2")) else _spr("worker_" + tid)
 		if not tex_w:
 			continue
 		var c: Vector2 = _cm(cel)
-		var fase_id: float = 0.0 if tid == "malena" else (2.1 if tid == "ramiro" else 4.2)
 		var dx: float = 0.0 if movimiento_reducido else sin(t_e * 1.4 + fase_id) * 6.0
 		var dy: float = 0.0 if movimiento_reducido else -absf(cos(t_e * 2.8 + fase_id)) * 1.6
 		var pos_w: Vector2 = c + Vector2(dx, dy)
@@ -1522,18 +1579,56 @@ func _dibujar_vinculo_luz() -> void:
 	draw_dashed_line(p_origen, p_molino, COLOR_RESALTADO, 2.2, 6.0)
 	var medio: Vector2 = p_origen.lerp(p_molino, 0.5)
 	var vaiven_luz: Vector2 = Vector2.ZERO if movimiento_reducido else Vector2(sin(anim_tiempo * 2.4) * 4.0, -absf(cos(anim_tiempo * 4.8)) * 1.5)
-	var tex_luz := _spr("worker_luz")
+	var f2_l: bool = not movimiento_reducido and (int(anim_tiempo * 1.8) % 2 == 1)
+	var tex_luz := _spr("worker_luz_2") if (f2_l and _spr("worker_luz_2")) else _spr("worker_luz")
 	if tex_luz:
 		draw_texture(tex_luz, medio + vaiven_luz - Vector2(24.0, 56.0))
 	var txt_luz: String = "Luz · espera molino ($R 3)" if est_luz == "esperando_molino" else "Luz P%d ($R 3)" % (idx + 1)
 	_dibujar_etiqueta_mundo(medio + Vector2(0.0, -56.0), txt_luz, COLOR_RESALTADO)
 
 
+func _texto_tooltip_celda(celda: Vector2i) -> String:
+	if not Grilla.en_limites(celda) or modo_construccion:
+		return ""
+	var p_idx: int = indice_parcela_en_celda(celda)
+	if p_idx >= 0:
+		var ps: Array = estado_vista.get("parcelas", [])
+		if p_idx < ps.size():
+			var pi: Dictionary = ps[p_idx]
+			if str(pi.get("estado", "libre")) == "libre":
+				return "Parcela %d · Clic para elegir y sembrar" % (p_idx + 1)
+			return ""
+	for esp in SistemaFauna.ESPECIES:
+		if esp["celda"] == celda:
+			var av: bool = bool((estado_vista.get("libreta_fauna", {}) as Dictionary).get(str(esp["id"]), false))
+			return "%s · %s" % [str(esp["nombre"]), "Ya avistado" if av else "Clic para avistar"]
+	if celda == CARTEL_CELDA:
+		return "Cartel de entrada · Clic para renombrar"
+	var ed: String = edificio_en_celda(celda)
+	match ed:
+		"casa":
+			return "Casa de La Vuelta · Clic para inspeccionar"
+		"galpon":
+			return "Galpón (%d/%d) · Clic para ver stock" % [int(estado_vista.get("espacio_usado", 0)), int(estado_vista.get("espacio_max", 40))]
+		"molino":
+			return "Molino compartido · Harina y aceite"
+		"cisterna":
+			return "Cisterna · Agua %d/%d" % [int(estado_vista.get("agua", 0)), int(estado_vista.get("agua_max", 12))]
+		"gallinero":
+			return "Gallinero · Clic para postura o mover"
+		"horno":
+			return "Horno de barro · Clic para hornear pan"
+	return ""
+
+
 func _dibujar_hover_y_seleccion() -> void:
 	if Grilla.en_limites(celda_hover) and celda_hover != celda_seleccionada:
 		var poly_h: PackedVector2Array = _rc(celda_hover)
 		draw_colored_polygon(poly_h, Color(1.0, 0.95, 0.82, 0.16))
-		draw_polyline(_cerrar_poligono(poly_h), Color(1.0, 0.95, 0.82, 0.65), 1.5)
+		draw_polyline(_cerrar_poligono(poly_h), Color(1.0, 0.95, 0.82, 0.72), 1.6)
+		var tip: String = _texto_tooltip_celda(celda_hover)
+		if not tip.is_empty():
+			_dibujar_etiqueta_mundo(_cm(celda_hover) + Vector2(0.0, -34.0), tip, COLOR_CREMA)
 
 	if Grilla.en_limites(celda_seleccionada):
 		var poly_s: PackedVector2Array = _rc(celda_seleccionada)
