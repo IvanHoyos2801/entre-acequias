@@ -47,6 +47,8 @@ var panel_mapa: PanelMapaRegional
 var panel_eventos: PanelEventos
 var panel_ayuda: PanelAyudaDiario
 var panel_planificador: PanelPlanificador
+var panel_dialogo: PanelDialogo
+var _personaje_retrato_actual: String = "luz"
 var panel_cartel: PanelContainer
 var input_cartel: LineEdit
 var input_granjero: LineEdit
@@ -87,7 +89,7 @@ const ARCHIVO: String = Guardado.RUTA_ACTUAL
 const ARCHIVO_V1: String = Guardado.RUTA_V1
 
 const RECETAS_UI: Array[String] = ["trigo", "arveja", "girasol", "anco", "anco_largo"]
-const PRODUCTOS_VENTA_UI: Array[String] = ["trigo", "arveja", "girasol", "anco", "harina", "aceite", "huevo", "pan"]
+const PRODUCTOS_VENTA_UI: Array[String] = ["trigo", "arveja", "girasol", "anco", "harina", "aceite", "huevo", "pan", "dulce_anco", "galleta_valle"]
 
 const COLOR_CARBON: Color = Color("242426")
 const COLOR_CREMA: Color = Color("fff1d2")
@@ -461,10 +463,14 @@ func _construir_interfaz() -> void:
 	hbox_inf.mouse_filter = Control.MOUSE_FILTER_PASS
 	panel_inf.add_child(hbox_inf)
 
-	# Nivel 4/5: Retrato pixel art contextual del protagonista / equipo en el panel inferior
+	# Nivel 4/5 + v3.1.0: Retrato pixel art contextual + botón rápido Charlar
+	var col_retrato := VBoxContainer.new()
+	col_retrato.name = "ColRetratoHud"
+	col_retrato.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	col_retrato.add_theme_constant_override("separation", 4)
 	var marco_ret := PanelContainer.new()
 	marco_ret.name = "MarcoRetratoHud"
-	marco_ret.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	marco_ret.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var st_ret := _crear_estilo_panel(Color("1a1b1f"), COLOR_RESALTADO, 8, 2)
 	st_ret.content_margin_left = 4.0
 	st_ret.content_margin_right = 4.0
@@ -474,7 +480,14 @@ func _construir_interfaz() -> void:
 	retrato_hud = _crear_icono_rect("portrait_granjero", 56.0)
 	if retrato_hud:
 		marco_ret.add_child(retrato_hud)
-		hbox_inf.add_child(marco_ret)
+		col_retrato.add_child(marco_ret)
+		var btn_charlar_hud := _crear_boton("Btn_charlar_hud", "Charlar", 66.0, 22.0)
+		btn_charlar_hud.add_theme_font_size_override("font_size", 11)
+		btn_charlar_hud.tooltip_text = "Conversar con el equipo de la chacra"
+		btn_charlar_hud.pressed.connect(func() -> void: mostrar_charla_personaje(_personaje_retrato_actual))
+		col_retrato.add_child(btn_charlar_hud)
+		botones["charlar_hud"] = btn_charlar_hud
+		hbox_inf.add_child(col_retrato)
 
 	var col_info := VBoxContainer.new()
 	col_info.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -606,7 +619,9 @@ func _construir_interfaz() -> void:
 	selector_venta.add_theme_font_size_override("font_size", 12)
 	for prod_id in PRODUCTOS_VENTA_UI:
 		var prod: Dictionary = modelo.catalogo.obtener("products", prod_id)
-		selector_venta.add_item("%s ($R %d)" % [str(prod["name"]), int(prod["price"])])
+		var nom_prod_v: String = str(SistemaRelatos.NOMBRES_PRODUCTOS_ARTESANALES.get(prod_id, prod.get("name", prod_id)))
+		var prec_prod_v: int = modelo.precio_venta_producto(prod_id)
+		selector_venta.add_item("%s ($R %d)" % [nom_prod_v, prec_prod_v])
 	selector_venta.item_selected.connect(func(_i: int) -> void: actualizar())
 	fila_almacen.add_child(selector_venta)
 
@@ -652,7 +667,15 @@ func _construir_interfaz() -> void:
 	)
 	panel_taller.construir_horno_solicitado.connect(func() -> void:
 		alternar_panel_taller(false)
-		iniciar_modo_construccion("horno", Vector2i(10, 7))
+		iniciar_modo_construccion("horno", _primera_celda_construible("horno", Vector2i(10, 7)))
+	)
+	panel_taller.construir_dulceria_solicitado.connect(func() -> void:
+		alternar_panel_taller(false)
+		iniciar_modo_construccion("dulceria", _primera_celda_construible("dulceria", Vector2i(2, 8)))
+	)
+	panel_taller.charlar_con_solicitado.connect(func(pid: String) -> void:
+		alternar_panel_taller(false)
+		mostrar_charla_personaje(pid)
 	)
 	panel_taller.cerrar_solicitado.connect(func() -> void: alternar_panel_taller(false))
 	hud.add_child(panel_taller)
@@ -691,6 +714,7 @@ func _construir_interfaz() -> void:
 	panel_mapa.estacion_cambiada.connect(func(est: String) -> void:
 		if mundo:
 			mundo.configurar_estacion(est)
+		mostrar_relato("estacion_" + est)
 	)
 	panel_mapa.cerrar_solicitado.connect(func() -> void: alternar_panel_mapa(false))
 	hud.add_child(panel_mapa)
@@ -719,6 +743,15 @@ func _construir_interfaz() -> void:
 		mostrar_toast("Clima: %s" % str(SistemaEventos.NOMBRES_CLIMA.get(cl, cl)))
 	)
 	panel_eventos.luz_ciclar_solicitada.connect(ciclar_luz_dia)
+	panel_eventos.mision_cobrada.connect(func(res_m: Dictionary) -> void:
+		if audio_valle:
+			audio_valle.reproducir_sfx("exito")
+		if mundo:
+			mundo.lanzar_particulas(Vector2i(5, 1), "moneda")
+			mundo.lanzar_texto_flotante(Vector2i(5, 1), "+$R %d" % int(res_m.get("premio", 0)), COLOR_RESALTADO)
+		mostrar_toast("★ Misión: %s (+$R %d)" % [str(res_m.get("titulo", "")), int(res_m.get("premio", 0))], 4.0)
+		registrar_diario("Misión de estación cobrada: %s (+$R %d)." % [str(res_m.get("titulo", "")), int(res_m.get("premio", 0))])
+	)
 	panel_eventos.cerrar_solicitado.connect(func() -> void: alternar_panel_eventos(false))
 	hud.add_child(panel_eventos)
 
@@ -921,6 +954,11 @@ func _construir_interfaz() -> void:
 	lbl_toast.add_theme_color_override("font_color", COLOR_RESALTADO)
 	panel_toast.add_child(lbl_toast)
 
+	# Caja de diálogo ilustrado con retratos del valle (v3.1.0)
+	panel_dialogo = PanelDialogo.new()
+	panel_dialogo.dialogo_cerrado.connect(_al_cerrar_dialogo)
+	hud.add_child(panel_dialogo)
+
 	# Cartel de bienvenida tras ausencia offline (>= 60 s · v1.7.0)
 	panel_bienvenida = PanelContainer.new()
 	panel_bienvenida.name = "PanelBienvenidaOffline"
@@ -1062,6 +1100,57 @@ func _crear_estilo_panel(fondo: Color, borde: Color, radio: int, grosor_borde: i
 	return s
 
 
+func _primera_celda_construible(edificio_id: String, preferida: Vector2i) -> Vector2i:
+	if bool(modelo.validar_construccion(edificio_id, preferida.x, preferida.y, 0, false).get("ok", false)):
+		return preferida
+	for y_c in range(3, 10):
+		for x_c in range(1, 12):
+			if bool(modelo.validar_construccion(edificio_id, x_c, y_c, 0, false).get("ok", false)):
+				return Vector2i(x_c, y_c)
+	return preferida
+
+
+func mostrar_relato(relato_id: String, forzar: bool = false) -> bool:
+	if panel_dialogo == null:
+		return false
+	if not forzar and OS.get_environment("EA_PRUEBA") == "1":
+		return false
+	if not forzar and modelo.relato_ya_visto(relato_id):
+		return false
+	var relato: Dictionary = SistemaRelatos.obtener_relato(relato_id)
+	if relato.is_empty():
+		return false
+	if panel_bienvenida:
+		panel_bienvenida.visible = false
+	panel_dialogo.movimiento_reducido = movimiento_reducido_actual
+	panel_dialogo.mostrar_relato(relato)
+	if audio_valle:
+		audio_valle.reproducir_sfx("clic")
+	return true
+
+
+func mostrar_charla_personaje(personaje_id: String) -> bool:
+	if panel_dialogo == null:
+		return false
+	var charla: Dictionary = SistemaRelatos.charla_contextual(personaje_id, modelo.d)
+	if charla.is_empty():
+		return false
+	if panel_bienvenida:
+		panel_bienvenida.visible = false
+	panel_dialogo.movimiento_reducido = movimiento_reducido_actual
+	panel_dialogo.mostrar_relato(charla)
+	if audio_valle:
+		audio_valle.reproducir_sfx("clic")
+	return true
+
+
+func _al_cerrar_dialogo(relato_id: String) -> void:
+	if not relato_id.is_empty() and not relato_id.begins_with("charla_"):
+		modelo.marcar_relato_visto(relato_id)
+		error = not guardar()
+	_actualizar_visibilidad_guia()
+
+
 # --- Modo construcción (EA-012) ---
 
 func iniciar_modo_construccion(edificio_id: String = "gallinero", celda: Vector2i = Vector2i(10, 4)) -> void:
@@ -1082,6 +1171,9 @@ func iniciar_modo_movimiento(edificio_id: String) -> bool:
 		return false
 	if edificio_id == "horno" and bool(modelo.d["horno_orden"]["activo"]):
 		mostrar_toast("Esperá a que termine el horneado antes de mover el horno.")
+		return false
+	if edificio_id == "dulceria" and bool(modelo.d["relatos"]["dulceria_orden"]["activo"]):
+		mostrar_toast("Esperá a que termine el lote en la Dulcería antes de moverla.")
 		return false
 	var c_ini := Vector2i(10, 4)
 	for ed in modelo.d["edificios_extra"]:
@@ -1124,6 +1216,7 @@ func confirmar_construccion() -> bool:
 	if ok:
 		if not construccion_es_movimiento and construccion_id == "gallinero":
 			registro_hito6.marcar("gallinero")
+		var ed_recien_construido: String = "" if construccion_es_movimiento else construccion_id
 		if audio_valle:
 			audio_valle.reproducir_sfx("construir")
 		if mundo:
@@ -1138,6 +1231,10 @@ func confirmar_construccion() -> bool:
 		actualizar()
 		if mundo:
 			mundo.asegurar_protagonista_fuera_de_obstaculo()
+		if ed_recien_construido == "horno":
+			mostrar_relato("ramiro_horno")
+		elif ed_recien_construido == "dulceria":
+			mostrar_relato("dulceria_estreno")
 	else:
 		_refrescar_preview_construccion()
 	return ok
@@ -1156,7 +1253,7 @@ func _refrescar_preview_construccion() -> void:
 	if not construyendo:
 		return
 	var val: Dictionary = modelo.validar_construccion(construccion_id, construccion_celda.x, construccion_celda.y, construccion_rotacion, construccion_es_movimiento)
-	var nombre_ed: String = str(modelo.catalogo.obtener("buildings", construccion_id).get("name", construccion_id))
+	var nombre_ed: String = "Dulcería del Valle" if construccion_id == "dulceria" else str(modelo.catalogo.obtener("buildings", construccion_id).get("name", construccion_id))
 	var pref: String = "Mover " if construccion_es_movimiento else ""
 	btn_confirmar_const.text = "Mover" if construccion_es_movimiento else "Construir"
 	if bool(val["ok"]):
@@ -1236,6 +1333,8 @@ func mostrar_menu_inicio() -> void:
 	alternar_panel_ayuda(false)
 	alternar_panel_planificador(false)
 	alternar_panel_cartel(false)
+	if panel_dialogo:
+		panel_dialogo.visible = false
 	if mundo and mundo.camara:
 		_camara_menu_base_pos = mundo.camara.position
 		_tiempo_menu_paneo = 0.0
@@ -1257,6 +1356,8 @@ func ocultar_menu_inicio() -> void:
 	if not _resumen_regreso_pendiente.is_empty() and OS.get_environment("EA_PRUEBA") != "1":
 		mostrar_bienvenida_offline(_resumen_regreso_pendiente)
 		_resumen_regreso_pendiente = ""
+	elif OS.get_environment("EA_PRUEBA") != "1":
+		mostrar_relato("bienvenida_luz")
 	actualizar()
 
 
@@ -1280,7 +1381,7 @@ static func resumen_regreso_offline(antes: Dictionary, despues: Dictionary, delt
 		cambios.append("+$R %d acreditados" % d_pesos)
 	var inv_a: Dictionary = antes.get("inv", {})
 	var inv_d: Dictionary = despues.get("inv", {})
-	for k in ["trigo", "arveja", "girasol", "anco", "harina", "aceite", "huevo", "pan", "leche"]:
+	for k in ["trigo", "arveja", "girasol", "anco", "harina", "aceite", "huevo", "pan", "dulce_anco", "galleta_valle", "leche"]:
 		var diff: int = int(inv_d.get(k, 0)) - int(inv_a.get(k, 0))
 		if diff > 0:
 			cambios.append("+%d %s" % [diff, k])
@@ -1292,6 +1393,9 @@ static func resumen_regreso_offline(antes: Dictionary, despues: Dictionary, delt
 func _iniciar_nueva_partida_desde_menu() -> void:
 	modelo = preload("res://chacra.gd").new()
 	aviso_guardado = ""
+	_resumen_regreso_pendiente = ""
+	if panel_bienvenida:
+		panel_bienvenida.visible = false
 	guia_oculta = false
 	_logros_previos = SistemaLogros.evaluar(modelo.d)["cumplidos"].duplicate(true)
 	error = not guardar()
@@ -1349,6 +1453,8 @@ func aplicar_ajustes(escala_ui: float, mov_reducido: bool, volumen_pct: int = 70
 	_sincronizar_atmosfera_shader()
 	if franja:
 		franja.movimiento_reducido = mov_reducido
+	if panel_dialogo:
+		panel_dialogo.movimiento_reducido = mov_reducido
 	var factor: float = escala_ui_actual
 	encabezado_izq.add_theme_font_size_override("font_size", int(round(18.0 * factor)))
 	encabezado_der.add_theme_font_size_override("font_size", int(round(17.0 * factor)))
@@ -1359,9 +1465,11 @@ func aplicar_ajustes(escala_ui: float, mov_reducido: bool, volumen_pct: int = 70
 
 
 func _cerrar_otros_modales(excepto: Control = null) -> void:
-	for p in [panel_taller, panel_conectado, panel_mapa, panel_eventos, panel_ayuda, panel_planificador, panel_cartel]:
+	for p in [panel_taller, panel_conectado, panel_mapa, panel_eventos, panel_ayuda, panel_planificador, panel_cartel, panel_bienvenida]:
 		if p != null and p != excepto:
 			p.visible = false
+	if panel_dialogo and excepto != null:
+		panel_dialogo.visible = false
 
 
 func alternar_panel_taller(mostrar: bool) -> void:
@@ -1545,6 +1653,7 @@ func _al_avistar_fauna(especie_id: String) -> void:
 			audio_valle.reproducir_sfx("ave")
 		if mundo:
 			mundo.lanzar_texto_flotante(cel, "✓ " + nom, Color("bfe8ff"))
+		mostrar_relato("fauna_avistada")
 	else:
 		mostrar_toast("%s: %s" % [nom, str(esp["nota"])], 4.0)
 	actualizar()
@@ -1669,7 +1778,9 @@ func procesar_atajo_tecla(keycode: int) -> bool:
 		return false
 	match keycode:
 		KEY_ESCAPE:
-			if construyendo:
+			if panel_dialogo and panel_dialogo.visible:
+				panel_dialogo.cerrar()
+			elif construyendo:
 				cancelar_construccion()
 			elif panel_cartel and panel_cartel.visible:
 				alternar_panel_cartel(false)
@@ -1728,7 +1839,14 @@ func procesar_atajo_tecla(keycode: int) -> bool:
 		KEY_F1:
 			alternar_panel_ayuda(not panel_ayuda.visible)
 			return true
+		KEY_ENTER, KEY_KP_ENTER:
+			if panel_dialogo and panel_dialogo.visible:
+				panel_dialogo.avanzar_o_cerrar()
+				return true
 		KEY_SPACE:
+			if panel_dialogo and panel_dialogo.visible:
+				panel_dialogo.avanzar_o_cerrar()
+				return true
 			if mundo and mundo.camara:
 				mundo.camara.centrar()
 			return true
@@ -1958,6 +2076,7 @@ func _pulsar_siembra_ui() -> void:
 			mundo.animar_rebote_celda(cel_sem)
 			if mundo.protagonista:
 				mundo.protagonista.iniciar_accion(0.75)
+		mostrar_relato("primera_siembra")
 	error = not guardar()
 	actualizar()
 
@@ -1972,8 +2091,9 @@ func _pulsar_delegar_luz_ui() -> void:
 
 func _pulsar_entregar_club() -> void:
 	var ahora: int = int(Time.get_unix_time_from_system())
+	var era_club_pan: bool = bool(modelo.d["pedido"])
 	var ok_e: bool
-	if bool(modelo.d["pedido"]):
+	if era_club_pan:
 		ok_e = modelo.entregar_pedido("club_pan", ahora)
 	else:
 		ok_e = modelo.entregar_pedido("club_huevos", ahora)
@@ -1987,6 +2107,8 @@ func _pulsar_entregar_club() -> void:
 			mundo.lanzar_particulas(Vector2i(5, 1), "moneda")
 			if mundo.protagonista:
 				mundo.protagonista.iniciar_accion(0.65)
+		if era_club_pan:
+			mostrar_relato("club_harina")
 	error = not guardar()
 	actualizar()
 
@@ -2115,6 +2237,14 @@ func _actualizar_ficha_seleccion() -> void:
 			else:
 				ficha_seleccion.text = "Horno  ·  Libre · 2 harinas + 1 agua → 3 panes en 15 min."
 			barra_parcela.visible = false
+		"dulceria":
+			var duo: Dictionary = d["relatos"]["dulceria_orden"]
+			if bool(duo["activo"]):
+				var nom_dl: String = str(SistemaRelatos.NOMBRES_PRODUCTOS_ARTESANALES.get(str(duo.get("producto", "dulce_anco")), "Dulce"))
+				ficha_seleccion.text = "Dulcería del Valle  ·  Elaborando %d %s · Listo en %s" % [int(duo.get("salida", 2)), nom_dl, tiempo(int(duo["fin"]))]
+			else:
+				ficha_seleccion.text = "Dulcería del Valle  ·  Libre · Dulce de Anco ($R 22) o Galletas del Valle ($R 16) en Taller [T]."
+			barra_parcela.visible = false
 		"gallinero":
 			var go: Dictionary = d["gallinero_orden"]
 			if bool(go["activo"]):
@@ -2148,20 +2278,29 @@ func _actualizar_ficha_seleccion() -> void:
 	if botones.has("comprar_semilla"):
 		botones["comprar_semilla"].text = "+1 sem. %s ($R %d)" % [str(cult_info["name"]).to_lower(), int(cult_info["seed_cost"])]
 	if botones.has("mover"):
-		var movible: bool = (seleccion_actual == "gallinero" and modelo.tiene_edificio("gallinero") and not bool(d["gallinero_orden"]["activo"])) or (seleccion_actual == "horno" and modelo.tiene_edificio("horno") and not bool(d["horno_orden"]["activo"]))
+		var movible: bool = (
+			(seleccion_actual == "gallinero" and modelo.tiene_edificio("gallinero") and not bool(d["gallinero_orden"]["activo"]))
+			or (seleccion_actual == "horno" and modelo.tiene_edificio("horno") and not bool(d["horno_orden"]["activo"]))
+			or (seleccion_actual == "dulceria" and modelo.tiene_edificio("dulceria") and not bool(d["relatos"]["dulceria_orden"]["activo"]))
+		)
 		botones["mover"].visible = movible
 	if retrato_hud:
 		var clave_ret: String = "portrait_granjero"
+		_personaje_retrato_actual = "luz"
 		if bool(d["luz"]) and (seleccion_actual == "parcela_activa" or seleccion_actual == "parcela_2" or seleccion_actual == "molino"):
 			clave_ret = "portrait_luz"
+			_personaje_retrato_actual = "luz"
 		elif seleccion_actual == "molino" or seleccion_actual == "horno":
 			clave_ret = "portrait_ramiro"
-		elif seleccion_actual == "galpon":
+			_personaje_retrato_actual = "ramiro"
+		elif seleccion_actual == "galpon" or seleccion_actual == "dulceria":
 			clave_ret = "portrait_nadia"
+			_personaje_retrato_actual = "nadia"
 		elif seleccion_actual == "parcela_2":
 			var t_mal: Dictionary = d.get("equipo", {}).get("trabajadores", {}).get("malena", {})
 			if int(t_mal.get("servicios_totales", 0)) > 0:
 				clave_ret = "portrait_malena"
+				_personaje_retrato_actual = "malena"
 		var tex_r := _cargar_icono_hud(clave_ret)
 		if tex_r:
 			retrato_hud.texture = tex_r
@@ -2170,19 +2309,20 @@ func _actualizar_ficha_seleccion() -> void:
 func actualizar() -> void:
 	reloj = int(Time.get_unix_time_from_system())
 	var d: Dictionary = modelo.d
-	var antes := [d.parcelas[0]["fin"], d.parcelas[1]["fin"], d.molino_orden["fin"], d.gallinero_orden["fin"], d.agua]
+	var antes := [d.parcelas[0]["fin"], d.parcelas[1]["fin"], d.molino_orden["fin"], d.gallinero_orden["fin"], d.relatos["dulceria_orden"]["fin"], d.agua]
 	var inv_prev: Dictionary = d["inv"].duplicate()
 	var pesos_prev: int = int(d["pesos"])
 	modelo.avanzar(reloj)
-	var despues := [d.parcelas[0]["fin"], d.parcelas[1]["fin"], d.molino_orden["fin"], d.gallinero_orden["fin"], d.agua]
+	var despues := [d.parcelas[0]["fin"], d.parcelas[1]["fin"], d.molino_orden["fin"], d.gallinero_orden["fin"], d.relatos["dulceria_orden"]["fin"], d.agua]
 	if antes != despues:
 		error = not guardar()
 	if mundo:
-		for k_f in ["trigo", "arveja", "girasol", "anco", "harina", "aceite", "huevo", "pan"]:
+		for k_f in ["trigo", "arveja", "girasol", "anco", "harina", "aceite", "huevo", "pan", "dulce_anco", "galleta_valle"]:
 			var g_f: int = int(d["inv"].get(k_f, 0)) - int(inv_prev.get(k_f, 0))
 			if g_f > 0:
 				var cel_f: Vector2i = Vector2i(7, 1) if k_f in ["harina", "aceite"] else Vector2i(4, 5)
-				mundo.lanzar_texto_flotante(cel_f, "+%d %s" % [g_f, k_f], Color("7dffb8"))
+				var nom_kf: String = str(SistemaRelatos.NOMBRES_PRODUCTOS_ARTESANALES.get(k_f, k_f))
+				mundo.lanzar_texto_flotante(cel_f, "+%d %s" % [g_f, nom_kf], Color("7dffb8"))
 				mundo.lanzar_particulas(cel_f, "cosecha")
 		var g_p: int = int(d["pesos"]) - pesos_prev
 		if g_p > 0:
@@ -2229,8 +2369,8 @@ func actualizar() -> void:
 		if cs > 0:
 			lista_sem.append("%s %d" % [par_s[1], cs])
 	var lista_st: Array[String] = []
-	for par_p in [["trigo", "Trigo"], ["arveja", "Arveja"], ["girasol", "Girasol"], ["anco", "Anco"], ["harina", "Harina"], ["aceite", "Aceite"], ["huevo", "Huevos"], ["pan", "Pan"]]:
-		var cp: int = int(inv[par_p[0]])
+	for par_p in [["trigo", "Trigo"], ["arveja", "Arveja"], ["girasol", "Girasol"], ["anco", "Anco"], ["harina", "Harina"], ["aceite", "Aceite"], ["huevo", "Huevos"], ["pan", "Pan"], ["dulce_anco", "Dulce"], ["galleta_valle", "Galletas"]]:
+		var cp: int = int(inv.get(par_p[0], 0))
 		if cp > 0:
 			lista_st.append("%s %d" % [par_p[1], cp])
 	var txt_sem_hud: String = " · ".join(lista_sem) if not lista_sem.is_empty() else "ninguna"
@@ -2301,8 +2441,11 @@ func actualizar() -> void:
 	prueba_v1.d = d.duplicate(true)
 	botones["vender_uno"].disabled = not prueba_v1.vender_producto(prod_v, 1, reloj)
 	var libres_v: int = modelo.cantidad_libre(prod_v)
-	var precio_v: int = int(modelo.catalogo.obtener("products", prod_v)["price"])
+	var precio_v: int = modelo.precio_venta_producto(prod_v)
 	botones["vender_uno"].text = "Vender 1 (+$R %d)" % precio_v if libres_v > 0 else "Sin stock"
+	if botones.has("eventos"):
+		var mis_listas: int = SistemaRelatos.contar_misiones_listas_para_cobrar(d)
+		botones["eventos"].text = ("Eventos ★%d" % mis_listas) if mis_listas > 0 else "Eventos"
 
 	for b in botones.values():
 		if b.disabled and b.has_focus():
@@ -2368,6 +2511,7 @@ func actualizar() -> void:
 		var mo: Dictionary = d["molino_orden"]
 		var go: Dictionary = d["gallinero_orden"]
 		var ho: Dictionary = d["horno_orden"]
+		var duo: Dictionary = d["relatos"]["dulceria_orden"]
 		var eqs_maq: Dictionary = d["maquinaria"].get("equipos", {})
 		var cant_maq_activa: int = 0
 		var nom_maq: String = "Surco 65"
@@ -2402,6 +2546,8 @@ func actualizar() -> void:
 			"gallinero_texto": tiempo(int(go["fin"])) if bool(go["activo"]) else "libre",
 			"horno_activo": bool(ho["activo"]),
 			"horno_texto": tiempo(int(ho["fin"])) if bool(ho["activo"]) else "libre",
+			"dulceria_activo": bool(duo["activo"]),
+			"dulceria_texto": tiempo(int(duo["fin"])) if bool(duo["activo"]) else "libre",
 			"espacio_usado": modelo.espacio(),
 			"espacio_max": modelo.capacidad_actual(),
 			"trigo_en_galpon": int(inv["trigo"]),

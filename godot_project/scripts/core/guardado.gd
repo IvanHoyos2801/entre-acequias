@@ -5,7 +5,7 @@ extends RefCounted
 ## Migra automáticamente desde Semilla v1 (semilla_v1.dat) y versiones v2..v10 conservando originales.
 ## Contrato: specifications/save_system.md
 
-const VERSION_ACTUAL: int = 11
+const VERSION_ACTUAL: int = 12
 const RUTA_V1: String = "user://semilla_v1.dat"
 const RUTA_ACTUAL: String = "user://la_chacra_v2.dat"
 const RUTA_RESPALDO: String = "user://la_chacra_v2.bak"
@@ -30,6 +30,7 @@ const PRODUCTOS_INVENTARIO: Array[String] = [
 	"sem_trigo", "sem_arveja", "sem_girasol", "sem_anco",
 	"trigo", "arveja", "girasol", "anco",
 	"harina", "aceite", "huevo", "pan", "pera", "fardo", "leche",
+	"dulce_anco", "galleta_valle",
 ]
 const ESTADOS_PARCELA: Array[String] = ["libre", "esperando_agua", "activa"]
 const ESTADOS_LUZ: Array[String] = ["libre", "vigilando", "esperando_molino"]
@@ -442,6 +443,14 @@ static func validar_estado(bruto: Variant, agua_max: int = 12) -> Dictionary:
 	else:
 		limpio["libreta_fauna"] = {}
 
+	if origen.has("relatos"):
+		var vrel := SistemaRelatos.validar_estado(origen["relatos"])
+		if not vrel.ok:
+			return vrel
+		limpio["relatos"] = vrel.datos
+	else:
+		limpio["relatos"] = SistemaRelatos.estado_inicial()
+
 	if origen.has("seq"):
 		var conv_seq := _a_entero_no_negativo(origen["seq"])
 		if not conv_seq.ok:
@@ -556,6 +565,8 @@ static func _validar_parcela(raw: Variant, idx: int) -> Dictionary:
 			out[k_int] = c.valor
 	if p.has("uso_compost"):
 		out["uso_compost"] = bool(p["uso_compost"])
+	if p.has("uso_seleccionada"):
+		out["uso_seleccionada"] = bool(p["uso_seleccionada"])
 	return {"ok": true, "datos": out, "error": ""}
 
 

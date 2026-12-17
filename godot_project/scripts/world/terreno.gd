@@ -160,6 +160,7 @@ func _cargar_sprites() -> void:
 		"apple_tree_primavera", "apple_tree_verano", "apple_tree_otono", "apple_tree_invierno",
 		"crop_wheat_1", "crop_wheat_2", "crop_wheat_3", "crop_pea", "crop_sunflower", "crop_pumpkin",
 		"house_base", "house_roof", "shed", "cistern", "coop_hens", "coop_hens_2", "oven_idle", "oven_lit",
+		"jam_house", "jam_house_2",
 		"worker_luz", "worker_luz_2", "worker_malena", "worker_malena_2",
 		"worker_ramiro", "worker_ramiro_2", "worker_nadia", "worker_nadia_2",
 		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno",
@@ -1469,6 +1470,21 @@ func _dibujar_edificios_extra() -> void:
 			if activo_h or _area_en_foco(ini, Vector2i(w, h)):
 				var txt_h: String = "Horno · Pan %s" % str(estado_vista.get("horno_texto", "")) if activo_h else "Horno · libre"
 				_dibujar_etiqueta_mundo(centro + Vector2(0.0, -44.0), txt_h, COLOR_RESALTADO if activo_h else COLOR_CREMA)
+		elif id_ext == "dulceria":
+			_dibujar_sombra_proyectada(centro + Vector2(0.0, 6.0), 42.0, 18.0)
+			var activo_d: bool = bool(estado_vista.get("dulceria_activo", false))
+			var vel_d: float = 2.4 if activo_d else 1.1
+			var frame_d: bool = not movimiento_reducido and (int(anim_tiempo * vel_d) % 2 == 1)
+			var tex_d := _spr("jam_house_2") if (frame_d and _spr("jam_house_2")) else _spr("jam_house")
+			if tex_d:
+				var tam_d := Vector2(128.0 * esc_e.x, 96.0 * esc_e.y)
+				draw_texture_rect(tex_d, Rect2(centro + Vector2(-tam_d.x * 0.5, 30.0 - tam_d.y), tam_d), false)
+			else:
+				draw_colored_polygon(base, Color("d98c4a"))
+				draw_polyline(_cerrar_poligono(base), Color("6e3a1d"), 2.0)
+			if activo_d or _area_en_foco(ini, Vector2i(w, h)):
+				var txt_d: String = "Dulcería · %s" % str(estado_vista.get("dulceria_texto", "")) if activo_d else "Dulcería · libre"
+				_dibujar_etiqueta_mundo(centro + Vector2(0.0, -46.0), txt_d, COLOR_RESALTADO if activo_d else COLOR_CREMA)
 
 
 func _dibujar_preview_construccion() -> void:
@@ -1658,6 +1674,8 @@ func _texto_tooltip_celda(celda: Vector2i) -> String:
 			return "Gallinero · Clic para postura o mover"
 		"horno":
 			return "Horno de barro · Clic para hornear pan"
+		"dulceria":
+			return "Dulcería del Valle · Dulce de anco y galletas"
 	return ""
 
 

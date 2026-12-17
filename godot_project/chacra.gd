@@ -12,6 +12,7 @@ const PRODUCTOS_INVENTARIO: Array[String] = [
 	"sem_trigo", "sem_arveja", "sem_girasol", "sem_anco",
 	"trigo", "arveja", "girasol", "anco",
 	"harina", "aceite", "huevo", "pan", "pera", "fardo", "leche",
+	"dulce_anco", "galleta_valle",
 ]
 
 const EDIFICIOS_INICIALES: Array[Dictionary] = [
@@ -153,6 +154,7 @@ func _init(cat: Catalogo = null) -> void:
 		"eventos": SistemaEventos.estado_inicial(),
 		"equipo": SistemaEquipo.estado_inicial(),
 		"agro": SistemaAgro.estado_inicial(),
+		"relatos": SistemaRelatos.estado_inicial(),
 		"pedidos_opc": SistemaPedidos.estado_inicial(),
 		"perfil_granjero": SistemaPedidos.perfil_granjero_inicial(),
 		"nombre_chacra": SistemaFauna.NOMBRE_CHACRA_DEFECTO,
@@ -303,6 +305,8 @@ func _asegurar_estructura() -> void:
 		d["nombre_chacra"] = SistemaFauna.NOMBRE_CHACRA_DEFECTO
 	if not d.has("libreta_fauna") or typeof(d["libreta_fauna"]) != TYPE_DICTIONARY:
 		d["libreta_fauna"] = {}
+	if not d.has("relatos") or typeof(d["relatos"]) != TYPE_DICTIONARY:
+		d["relatos"] = SistemaRelatos.estado_inicial()
 	if not d.has("seq"):
 		d["seq"] = 0
 	if not d.has("entregas") or typeof(d["entregas"]) != TYPE_DICTIONARY:
@@ -438,6 +442,14 @@ func avanzar(t: int) -> void:
 			d["inv"]["huevo"] = int(d["inv"]["huevo"]) + int(go["salida"])
 			d["gallinero_orden"] = _crear_gallinero_libre()
 
+		var dl: Dictionary = d["relatos"]["dulceria_orden"]
+		if bool(dl.get("activo", false)) and int(dl.get("fin", 0)) == t_next:
+			var prod_dl: String = str(dl.get("producto", "dulce_anco"))
+			var sal_dl: int = int(dl.get("salida", 0))
+			d["inv"][prod_dl] = int(d["inv"].get(prod_dl, 0)) + sal_dl
+			d["relatos"]["dulces_elaborados"] = int(d["relatos"].get("dulces_elaborados", 0)) + sal_dl
+			d["relatos"]["dulceria_orden"] = {"activo": false, "receta": "", "producto": "", "inicio": 0, "fin": 0, "salida": 0}
+
 		SistemaCria.procesar_en_instante(d["cria"], t_next)
 		SistemaMaquinaria.procesar_en_instante(d["maquinaria"], t_next)
 		SistemaInvestigacionEnergia.procesar_en_instante(d["investigacion"], t_next)
@@ -518,6 +530,11 @@ func _siguiente_evento(limite_t: int) -> int:
 		if mejor < 0 or int(go["fin"]) < mejor:
 			mejor = int(go["fin"])
 
+	var dl_ev: Dictionary = d["relatos"]["dulceria_orden"]
+	if bool(dl_ev.get("activo", false)) and int(dl_ev.get("fin", 0)) > 0 and int(dl_ev.get("fin", 0)) <= limite_t:
+		if mejor < 0 or int(dl_ev["fin"]) < mejor:
+			mejor = int(dl_ev["fin"])
+
 	for t_ev in [
 		SistemaCria.siguiente_evento(d["cria"], limite_t),
 		SistemaMaquinaria.siguiente_evento(d["maquinaria"], limite_t),
@@ -538,7 +555,7 @@ func _hay_estacion_activa() -> bool:
 			return true
 	if int(d["molino_orden"]["fin"]) > 0:
 		return true
-	if bool(d["horno_orden"]["activo"]) or bool(d["gallinero_orden"]["activo"]):
+	if bool(d["horno_orden"]["activo"]) or bool(d["gallinero_orden"]["activo"]) or bool(d["relatos"]["dulceria_orden"].get("activo", false)):
 		return true
 	if not (d["cria"]["ciclos"] as Array).is_empty():
 		return true
@@ -873,6 +890,8 @@ func _espacio_interno() -> int:
 		total += int(d["horno_orden"]["salida"])
 	if bool(d["gallinero_orden"]["activo"]):
 		total += int(d["gallinero_orden"]["salida"])
+	if bool(d["relatos"]["dulceria_orden"].get("activo", false)):
+		total += int(d["relatos"]["dulceria_orden"].get("salida", 0))
 	if bool(d["regiones"]["tambo_activo"]):
 		total += int(d["regiones"]["tambo_salida"])
 	for est in ["molino", "horno", "gallinero"]:
@@ -1475,6 +1494,8 @@ func obtener_edificio_extra(edificio_id: String) -> Dictionary:
 func validar_construccion(edificio_id: String, cx: int, cy: int, rotacion: int = 0, es_movimiento: bool = false) -> Dictionary:
 	_sincronizar_desde_espejos()
 	var def_ed: Dictionary = catalogo.obtener("buildings", edificio_id)
+	if edificio_id == "dulceria":
+		def_ed = {"id": "dulceria", "name": "Dulcería del Valle", "width": SistemaRelatos.DULCERIA_ANCHO, "height": SistemaRelatos.DULCERIA_ALTO, "cost": SistemaRelatos.COSTO_DULCERIA}
 	if def_ed.is_empty() or def_ed.get("width", null) == null or def_ed.get("height", null) == null:
 		return {"ok": false, "motivo": "Edificio no habilitado", "celdas": [], "celdas_bloqueadas": [], "costo": 0, "saldo_restante": disponible()}
 
@@ -1572,6 +1593,8 @@ func mover_edificio(edificio_id: String, nuevo_x: int, nuevo_y: int, rotacion: i
 	if edificio_id == "gallinero" and bool(d["gallinero_orden"]["activo"]):
 		return false
 	if edificio_id == "horno" and bool(d["horno_orden"]["activo"]):
+		return false
+	if edificio_id == "dulceria" and bool(d["relatos"]["dulceria_orden"].get("activo", false)):
 		return false
 	var val: Dictionary = validar_construccion(edificio_id, nuevo_x, nuevo_y, rotacion, true)
 	if not bool(val["ok"]):
@@ -1748,7 +1771,7 @@ func _elegible_recuperacion() -> bool:
 	for p in d["parcelas"]:
 		if p["estado"] != "libre":
 			return false
-	if int(d["molino_orden"]["fin"]) > 0 or bool(d["gallinero_orden"]["activo"]) or bool(d["horno_orden"]["activo"]):
+	if int(d["molino_orden"]["fin"]) > 0 or bool(d["gallinero_orden"]["activo"]) or bool(d["horno_orden"]["activo"]) or bool(d["relatos"]["dulceria_orden"]["activo"]):
 		return false
 	return true
 
@@ -1968,16 +1991,24 @@ func moler_receta(receta_id: String, t: int) -> bool:
 	return true
 
 
+func precio_venta_producto(producto_id: String) -> int:
+	if SistemaRelatos.PRECIOS_ARTESANALES.has(producto_id):
+		return int(SistemaRelatos.PRECIOS_ARTESANALES[producto_id])
+	var prod: Dictionary = catalogo.obtener("products", producto_id)
+	if prod.is_empty() or prod.get("price", null) == null:
+		return 0
+	return int(prod["price"])
+
+
 func vender_producto(producto_id: String, cantidad: int, t: int) -> bool:
 	avanzar(t)
 	if cantidad <= 0:
 		return false
-	var prod: Dictionary = catalogo.obtener("products", producto_id)
-	if prod.is_empty() or prod.get("price", null) == null:
+	var precio: int = precio_venta_producto(producto_id)
+	if precio <= 0:
 		return false
 	if _cantidad_libre_interna(producto_id) < cantidad:
 		return false
-	var precio: int = int(prod["price"])
 	d["inv"][producto_id] = int(d["inv"][producto_id]) - cantidad
 	d["pesos"] = int(d["pesos"]) + precio * cantidad
 	_sincronizar_hacia_espejos()
@@ -1988,10 +2019,10 @@ func valor_venta_total_libre() -> int:
 	_sincronizar_desde_espejos()
 	var total: int = 0
 	for prod_id in PRODUCTOS_INVENTARIO:
-		var prod: Dictionary = catalogo.obtener("products", prod_id)
-		if prod.get("price", null) == null:
+		var precio: int = precio_venta_producto(prod_id)
+		if precio <= 0:
 			continue
-		total += _cantidad_libre_interna(prod_id) * int(prod["price"])
+		total += _cantidad_libre_interna(prod_id) * precio
 	return total
 
 
@@ -2060,13 +2091,13 @@ func actuar(id: String, t: int) -> bool:
 		"vender":
 			var vendido: bool = false
 			for prod_id in PRODUCTOS_INVENTARIO:
-				var prod: Dictionary = catalogo.obtener("products", prod_id)
-				if prod.get("price", null) == null:
+				var precio_v: int = precio_venta_producto(prod_id)
+				if precio_v <= 0:
 					continue
 				var cant: int = _cantidad_libre_interna(prod_id)
 				if cant > 0:
 					d["inv"][prod_id] = int(d["inv"][prod_id]) - cant
-					d["pesos"] = int(d["pesos"]) + cant * int(prod["price"])
+					d["pesos"] = int(d["pesos"]) + cant * precio_v
 					vendido = true
 			if vendido:
 				_sincronizar_hacia_espejos()
@@ -2339,3 +2370,84 @@ func configurar_perfil_granjero(nombre: String, camisa: String, sombrero: String
 	var val: Dictionary = SistemaPedidos.validar_perfil({"nombre": nombre, "camisa": camisa, "sombrero": sombrero})
 	d["perfil_granjero"] = val["datos"]
 	return d["perfil_granjero"]
+
+
+# --- Dulcería Artesanal, Relatos Ilustrados y Misiones Estacionales (v3.1.0) ---
+
+func iniciar_dulceria(receta_id: String, t: int) -> Dictionary:
+	avanzar(t)
+	if not tiene_edificio("dulceria"):
+		return {"ok": false, "motivo": "Construí primero la Dulcería Artesanal ($R %d)." % SistemaRelatos.COSTO_DULCERIA}
+	var orden: Dictionary = d["relatos"]["dulceria_orden"]
+	if bool(orden.get("activo", false)):
+		return {"ok": false, "motivo": "La Dulcería ya está elaborando una tanda."}
+	if not SistemaRelatos.RECETAS_DULCERIA.has(receta_id):
+		return {"ok": false, "motivo": "Receta desconocida."}
+	var rec: Dictionary = SistemaRelatos.RECETAS_DULCERIA[receta_id]
+	var agua_req: int = int(rec["agua"])
+	if int(d["agua"]) < agua_req:
+		return {"ok": false, "motivo": "Necesitás %d de agua en la cisterna." % agua_req}
+	var inputs: Dictionary = rec["inputs"]
+	var sum_in: int = 0
+	for k in inputs:
+		var req: int = int(inputs[k])
+		if _cantidad_libre_interna(str(k)) < req:
+			return {"ok": false, "motivo": "Faltan ingredientes libres (%s: %d)." % [str(k), req]}
+		sum_in += req
+	var sal: int = int(rec["salida"])
+	if _espacio_interno() - sum_in + sal > capacidad_actual():
+		return {"ok": false, "motivo": "Falta espacio en el galpón."}
+	for k in inputs:
+		d["inv"][str(k)] = int(d["inv"][str(k)]) - int(inputs[k])
+	if agua_req > 0:
+		if int(d["agua"]) == agua_max_actual():
+			d["recarga"] = int(d["ultimo"]) + seg_recarga
+		d["agua"] = int(d["agua"]) - agua_req
+	var t0: int = int(d["ultimo"])
+	var dur: int = int(rec["segundos"])
+	d["relatos"]["dulceria_orden"] = {
+		"activo": true,
+		"receta": receta_id,
+		"producto": str(rec["producto"]),
+		"inicio": t0,
+		"fin": t0 + dur,
+		"salida": sal,
+	}
+	_sincronizar_hacia_espejos()
+	return {"ok": true, "fin": t0 + dur, "salida": sal, "motivo": ""}
+
+
+func marcar_relato_visto(relato_id: String) -> bool:
+	_sincronizar_desde_espejos()
+	var vistos: Dictionary = d["relatos"]["vistos"]
+	if bool(vistos.get(relato_id, false)):
+		return false
+	vistos[relato_id] = true
+	return true
+
+
+func relato_ya_visto(relato_id: String) -> bool:
+	_sincronizar_desde_espejos()
+	return bool(d["relatos"]["vistos"].get(relato_id, false))
+
+
+func cobrar_mision_estacion(mision_id: String, t: int) -> Dictionary:
+	avanzar(t)
+	var cobradas: Dictionary = d["relatos"]["misiones_cobradas"]
+	if bool(cobradas.get(mision_id, false)):
+		return {"ok": false, "motivo": "Esta misión ya fue cobrada."}
+	var def_m: Dictionary = {}
+	for m in SistemaRelatos.MISIONES_ESTACION:
+		if str(m["id"]) == mision_id:
+			def_m = m
+			break
+	if def_m.is_empty():
+		return {"ok": false, "motivo": "Misión desconocida."}
+	if not SistemaRelatos.mision_cumplida(d, mision_id):
+		return {"ok": false, "motivo": "Todavía falta completar el objetivo."}
+	var premio: int = int(def_m["premio"])
+	cobradas[mision_id] = true
+	d["pesos"] = int(d["pesos"]) + premio
+	d["seq"] = int(d["seq"]) + 1
+	_sincronizar_hacia_espejos()
+	return {"ok": true, "premio": premio, "titulo": str(def_m["titulo"]), "personaje": str(def_m["personaje"])}

@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 3.0.1 (Auditoría Técnica Integral · 10 Bugs Corregidos en Colisiones, Lógica, Economía y Cámara · 108 Sprites Animados · Servidor D2 Público · 40 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 3.1.0 (Edición Relatos del Valle · Diálogos Ilustrados con Retratos, Dulcería Artesanal del Valle, 12 Misiones de Estación · 112 Sprites PNG · Guardado v12 · Servidor D2 Público · 41 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

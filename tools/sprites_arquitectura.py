@@ -782,3 +782,70 @@ def gen_arquitectura() -> None:
         sg.line(tx, 7, tx - 1, 10, hex_rgba("8f2d18"))
     sg.sel_out(dark_factor=0.42, alpha_thr=200)
     sg.save("sign_post.png")
+
+    # =========================================================================
+    # 10. DULCERÍA ARTESANAL DEL VALLE EN 2 FRAMES ANIMADOS (128x96 · v3.1.0)
+    # =========================================================================
+    for fname_jm, fase_jm in [("jam_house.png", 0), ("jam_house_2.png", 1)]:
+        jm = Canvas(128, 96)
+        # Sombra y plataforma empedrada
+        jm.ellipse(65, 72, 46, 20, (18, 28, 40, 62))
+        jm.dither_poly([(64, 42), (112, 66), (64, 90), (16, 66)], hex_rgba("b8ab96"), hex_rgba("a39580"), 0.28)
+        jm.poly_outline([(64, 42), (112, 66), (64, 90), (16, 66)], hex_rgba("706556"))
+
+        # Paredes crema cálido con zócalo de piedra patagónica
+        jm.dither_poly([(32, 62), (64, 78), (64, 48), (32, 32)], hex_rgba("faf0dc"), hex_rgba("ebd8b7"), 0.25)
+        jm.dither_poly([(64, 78), (96, 62), (96, 32), (64, 48)], hex_rgba("dec8a4"), hex_rgba("ccb38b"), 0.28)
+        draw_stone_wall_iso(
+            jm,
+            [(32, 62), (64, 78), (64, 71), (32, 55)],
+            (hex_rgba("5c5349"), hex_rgba("827769"), hex_rgba("a89c8c"), hex_rgba("cfc5b6")),
+            seed=83,
+        )
+        draw_stone_wall_iso(
+            jm,
+            [(64, 78), (96, 62), (96, 55), (64, 71)],
+            (hex_rgba("453e37"), hex_rgba("696055"), hex_rgba("877c6e"), hex_rgba("a39889")),
+            seed=89,
+        )
+        # Sombra bajo alero
+        jm.poly([(32, 38), (64, 54), (64, 48), (32, 32)], (52, 30, 28, 84))
+        jm.poly([(64, 54), (96, 38), (96, 32), (64, 48)], (40, 24, 24, 94))
+
+        # Ventana vitrina izquierda con frasquitos dorados de dulce de anco y mermelada
+        jm.poly([(39, 55), (57, 64), (57, 49), (39, 40)], hex_rgba("4a2c16"))
+        jm.poly([(41, 54), (55, 61), (55, 51), (41, 44)], hex_rgba("2b3c4a"))
+        # Frasquitos iluminados en el estante
+        for fx, fy, fcol in [(43, 52, "f59e24"), (48, 55, "e64533"), (52, 57, "ffd24c")]:
+            jm.rect(fx, fy, 3, 4, hex_rgba(fcol))
+            jm.p(fx, fy, hex_rgba("fff5b8"))
+            jm.rect(fx, fy - 1, 3, 1, hex_rgba("d94534"))
+        # Toldo rayado artesanal crema y rojo criollo sobre la vitrina
+        for k in range(5):
+            tx = 38 + k * 4
+            ty = 40 + k * 2
+            col_t = hex_rgba("d94832") if k % 2 == 0 else hex_rgba("fff4db")
+            jm.poly([(tx, ty), (tx + 4, ty + 2), (tx + 2, ty + 6), (tx - 2, ty + 4)], col_t)
+
+        # Puerta lateral derecha con vidrio cálido y cartelito de frasco
+        jm.poly([(74, 72), (86, 66), (86, 48), (74, 54)], hex_rgba("4a2c16"))
+        jm.poly([(76, 71), (84, 67), (84, 50), (76, 54)], hex_rgba("8f4a24"))
+        jm.poly([(77, 59), (83, 56), (83, 52), (77, 55)], hex_rgba("ffe085" if fase_jm == 1 else "f2c259"))
+        jm.p(82, 63, hex_rgba("ffd24c"))
+
+        # Techo de tejas terracota esculpidas + chimenea de cobre con vapor aromático animado
+        _draw_terracotta_roof(jm, (64, 15), (100, 33), (64, 51), (28, 33), rows=8)
+        jm.rect(72, 13, 7, 13, hex_rgba("b86b3a"))
+        jm.line(73, 13, 73, 25, hex_rgba("f0a56c"))
+        jm.rect(71, 11, 9, 2, hex_rgba("693a1d"))
+        # Volutas aromáticas dulces (suben alternadas entre frames)
+        if fase_jm == 0:
+            jm.circle(75, 8, 3, (255, 242, 212, 160))
+            jm.circle(79, 4, 2, (255, 250, 232, 120))
+        else:
+            jm.circle(76, 6, 3, (255, 244, 218, 170))
+            jm.circle(81, 3, 2, (255, 252, 238, 125))
+            jm.circle(74, 10, 2, (255, 236, 198, 135))
+
+        jm.sel_out(dark_factor=0.42, alpha_thr=200)
+        jm.save(fname_jm)

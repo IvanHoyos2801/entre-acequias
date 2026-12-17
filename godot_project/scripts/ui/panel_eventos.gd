@@ -7,6 +7,7 @@ extends PanelContainer
 signal comando_ejecutado()
 signal clima_cambiado(nuevo_clima: String)
 signal luz_ciclar_solicitada()
+signal mision_cobrada(datos: Dictionary)
 signal cerrar_solicitado()
 
 const COLOR_CARBON: Color = Color("242426")
@@ -27,6 +28,8 @@ var _btn_iniciar_copa: Button
 var _btn_c_harina: Button
 var _btn_c_huevo: Button
 var _btn_c_leche: Button
+var _lbl_misiones_tit: Label
+var _btns_mision: Array[Button] = []
 var _lbl_feedback: Label
 
 
@@ -130,6 +133,26 @@ func _ready() -> void:
 	)
 	fila_c.add_child(_btn_c_leche)
 
+	raiz.add_child(HSeparator.new())
+
+	# Bloque 3 (v3.1.0): Misiones de Estación del Valle (3 metas sin vencimiento punitivo)
+	_lbl_misiones_tit = Label.new()
+	_lbl_misiones_tit.text = "MISIONES DE LA ESTACIÓN  ·  Sin vencimiento ni castigos"
+	_lbl_misiones_tit.add_theme_font_size_override("font_size", 13)
+	_lbl_misiones_tit.add_theme_color_override("font_color", COLOR_RESALTADO)
+	raiz.add_child(_lbl_misiones_tit)
+
+	var fila_m := HBoxContainer.new()
+	fila_m.add_theme_constant_override("separation", 6)
+	raiz.add_child(fila_m)
+	for mi in range(3):
+		var bm := _boton("Misión %d" % (mi + 1), 210.0)
+		bm.name = "BtnMisionEst_%d" % mi
+		var idx_loc := mi
+		bm.pressed.connect(func() -> void: _pulsar_mision(idx_loc))
+		fila_m.add_child(bm)
+		_btns_mision.append(bm)
+
 	_lbl_feedback = Label.new()
 	_lbl_feedback.text = "Eventos oficiales del calendario (events.json). La Copa suma puntaje y récord sin alterar tu saldo."
 	_lbl_feedback.add_theme_font_size_override("font_size", 13)
@@ -180,6 +203,45 @@ func refrescar(mod, nombre_luz: String = "") -> void:
 	_btn_c_harina.disabled = not co_act
 	_btn_c_huevo.disabled = not co_act
 	_btn_c_leche.disabled = not co_act
+
+	var est_act: String = str(modelo.d.get("estacion", "primavera"))
+	var mis_lista: Array[Dictionary] = SistemaRelatos.evaluar_misiones(modelo.d, est_act)
+	var listas_cobrar: int = SistemaRelatos.contar_misiones_listas_para_cobrar(modelo.d)
+	_lbl_misiones_tit.text = "MISIONES DE %s  ·  Listas para cobrar en el año: %d" % [est_act.to_upper(), listas_cobrar]
+	for i in range(_btns_mision.size()):
+		var bm: Button = _btns_mision[i]
+		if i < mis_lista.size():
+			var m: Dictionary = mis_lista[i]
+			bm.visible = true
+			bm.set_meta("mision_id", str(m["id"]))
+			bm.tooltip_text = str(m["desc"])
+			if bool(m["cobrada"]):
+				bm.text = "✓ %s (Cobrada)" % str(m["titulo"])
+				bm.disabled = true
+			elif bool(m["cumplida"]):
+				bm.text = "★ Cobrar %s (+$R %d)" % [str(m["titulo"]), int(m["premio"])]
+				bm.disabled = false
+			else:
+				bm.text = "○ %s (+$R %d)" % [str(m["titulo"]), int(m["premio"])]
+				bm.disabled = true
+		else:
+			bm.visible = false
+
+
+func _pulsar_mision(idx: int) -> void:
+	if modelo == null or idx < 0 or idx >= _btns_mision.size():
+		return
+	var mid: String = str(_btns_mision[idx].get_meta("mision_id", ""))
+	if mid.is_empty():
+		return
+	var res: Dictionary = modelo.cobrar_mision_estacion(mid, _ahora())
+	if bool(res.get("ok", false)):
+		_lbl_feedback.text = "¡Misión «%s» cobrada! +$R %d acreditados." % [str(res["titulo"]), int(res["premio"])]
+		comando_ejecutado.emit()
+		mision_cobrada.emit(res)
+	else:
+		_lbl_feedback.text = str(res.get("motivo", "Misión aún pendiente."))
+	refrescar(modelo)
 
 
 func _ejecutar(ok: bool, msg_ok: String, msg_err: String) -> void:

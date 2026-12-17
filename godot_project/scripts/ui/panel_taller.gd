@@ -7,6 +7,8 @@ extends PanelContainer
 
 signal comando_ejecutado()
 signal construir_horno_solicitado()
+signal construir_dulceria_solicitado()
+signal charlar_con_solicitado(personaje_id: String)
 signal cerrar_solicitado()
 
 const COLOR_CARBON: Color = Color("242426")
@@ -110,6 +112,17 @@ func _construir_tab_mejoras(tabs: TabContainer) -> void:
 	)
 	_registrar_boton(g, "parcela3", "3ª Parcela ($R 180)", func() -> void:
 		_ejecutar(modelo.construir_tercera_parcela(4, 8, _ahora()), "Tercera parcela habilitada en (4,8).", "Requiere cosechar 2 familias distintas y $R 180.")
+	)
+	_registrar_boton(g, "dulceria", "Dulcería ($R 110)", func() -> void:
+		if not modelo.tiene_edificio("dulceria"):
+			construir_dulceria_solicitado.emit()
+		else:
+			var r_d: Dictionary = modelo.iniciar_dulceria("dulce_anco", _ahora())
+			_ejecutar(bool(r_d["ok"]), "Dulcería encendida: 2 dulces de anco en 15 min ($R 22 c/u).", str(r_d.get("motivo", "No disponible.")))
+	)
+	_registrar_boton(g, "galleta_valle", "Galletas (1H+1Ac → 3)", func() -> void:
+		var r_g: Dictionary = modelo.iniciar_dulceria("galleta_valle", _ahora())
+		_ejecutar(bool(r_g["ok"]), "Dulcería encendida: 3 galletas del valle en 12 min ($R 16 c/u).", str(r_g.get("motivo", "No disponible.")))
 	)
 
 
@@ -271,6 +284,10 @@ func _construir_tab_equipo(tabs: TabContainer) -> void:
 		tr_p.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		tr_p.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		hb_c.add_child(tr_p)
+		var vb_card := VBoxContainer.new()
+		vb_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		vb_card.add_theme_constant_override("separation", 2)
+		hb_c.add_child(vb_card)
 		var lbl_c := Label.new()
 		lbl_c.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		lbl_c.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
@@ -278,8 +295,14 @@ func _construir_tab_equipo(tabs: TabContainer) -> void:
 		lbl_c.add_theme_color_override("font_color", COLOR_CREMA)
 		lbl_c.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lbl_c.text = "%s\n%s" % [str(def_t["nombre"]).split(" ")[0], str(def_t["oficio"])]
-		hb_c.add_child(lbl_c)
-		_tarjetas_equipo[tid] = {"retrato": tr_p, "label": lbl_c}
+		vb_card.add_child(lbl_c)
+		var btn_ch := _boton("Charlar", 64.0)
+		btn_ch.name = "BtnCharlar_" + tid
+		btn_ch.custom_minimum_size = Vector2(64.0, 22.0)
+		btn_ch.add_theme_font_size_override("font_size", 11)
+		btn_ch.pressed.connect(func() -> void: charlar_con_solicitado.emit(tid))
+		vb_card.add_child(btn_ch)
+		_tarjetas_equipo[tid] = {"retrato": tr_p, "label": lbl_c, "charlar": btn_ch}
 
 	_lbl_equipo = _etiqueta()
 	_lbl_equipo.add_theme_font_size_override("font_size", 11)
@@ -358,14 +381,21 @@ func refrescar(mod, parcela_idx: int) -> void:
 	var d: Dictionary = modelo.d
 	var mj: Dictionary = d["mejoras"]
 	var tiene_horno: bool = modelo.tiene_edificio("horno")
-	_lbl_mejoras.text = "Cisterna: %d agua  ·  Galpón: %d lugares  ·  Parcelas: %d  ·  Horno: %s  ·  Panes: %d" % [
+	var tiene_dulc: bool = modelo.tiene_edificio("dulceria")
+	var n_dul: int = int(d["inv"].get("dulce_anco", 0))
+	var n_gal: int = int(d["inv"].get("galleta_valle", 0))
+	_lbl_mejoras.text = "Cisterna: %d agua  ·  Galpón: %d lugares  ·  Horno: %s (Pan %d)  ·  Dulcería: %s (Dulce %d · Galletas %d)" % [
 		modelo.agua_max_actual(),
 		modelo.capacidad_actual(),
-		(d["parcelas"] as Array).size(),
-		"Construido" if tiene_horno else "Sin construir",
+		"OK" if tiene_horno else "No",
 		int(d["inv"].get("pan", 0)),
+		"OK" if tiene_dulc else "No",
+		n_dul,
+		n_gal,
 	]
 	_botones["horno"].text = "Hornear 3 panes (2H + 1A)" if tiene_horno else "Construir Horno ($R %d)" % modelo.costo_horno
+	_botones["dulceria"].text = "Dulce Anco (2A+1Ag → 2)" if tiene_dulc else "Construir Dulcería ($R %d)" % SistemaRelatos.COSTO_DULCERIA
+	_botones["galleta_valle"].disabled = not tiene_dulc
 	_botones["goteo"].text = "Goteo en P%d ($R 60)" % (parcela_seleccionada_idx + 1)
 	_botones["cisterna18"].disabled = bool(mj["cisterna_ampliada"])
 	_botones["cola_molino"].disabled = bool(mj["colas"].get("molino", false))

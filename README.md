@@ -4,7 +4,11 @@
 
 **Entre Acequias** es un videojuego rural argentino de gestión agropecuaria en pixel art isométrico (`2:1`), ambientado en **La Vuelta** (Alto Valle de Río Negro) y expandido hacia las seis regiones productivas de Argentina. Desarrollado en **Godot 4.7.2** (GDScript) + **Python 3** estándar (simulaciones económicas, verificación automatizada y servidor D2 aislado con CORS y SQLite).
 
-## Galería oficial (v3.0.0 · Vida en la Chacra · Sprites HD y Animaciones)
+## Galería oficial (v3.1.0 · Relatos del Valle · Diálogos Ilustrados, Dulcería y Misiones)
+
+| Diálogos ilustrados y Dulcería del Valle | Misiones de Estación del Valle |
+|---|---|
+| ![Diálogo y Dulcería](docs/media/07-dialogo-dulceria-v31.png) | ![Misiones](docs/media/08-misiones-estacion-v31.png) |
 
 | Primavera en La Vuelta | Zoom 2× · Granjero, camino y cultivos |
 |---|---|
@@ -14,7 +18,12 @@
 |---|---|
 | ![Mapa](docs/media/07-mapa-argentina.png) | ![Otoño](docs/media/03-chacra-otono-atardecer.png) |
 
-## Características principales (v3.0.0 · Vida en la Chacra + D2 Público)
+## Características principales (v3.1.0 · Relatos del Valle + D2 Público)
+
+- **Diálogos Ilustrados, Dulcería Artesanal y 12 Misiones de Estación (`v3.1.0`)**:
+  - **Caja de diálogo ilustrada estilo RPG cozy** (`PanelDialogo` + `SistemaRelatos`) con retratos pixel art `82×82`, efecto máquina de escribir, 12 relatos únicos al alcanzar hitos y cambiar de estación, y **charlas contextuales a demanda** con Luz, Malena, Ramiro y Nadia (`Charlar` en HUD y en `Taller → Equipo`).
+  - **Dulcería Artesanal del Valle** (`2×2`, `\$R 110`, animada con olla y vapor) con 2 recetas de alto margen (**Dulce de Zapallo Anco** `\$R 22 c/u` y **Galletas del Valle** `\$R 16 c/u`), vendibles en galpón y reubicables sin costo.
+  - **12 Misiones de Estación** (3 por estación, sin vencimiento punitivo) con recompensas en `\$R`, badge dinámico `Eventos ★N` y persistencia en **Guardado v12**.
 
 - **Chacra en tiempo real con progreso offline exacto** (`EA-001` a `EA-021`):
   - Grilla isométrica `12×12`, cámara con zoom entero (`1×/2×/3×`), **giro de vista en 90° (`Q`/`G` y `↶`/`↷`)**, seguimiento con doble clic, reubicación gratuita de edificios libres (**Mover**) y protagonista personalizable (nombre, camisa y sombrero) con navegación BFS.
@@ -26,7 +35,7 @@
   - Suelos (`franco`, `arenoso`, `arcilloso`), **Compostera**, **Colmenar** (`+1 girasol`), **Vivero** (semilla seleccionada), ahorro por lluvia, salud vegetal, **Cartel personalizable** y **Libreta de Fauna Silvestre** (`tero`, `hornero`, `choique` sin captura).
 - **6 Regiones Productivas de Argentina y 4 Estaciones Australes**:
   - Valle de los Sauces, Pampa húmeda (Tambo Holando en Colonia La Espiga), Patagonia (Puesto La Jarilla), Cuyo (Vista del Parral), Litoral (Puerto Lapacho) y Noroeste (Quebrada del Molle).
-  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con **95 sprites pixel art artesanales con hue-shifting y dithering Bayer 2×2** (prado sereno de bajo ruido, camino continuo de tierra con lajas, alameda variada de álamos, monte frutal estacional, compuerta y juncos con reflejos dinámicos, casa con parra/mate/bici, leña, fardos, bebedero, personajes orgánicos con *colored outlines*, **5 retratos pixel art** en HUD/Taller, **Mapa fiel de Argentina**, **Menú Showcase sobre la chacra viva**, scrim modal, partículas de juice, transiciones `Tween` y **shaders 2D Web-safe**) y **13 pistas WAV**.
+  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con **112 sprites pixel art artesanales con sel-out, hue-shifting y animaciones fluidas** (prado sereno de bajo ruido, camino continuo de tierra con lajas, alameda variada de álamos, monte frutal estacional, acequia y compuerta animadas, casa con parra/mate/bici, Dulcería Artesanal, leña, fardos, bebedero, protagonista y equipo animados con herramientas, fauna patagónica animada, **5 retratos pixel art** en HUD/Taller/Diálogos, **Mapa fiel de Argentina**, **Menú Showcase sobre la chacra viva**, scrim modal, squash & stretch, partículas de juice, transiciones `Tween` y **shaders 2D Web-safe**) y **13 pistas WAV**.
 - **Eventos del Valle, Clima Dinámico y Cuaderno de Logros**:
   - **Fiesta de la Acequia** (`7 días`, 3 hitos únicos y medalla del valle), **Copa Nacional de Productores** (`24 h` con récord), selector de clima (`Despejado`, `Brisa`, `Lluvia mansa`, `Helada suave`) y **10 Logros del Valle**.
   - **Guía Interactiva 1/5..5/5**, persistencia independiente de ajustes (`100%/125%/150%`, `movimiento_reducido`, volumen), **restauración segura de respaldo `.bak`** y registrador local offline del Hito 6.
@@ -40,7 +49,7 @@
 - **Servidor D2 público oficial (Bolsa / Remates / Cooperativa)**: https://entre-acequias-d2.onrender.com/salud *(preconfigurado por defecto en el juego)*
 - **Descargas de escritorio (Windows / Linux / macOS)**: https://github.com/IvanHoyos2801/entre-acequias/releases/latest
 - **Landing Showcase local/estática**: [docs/index.html](docs/index.html)
-- **Publicar en itch.io**: [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md) + `python3 tools/empaquetar_itchio.py --version 2.7.0`
+- **Publicar en itch.io**: [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md) + `python3 tools/empaquetar_itchio.py --version 3.1.0`
 - **Kit para 5 testers (Hito 6)**: [docs/KIT_TESTERS_HITO6.md](docs/KIT_TESTERS_HITO6.md)
 - **Desplegar Servidor D2 en Render / Fly.io**: [server/README_DEPLOY.md](server/README_DEPLOY.md)
 
@@ -50,7 +59,7 @@
 python3 tests/verify.py
 ```
 
-Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + CORS + Auth PBKDF2 + Remates + Contratistas`) y las **37 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
+Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + CORS + Auth PBKDF2 + Remates + Contratistas`) y las **41 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
 
 ## Servidor D2 y Empaquetado Release
 
