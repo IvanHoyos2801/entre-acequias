@@ -4,7 +4,7 @@
 
 **Entre Acequias** es un videojuego rural argentino de gestión agropecuaria en pixel art isométrico (`2:1`), ambientado en **La Vuelta** (Alto Valle de Río Negro) y expandido hacia las seis regiones productivas de Argentina. Desarrollado en **Godot 4.7.2** (GDScript) + **Python 3** estándar (simulaciones económicas, verificación automatizada y servidor D2 aislado con CORS y SQLite).
 
-## Galería oficial (v2.8.0 · Gran Pulido Visual & UX)
+## Galería oficial (v2.9.0 · Sprites Pixel Art HD)
 
 | Primavera en La Vuelta | Zoom 2× · Granjero, camino y cultivos |
 |---|---|
@@ -14,7 +14,7 @@
 |---|---|
 | ![Mapa](docs/media/07-mapa-argentina.png) | ![Otoño](docs/media/03-chacra-otono-atardecer.png) |
 
-## Características principales (v2.8.0 · Gran Pulido Visual & UX + D2 Público)
+## Características principales (v2.9.0 · Sprites Pixel Art HD + D2 Público)
 
 - **Chacra en tiempo real con progreso offline exacto** (`EA-001` a `EA-021`):
   - Grilla isométrica `12×12`, cámara con zoom entero (`1×/2×/3×`), **giro de vista en 90° (`Q`/`G` y `↶`/`↷`)**, seguimiento con doble clic, reubicación gratuita de edificios libres (**Mover**) y protagonista personalizable (nombre, camisa y sombrero) con navegación BFS.

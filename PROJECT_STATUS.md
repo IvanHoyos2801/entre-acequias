@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 2.8.0 (Gran Pulido Visual & UX · 95 Sprites PNG con Pasto Sereno, Personajes Orgánicos, Camino Continuo, Scrim Modal, Mapa Fiel de Argentina y 0 Solapamientos · Servidor D2 Público Oficial · 37 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 2.9.0 (Rediseño Integral de Sprites Pixel Art HD · Motor Sel-Out, Follaje Orgánico, Arquitectura Esculpida, Personajes/Retratos y Fauna Pixel a Pixel · 95 Sprites PNG · Servidor D2 Público Oficial · 38 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

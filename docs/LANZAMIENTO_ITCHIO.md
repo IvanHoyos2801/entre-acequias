@@ -1,4 +1,4 @@
-# Kit de publicación en itch.io — Entre Acequias (v2.8.0)
+# Kit de publicación en itch.io — Entre Acequias (v2.9.0)
 
 Todo lo que necesitás para subir **Entre Acequias** a [itch.io](https://itch.io) en menos de 10 minutos, con juego directo en el navegador (HTML5) y descargas de escritorio.
 
@@ -23,7 +23,7 @@ Todo lo que necesitás para subir **Entre Acequias** a [itch.io](https://itch.io
 ## 2. Archivos a subir (Uploads)
 
 1. **Web HTML5 (jugable en navegador):**
-   - Subí `builds/EntreAcequias-v2.8.0-Web-itchio.zip` *(generado con `python3 tools/empaquetar_itchio.py --version 2.8.0`)*.
+   - Subí `builds/EntreAcequias-v2.9.0-Web-itchio.zip` *(generado con `python3 tools/empaquetar_itchio.py --version 2.9.0`)*.
    - Marcá: **✔ This file will be played in the browser**.
    - **Viewport dimensions:** `1280` × `720`.
    - **Frame options:** marcá ✔ *Fullscreen button* y ✔ *Click to start* (desbloquea el audio criollo automáticamente en Chrome/Edge/Safari).
