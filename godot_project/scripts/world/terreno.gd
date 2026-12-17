@@ -330,6 +330,7 @@ func lanzar_particulas(celda: Vector2i, tipo: String = "cosecha") -> void:
 
 func actualizar_estado(nuevo_estado: Dictionary) -> void:
 	estado_vista = nuevo_estado.duplicate(true)
+	asegurar_protagonista_fuera_de_obstaculo()
 	queue_redraw()
 
 
@@ -408,7 +409,45 @@ func es_celda_transitable(celda: Vector2i) -> bool:
 		return false
 	if edificio_en_celda(celda) != "":
 		return false
+	if celda == CARTEL_CELDA:
+		return false
+	if bool(estado_vista.get("agro_compostera", false)) and celda == Vector2i(1, 4):
+		return false
+	if bool(estado_vista.get("agro_colmenar", false)) and celda == Vector2i(6, 7):
+		return false
 	return true
+
+
+func asegurar_protagonista_fuera_de_obstaculo() -> void:
+	if not protagonista:
+		return
+	# Si el protagonista quedó dentro de un edificio recién construido/movido, desplazarlo a la celda libre más cercana
+	if not es_celda_transitable(protagonista.celda_actual):
+		var origen := protagonista.celda_actual
+		var visitadas: Dictionary = {origen: true}
+		var cola: Array[Vector2i] = [origen]
+		var idx: int = 0
+		var destino_seguro := CELDA_INICIAL_PROTAGONISTA
+		while idx < cola.size():
+			var act: Vector2i = cola[idx]
+			idx += 1
+			if es_celda_transitable(act):
+				destino_seguro = act
+				break
+			for d_v in Navegacion.DIRECCIONES:
+				var vec := act + d_v
+				if Grilla.en_limites(vec) and not visitadas.has(vec):
+					visitadas[vec] = true
+					cola.append(vec)
+		protagonista.configurar(destino_seguro, ORIGEN_GRILLA)
+	elif protagonista.esta_caminando():
+		# Si un edificio nuevo cortó la ruta activa, recalcular o detener antes del obstáculo
+		for paso in protagonista.ruta:
+			if not es_celda_transitable(paso):
+				var dest: Vector2i = protagonista.ruta[protagonista.ruta.size() - 1]
+				if not protagonista.ir_a(dest, es_celda_transitable):
+					protagonista.ruta.clear()
+				break
 
 
 func seleccionar_celda(celda: Vector2i) -> String:
@@ -426,7 +465,7 @@ func seleccionar_celda(celda: Vector2i) -> String:
 		parcela_seleccionada.emit(celda, idx_parcela == 0)
 		parcela_elegida.emit(idx_parcela, celda)
 		queue_redraw()
-		return "parcela_activa" if idx_parcela == 0 else "parcela_2"
+		return "parcela_activa" if idx_parcela == 0 else ("parcela_%d" % (idx_parcela + 1))
 
 	var ed: String = edificio_en_celda(celda)
 	if celda == CARTEL_CELDA:
@@ -434,14 +473,14 @@ func seleccionar_celda(celda: Vector2i) -> String:
 		queue_redraw()
 		return "cartel"
 
-	var esp_fauna: Dictionary = SistemaFauna.especie_en_celda(celda)
-	if not esp_fauna.is_empty():
-		fauna_pulsada.emit(str(esp_fauna["id"]))
-		queue_redraw()
-		return "fauna"
-
-	if ed == "" and not es_acequia(celda):
-		mover_protagonista_a(celda)
+	if ed == "":
+		var esp_fauna: Dictionary = SistemaFauna.especie_en_celda(celda)
+		if not esp_fauna.is_empty():
+			fauna_pulsada.emit(str(esp_fauna["id"]))
+			queue_redraw()
+			return "fauna"
+		if not es_acequia(celda):
+			mover_protagonista_a(celda)
 	queue_redraw()
 	return "edificio" if ed != "" else ("acequia" if es_acequia(celda) else "suelo")
 
@@ -1598,13 +1637,14 @@ func _texto_tooltip_celda(celda: Vector2i) -> String:
 			if str(pi.get("estado", "libre")) == "libre":
 				return "Parcela %d · Clic para elegir y sembrar" % (p_idx + 1)
 			return ""
-	for esp in SistemaFauna.ESPECIES:
-		if esp["celda"] == celda:
-			var av: bool = bool((estado_vista.get("libreta_fauna", {}) as Dictionary).get(str(esp["id"]), false))
-			return "%s · %s" % [str(esp["nombre"]), "Ya avistado" if av else "Clic para avistar"]
+	var ed: String = edificio_en_celda(celda)
+	if ed.is_empty():
+		for esp in SistemaFauna.ESPECIES:
+			if esp["celda"] == celda:
+				var av: bool = bool((estado_vista.get("libreta_fauna", {}) as Dictionary).get(str(esp["id"]), false))
+				return "%s · %s" % [str(esp["nombre"]), "Ya avistado" if av else "Clic para avistar"]
 	if celda == CARTEL_CELDA:
 		return "Cartel de entrada · Clic para renombrar"
-	var ed: String = edificio_en_celda(celda)
 	match ed:
 		"casa":
 			return "Casa de La Vuelta · Clic para inspeccionar"

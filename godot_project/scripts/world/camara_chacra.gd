@@ -104,6 +104,13 @@ func _acotar_posicion(pos: Vector2) -> Vector2:
 
 
 func _process(delta: float) -> void:
+	var vp := get_viewport()
+	var foco := vp.gui_get_focus_owner() if vp else null
+	if foco is LineEdit or foco is TextEdit:
+		if siguiendo != null:
+			position = _acotar_posicion(siguiendo.global_position)
+		return
+
 	var dir := Vector2.ZERO
 	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
 		dir.x -= 1.0

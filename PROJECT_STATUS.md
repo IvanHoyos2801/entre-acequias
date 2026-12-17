@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 3.0.0 (Edición Vida en la Chacra · 108 Sprites PNG con Frames Animados de Personajes, Equipo, Agua, Fauna y Gallinero · Squash & Stretch, Tooltips Contextuales, Doble Clic Rápido y CTA Dinámicas · Servidor D2 Público · 39 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 3.0.1 (Auditoría Técnica Integral · 10 Bugs Corregidos en Colisiones, Lógica, Economía y Cámara · 108 Sprites Animados · Servidor D2 Público · 40 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

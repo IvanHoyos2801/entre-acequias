@@ -395,11 +395,20 @@ func avanzar(t: int) -> void:
 	var max_agua: int = agua_max_actual()
 
 	var iteraciones: int = 0
+	var repeticiones_mismo_t: int = 0
+	var t_prev_iter: int = -1
 	while iteraciones < 4096:
 		iteraciones += 1
 		var t_next: int = _siguiente_evento(t)
 		if t_next < 0:
 			break
+		if t_next == t_prev_iter:
+			repeticiones_mismo_t += 1
+			if repeticiones_mismo_t > 16:
+				break
+		else:
+			t_prev_iter = t_next
+			repeticiones_mismo_t = 0
 		d["ultimo"] = t_next
 
 		# 1. Recargas de agua
@@ -463,7 +472,9 @@ func _siguiente_evento(limite_t: int) -> int:
 	var mejor: int = -1
 
 	if bool(d["luz"]) and str(d["luz_estado"]) == "esperando_molino" and int(d["molino_orden"]["fin"]) == 0:
-		return int(d["ultimo"])
+		var req_luz_tr: int = maxi(trigo_para_harina, int(d["luz_trigo_res"]))
+		if int(d["inv"]["trigo"]) >= req_luz_tr:
+			return int(d["ultimo"])
 
 	if _puede_arrancar_alguna_cola():
 		return int(d["ultimo"])
@@ -597,7 +608,8 @@ func _procesar_luz_esperando_molino(t_actual: int) -> void:
 
 	d["pesos"] = int(d["pesos"]) - jornal_luz
 	d["inv"]["trigo"] = int(d["inv"]["trigo"]) - req_trigo
-	var res_eq: Dictionary = SistemaEquipo.consumir_servicio(d["equipo"], "luz", true, t_actual, _cantidad_libre_interna("pan"))
+	var pan_para_luz: int = _cantidad_libre_interna("pan") + (1 if bool(d["equipo"]["trabajadores"]["luz"].get("pan_reservado", false)) else 0)
+	var res_eq: Dictionary = SistemaEquipo.consumir_servicio(d["equipo"], "luz", true, t_actual, pan_para_luz)
 	if int(res_eq["pan_consumido"]) > 0:
 		d["inv"]["pan"] = maxi(0, int(d["inv"]["pan"]) - int(res_eq["pan_consumido"]))
 	d["luz"] = false
@@ -824,6 +836,11 @@ func _cantidad_reservada_interna(producto_id: String) -> int:
 		var q: Dictionary = d["colas_estacion"].get(est, {})
 		if not q.is_empty():
 			total += int(q.get("inputs", {}).get(producto_id, 0))
+	if producto_id == "pan":
+		var trabs: Dictionary = d.get("equipo", {}).get("trabajadores", {})
+		for tid in trabs:
+			if bool((trabs[tid] as Dictionary).get("pan_reservado", false)):
+				total += 1
 	return total
 
 
@@ -1509,6 +1526,12 @@ func _causa_bloqueo_celda_construccion(c: Vector2i, ignorar_edificio_id: String)
 		return "Fuera de los límites de la chacra."
 	if c.x == ACEQUIA_COLUMNA:
 		return "Invade la acequia o el puente."
+	if c == Vector2i(2, 6):
+		return "Superposición con el cartel de entrada."
+	if bool(d.get("agro", {}).get("compostera", false)) and c == Vector2i(1, 4):
+		return "Superposición con la compostera."
+	if bool(d.get("agro", {}).get("colmenar", false)) and c == Vector2i(6, 7):
+		return "Superposición con el colmenar."
 	for p in d["parcelas"]:
 		if c.x == int(p["celda_x"]) and c.y == int(p["celda_y"]):
 			return "Superposición con una parcela."
@@ -1848,7 +1871,9 @@ func sembrar_parcela(parcela_idx: int, receta_id: String, t: int, permitir_esper
 	p["uso_compost"] = uso_comp
 	if uso_comp:
 		d["agro"]["compost_parcelas"].erase(id_p_sem)
-	if bool(prev.get("usa_seleccionada", false)) and int(d["agro"]["semillas_seleccionadas"]) > 0:
+	var uso_sel: bool = bool(prev.get("usa_seleccionada", false)) and int(d["agro"]["semillas_seleccionadas"]) > 0
+	p["uso_seleccionada"] = uso_sel
+	if uso_sel:
 		d["agro"]["semillas_seleccionadas"] = int(d["agro"]["semillas_seleccionadas"]) - 1
 		d["agro"]["usar_seleccionada_proxima"] = false
 
@@ -1887,6 +1912,8 @@ func cancelar_espera_parcela(parcela_idx: int, t: int) -> bool:
 	var id_p: String = str(p["id"])
 	if bool(p.get("uso_compost", false)):
 		d["agro"]["compost_parcelas"][id_p] = true
+	if bool(p.get("uso_seleccionada", false)):
+		d["agro"]["semillas_seleccionadas"] = int(d["agro"]["semillas_seleccionadas"]) + 1
 	var cx: int = int(p["celda_x"])
 	var cy: int = int(p["celda_y"])
 	var previa: String = str(p["familia_previa"])
@@ -2106,7 +2133,8 @@ func encargar_malena(parcela_idx: int, t: int) -> Dictionary:
 		d["pesos"] = int(d["pesos"]) + jornal
 		return {"ok": false, "motivo": "Sin espacio libre en el galpón para la cosecha."}
 	var cumplio_pref: bool = (fam_prev == "cereal" or fam_prev == "legumbre")
-	var res_eq: Dictionary = SistemaEquipo.consumir_servicio(d["equipo"], "malena", cumplio_pref, int(d["ultimo"]), _cantidad_libre_interna("pan"))
+	var pan_malena: int = _cantidad_libre_interna("pan") + (1 if bool(d["equipo"]["trabajadores"]["malena"].get("pan_reservado", false)) else 0)
+	var res_eq: Dictionary = SistemaEquipo.consumir_servicio(d["equipo"], "malena", cumplio_pref, int(d["ultimo"]), pan_malena)
 	if int(res_eq["pan_consumido"]) > 0:
 		d["inv"]["pan"] = maxi(0, int(d["inv"]["pan"]) - int(res_eq["pan_consumido"]))
 	_sincronizar_hacia_espejos()
@@ -2151,7 +2179,8 @@ func encargar_ramiro(t: int) -> Dictionary:
 		"fin": t0 + seg_molino + pan_seg,
 		"salida": pan_salida,
 	}
-	var res_eq: Dictionary = SistemaEquipo.consumir_servicio(d["equipo"], "ramiro", true, t0, _cantidad_libre_interna("pan"))
+	var pan_ramiro: int = _cantidad_libre_interna("pan") + (1 if bool(d["equipo"]["trabajadores"]["ramiro"].get("pan_reservado", false)) else 0)
+	var res_eq: Dictionary = SistemaEquipo.consumir_servicio(d["equipo"], "ramiro", true, t0, pan_ramiro)
 	if int(res_eq["pan_consumido"]) > 0:
 		d["inv"]["pan"] = maxi(0, int(d["inv"]["pan"]) - int(res_eq["pan_consumido"]))
 	_sincronizar_hacia_espejos()
@@ -2172,7 +2201,8 @@ func encargar_nadia(t: int) -> Dictionary:
 	var bruto: int = 48
 	var neto: int = bruto - jornal
 	d["pesos"] = int(d["pesos"]) + neto
-	var res_eq: Dictionary = SistemaEquipo.consumir_servicio(d["equipo"], "nadia", true, int(d["ultimo"]), _cantidad_libre_interna("pan"))
+	var pan_nadia: int = _cantidad_libre_interna("pan") + (1 if bool(d["equipo"]["trabajadores"]["nadia"].get("pan_reservado", false)) else 0)
+	var res_eq: Dictionary = SistemaEquipo.consumir_servicio(d["equipo"], "nadia", true, int(d["ultimo"]), pan_nadia)
 	if int(res_eq["pan_consumido"]) > 0:
 		d["inv"]["pan"] = maxi(0, int(d["inv"]["pan"]) - int(res_eq["pan_consumido"]))
 	_sincronizar_hacia_espejos()

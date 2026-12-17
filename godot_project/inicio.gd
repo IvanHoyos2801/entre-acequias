@@ -1136,6 +1136,8 @@ func confirmar_construccion() -> bool:
 		error = not guardar()
 		cancelar_construccion()
 		actualizar()
+		if mundo:
+			mundo.asegurar_protagonista_fuera_de_obstaculo()
 	else:
 		_refrescar_preview_construccion()
 	return ok
