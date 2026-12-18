@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 3.4.0 (Edición Compañero de la Chacra y Libro Contable · Perro Ovejero Pampa Interactivo, 6 Adornos de Plaza Criolla, Libro Contable en Diario, Feria Artesanal, Bodega Regional, Dulcería y 5 Visitas con Decisiones · 124 Sprites PNG · Guardado v15 · Servidor D2 Público · 44 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 3.5.0 (Edición Sinfonía del Valle · Banda Sonora Polifónica Estéreo 32 kHz con Crossfade, Paisajes Sonoros de Acequia/Lluvia y 13 SFX Multicapa · 20 WAV Estéreo · 124 Sprites PNG · Guardado v15 · Servidor D2 Público · 45 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

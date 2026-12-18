@@ -18,7 +18,11 @@
 |---|---|
 | ![Mapa](docs/media/07-mapa-argentina.png) | ![Misiones](docs/media/08-misiones-estacion-v31.png) |
 
-## Características principales (v3.4.0 · Compañero Pampa, Plaza Criolla y Libro Contable)
+## Características principales (v3.5.0 · Sinfonía del Valle · Audio Polifónico Estéreo + Contenido Completo)
+
+- **Banda Sonora Polifónica Estéreo y Paisaje Sonoro Profesional (`v3.5.0`)**:
+  - **5 composiciones folclóricas polifónicas estéreo de 24 s (`32 kHz`)** con guitarra criolla Karplus-Strong rasgueada, bajo criollo, charango, melodía de quena/flauta con vibrato, bandoneón, celesta y bombo legüero, con **crossfade suave (`1.25 s`)** entre Menú y las 4 estaciones.
+  - **2 ambientes naturales en loop circular** (acequia con aves de día + lluvia mansa estéreo activada por clima) y **13 SFX multicapa estéreo** en un **pool polifónico de 6 canales** con variación sutil de pitch (`sembrar`, `cosecha`, `moneda`, `construir`, `pampa`, `dialogo`, `pagina`, `logro`, etc.).
 
 - **Compañero Pampa, Plaza Criolla, Libro Contable, Feria, Bodega y Decisiones (`v3.1.0` – `v3.4.0`)**:
   - **Perro Ovejero Criollo «Pampa»**: compañero animado en el patio de La Vuelta con pañuelo celeste, clicable para acariciar (`♥ ¡Guau!`, rebote elástico y relato propio) + **Libro Contable acumulado** en `Diario [F1]` (ingresos totales `\$R`, ventas/entregas, cosechas y caricias).
@@ -38,7 +42,7 @@
   - Suelos (`franco`, `arenoso`, `arcilloso`), **Compostera**, **Colmenar** (`+1 girasol`), **Vivero** (semilla seleccionada), ahorro por lluvia, salud vegetal, **Cartel personalizable** y **Libreta de Fauna Silvestre** (`tero`, `hornero`, `choique` sin captura).
 - **6 Regiones Productivas de Argentina y 4 Estaciones Australes**:
   - Valle de los Sauces, Pampa húmeda (Tambo Holando en Colonia La Espiga), Patagonia (Puesto La Jarilla), Cuyo (Vista del Parral), Litoral (Puerto Lapacho) y Noroeste (Quebrada del Molle).
-  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con **124 sprites pixel art artesanales con sel-out, hue-shifting y animaciones fluidas** (prado sereno de bajo ruido, camino continuo de tierra con lajas, alameda variada de álamos, monte frutal estacional, acequia y compuerta animadas, casa con parra/mate/bici, **Dulcería Artesanal**, **Bodega Regional**, **perro ovejero Pampa** y **6 adornos de Plaza Criolla**, leña, fardos, bebedero, protagonista y equipo animados con herramientas, fauna patagónica animada, **5 retratos pixel art** en HUD/Taller/Diálogos, **Mapa fiel de Argentina**, **Menú Showcase sobre la chacra viva**, scrim modal, squash & stretch, partículas de juice, transiciones `Tween` y **shaders 2D Web-safe**) y **13 pistas WAV**.
+  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con **124 sprites pixel art artesanales con sel-out, hue-shifting y animaciones fluidas** (prado sereno de bajo ruido, camino continuo de tierra con lajas, alameda variada de álamos, monte frutal estacional, acequia y compuerta animadas, casa con parra/mate/bici, **Dulcería Artesanal**, **Bodega Regional**, **perro ovejero Pampa** y **6 adornos de Plaza Criolla**, leña, fardos, bebedero, protagonista y equipo animados con herramientas, fauna patagónica animada, **5 retratos pixel art** en HUD/Taller/Diálogos, **Mapa fiel de Argentina**, **Menú Showcase sobre la chacra viva**, scrim modal, squash & stretch, partículas de juice, transiciones `Tween` y **shaders 2D Web-safe**) y **20 pistas WAV estéreo 32 kHz** (5 temas polifónicos + 2 ambientes + 13 SFX multicapa).
 - **Eventos del Valle, Clima Dinámico y Cuaderno de Logros**:
   - **Fiesta de la Acequia** (`7 días`, 3 hitos únicos y medalla del valle), **Copa Nacional de Productores** (`24 h` con récord), selector de clima (`Despejado`, `Brisa`, `Lluvia mansa`, `Helada suave`) y **10 Logros del Valle**.
   - **Guía Interactiva 1/5..5/5**, persistencia independiente de ajustes (`100%/125%/150%`, `movimiento_reducido`, volumen), **restauración segura de respaldo `.bak`** y registrador local offline del Hito 6.
@@ -52,7 +56,7 @@
 - **Servidor D2 público oficial (Bolsa / Remates / Cooperativa)**: https://entre-acequias-d2.onrender.com/salud *(preconfigurado por defecto en el juego)*
 - **Descargas de escritorio (Windows / Linux / macOS)**: https://github.com/IvanHoyos2801/entre-acequias/releases/latest
 - **Landing Showcase local/estática**: [docs/index.html](docs/index.html)
-- **Publicar en itch.io**: [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md) + `python3 tools/empaquetar_itchio.py --version 3.4.0`
+- **Publicar en itch.io**: [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md) + `python3 tools/empaquetar_itchio.py --version 3.5.0`
 - **Kit para 5 testers (Hito 6)**: [docs/KIT_TESTERS_HITO6.md](docs/KIT_TESTERS_HITO6.md)
 - **Desplegar Servidor D2 en Render / Fly.io**: [server/README_DEPLOY.md](server/README_DEPLOY.md)
 
@@ -62,7 +66,7 @@
 python3 tests/verify.py
 ```
 
-Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + CORS + Auth PBKDF2 + Remates + Contratistas`) y las **44 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
+Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + CORS + Auth PBKDF2 + Remates + Contratistas`) y las **45 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
 
 ## Servidor D2 y Empaquetado Release
 

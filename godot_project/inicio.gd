@@ -772,7 +772,7 @@ func _construir_interfaz() -> void:
 	panel_eventos.luz_ciclar_solicitada.connect(ciclar_luz_dia)
 	panel_eventos.mision_cobrada.connect(func(res_m: Dictionary) -> void:
 		if audio_valle:
-			audio_valle.reproducir_sfx("exito")
+			audio_valle.reproducir_sfx("logro")
 		if mundo:
 			mundo.lanzar_particulas(Vector2i(5, 1), "moneda")
 			mundo.lanzar_texto_flotante(Vector2i(5, 1), "+$R %d" % int(res_m.get("premio", 0)), COLOR_RESALTADO)
@@ -1153,7 +1153,7 @@ func mostrar_relato(relato_id: String, forzar: bool = false) -> bool:
 	panel_dialogo.movimiento_reducido = movimiento_reducido_actual
 	panel_dialogo.mostrar_relato(relato)
 	if audio_valle:
-		audio_valle.reproducir_sfx("clic")
+		audio_valle.reproducir_sfx("dialogo")
 	return true
 
 
@@ -1168,7 +1168,7 @@ func mostrar_charla_personaje(personaje_id: String) -> bool:
 	panel_dialogo.movimiento_reducido = movimiento_reducido_actual
 	panel_dialogo.mostrar_relato(charla)
 	if audio_valle:
-		audio_valle.reproducir_sfx("clic")
+		audio_valle.reproducir_sfx("dialogo")
 	return true
 
 
@@ -1184,7 +1184,7 @@ func mostrar_siguiente_visita_vecindario() -> bool:
 	panel_dialogo.movimiento_reducido = movimiento_reducido_actual
 	panel_dialogo.mostrar_relato(visita)
 	if audio_valle:
-		audio_valle.reproducir_sfx("clic")
+		audio_valle.reproducir_sfx("dialogo")
 	return true
 
 
@@ -1192,7 +1192,7 @@ func _al_elegir_opcion_dialogo(relato_id: String, opcion_id: String) -> void:
 	var res: Dictionary = modelo.resolver_visita_vecindario(relato_id, opcion_id, int(Time.get_unix_time_from_system()))
 	if bool(res.get("ok", false)):
 		if audio_valle:
-			audio_valle.reproducir_sfx("exito")
+			audio_valle.reproducir_sfx("logro")
 		if mundo:
 			mundo.lanzar_particulas(Vector2i(5, 1), "moneda")
 			mundo.lanzar_texto_flotante(Vector2i(5, 1), str(res.get("resumen", "")), Color("7dffb8"))
@@ -1380,10 +1380,13 @@ func _hud_visibilidad_para_menu(menu_activo: bool) -> void:
 func _animar_panel_modal(panel: Control, mostrar: bool) -> void:
 	if panel == null:
 		return
+	var estaba_oculto: bool = not panel.visible
 	panel.visible = mostrar
 	if not mostrar:
 		panel.modulate.a = 1.0
 		return
+	if estaba_oculto and panel != panel_toast and audio_valle:
+		audio_valle.reproducir_sfx("pagina")
 	if movimiento_reducido_actual or not is_inside_tree():
 		panel.modulate.a = 1.0
 		return
@@ -1414,11 +1417,15 @@ func mostrar_menu_inicio() -> void:
 	var hay_bak: bool = FileAccess.file_exists(Guardado.RUTA_RESPALDO)
 	menu_inicio.visible = true
 	menu_inicio.configurar_estado(hay_partida, hay_bak)
+	if audio_valle:
+		audio_valle.cambiar_modo_menu(true)
 
 
 func ocultar_menu_inicio() -> void:
 	if menu_inicio:
 		menu_inicio.visible = false
+	if audio_valle:
+		audio_valle.cambiar_modo_menu(false)
 	_hud_visibilidad_para_menu(false)
 	if mundo and mundo.camara:
 		mundo.camara.position = _camara_menu_base_pos
@@ -1715,7 +1722,7 @@ func _al_acariciar_pampa() -> void:
 		return
 	var frase: String = str(res.get("frase", "¡Guau! Pampa feliz ♥"))
 	if audio_valle:
-		audio_valle.reproducir_sfx("exito")
+		audio_valle.reproducir_sfx("pampa")
 	if mundo:
 		mundo.lanzar_texto_flotante(Terreno.PAMPA_CELDA, "♥ ¡Guau!", Color("ff9eb5"))
 		mundo.lanzar_particulas(Terreno.PAMPA_CELDA, "cosecha")
@@ -1839,6 +1846,8 @@ func ciclar_luz_dia() -> String:
 	var nueva: String = mundo.ciclar_franja_horaria()
 	_actualizar_boton_luz_hud()
 	var nom: String = str(Terreno.NOMBRES_FRANJA.get(nueva, nueva))
+	if audio_valle:
+		audio_valle.cambiar_franja_horaria(nueva)
 	mostrar_toast("Luz del día: %s" % nom)
 	if panel_eventos and panel_eventos.visible:
 		panel_eventos.refrescar(modelo, nom)
@@ -1854,7 +1863,7 @@ func _verificar_logros_nuevos() -> void:
 			mostrar_toast("★ Logro desbloqueado: %s" % tit, 4.5)
 			registrar_diario("★ Logro desbloqueado: %s." % tit)
 			if audio_valle:
-				audio_valle.reproducir_sfx("exito")
+				audio_valle.reproducir_sfx("logro")
 	_logros_previos = actual.duplicate(true)
 
 
@@ -2451,13 +2460,17 @@ func actualizar() -> void:
 	if antes != despues:
 		error = not guardar()
 	if mundo:
+		var hubo_cosecha_nueva: bool = false
 		for k_f in ["trigo", "arveja", "girasol", "anco", "harina", "aceite", "huevo", "pan", "dulce_anco", "galleta_valle", "vino_malbec", "yerba_mate"]:
 			var g_f: int = int(d["inv"].get(k_f, 0)) - int(inv_prev.get(k_f, 0))
 			if g_f > 0:
+				hubo_cosecha_nueva = true
 				var cel_f: Vector2i = Vector2i(7, 1) if k_f in ["harina", "aceite"] else Vector2i(4, 5)
 				var nom_kf: String = str(SistemaRelatos.NOMBRES_PRODUCTOS_ARTESANALES.get(k_f, k_f))
 				mundo.lanzar_texto_flotante(cel_f, "+%d %s" % [g_f, nom_kf], Color("7dffb8"))
 				mundo.lanzar_particulas(cel_f, "cosecha")
+		if hubo_cosecha_nueva and audio_valle:
+			audio_valle.reproducir_sfx("cosecha")
 		var g_p: int = int(d["pesos"]) - pesos_prev
 		if g_p > 0:
 			mundo.lanzar_texto_flotante(Vector2i(5, 1), "+$R %d" % g_p, COLOR_RESALTADO)
@@ -2479,6 +2492,10 @@ func actualizar() -> void:
 		mundo.configurar_clima(clima_actual)
 	if audio_valle and audio_valle.estacion_actual != est_actual:
 		audio_valle.cambiar_estacion(est_actual)
+	if audio_valle and audio_valle.clima_actual != clima_actual:
+		audio_valle.cambiar_clima(clima_actual)
+	if audio_valle and mundo and audio_valle.franja_actual != mundo.franja_horaria:
+		audio_valle.cambiar_franja_horaria(mundo.franja_horaria)
 
 	var texto_reserva := " (%d reserv.)" % modelo.jornal_luz if bool(d["luz"]) else ""
 	var texto_rec := " (+1 en %s)" % tiempo(int(d["recarga"])) if int(d["recarga"]) > 0 else ""

@@ -1,12 +1,12 @@
-# Próximos pasos tras v3.4.0 (Edición Compañero de la Chacra y Libro Contable)
+# Próximos pasos tras v3.5.0 (Edición Sinfonía del Valle)
 
-**Entre Acequias v3.4.0** queda 100% verificado, empaquetado y publicado con **44 suites Godot** (`PAMPA_CONTABLE_V34 OK`), **124 sprites PNG**, el perro ovejero criollo **Pampa** interactivo (`♥ ¡Guau!` + relato propio), **6 adornos de Plaza Criolla** (incluyendo **Sauce llorón con mate** y **Cantero floral** con reembolso 100% al retirar), **Libro Contable acumulado** en el Diario (`F1`), **3 puestos de Feria Artesanal** (`+31%..+35%`), **Bodega Regional**, **Dulcería**, **5 Visitas con decisiones**, **14 relatos ilustrados**, **12 Misiones de Estación** y **Guardado v15**.
+**Entre Acequias v3.5.0** queda 100% verificado, empaquetado y publicado con **45 suites Godot** (`AUDIO_PRO_V35 OK`), **20 archivos WAV estéreo 32 kHz** (5 composiciones folclóricas polifónicas de 24 s con guitarra Karplus-Strong, bajo, charango, quena/flauta, bandoneón, celesta y bombo legüero; 2 paisajes sonoros naturales de acequia/aves y lluvia; y 13 SFX multicapa), **`AudioValle` con crossfade suave (`1.25 s`)** y **pool polifónico de 6 canales**, **124 sprites PNG** y **Guardado v15**.
 
 Acciones sugeridas para continuar:
 
-1. **Probar `v3.4.0` en vivo en la Web**:
-   - Abrir https://ivanhoyos2801.github.io/entre-acequias/, hacer clic en **Pampa** frente a la casa para acariciarlo, decorar con el **Sauce llorón** y **Canteros florales** desde `Taller [T] → Plaza y Feria`, y presionar `F1` para ver tu **Libro Contable**.
-2. **Subir `v3.4.0` a itch.io (5 minutos)**:
-   - Subir `builds/EntreAcequias-v3.4.0-Web-itchio.zip` + las capturas de `docs/media/` usando [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md).
+1. **Escuchar `v3.5.0` en vivo**:
+   - Abrir https://ivanhoyos2801.github.io/entre-acequias/ (o el ejecutable de Windows), subir el audio y cambiar de estación en el Mapa (`M`) o activar clima `Lluvia mansa` en Eventos (`E`) para disfrutar los crossfades, el paisaje sonoro y los nuevos SFX (`cosecha`, `pampa`, `dialogo`, `logro`, `pagina`).
+2. **Subir `v3.5.0` a itch.io**:
+   - Subir `builds/EntreAcequias-v3.5.0-Web-itchio.zip` + las capturas de `docs/media/` usando [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md).
 3. **Prueba abierta Hito 6**:
-   - Invitar a 5 testers usando [docs/KIT_TESTERS_HITO6.md](docs/KIT_TESTERS_HITO6.md) para recopilar sus informes `user://hito6_sesion.json` y feedback real de juego.
+   - Invitar a 5 testers usando [docs/KIT_TESTERS_HITO6.md](docs/KIT_TESTERS_HITO6.md) para recopilar sus informes `user://hito6_sesion.json`.
