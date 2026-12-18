@@ -24,6 +24,7 @@ var botones: Dictionary = {}
 var reloj: int = 0
 var error: bool = false
 var seleccion_actual: String = "ninguna"
+var celda_decoracion_activa: Vector2i = Grilla.CELDA_INVALIDA
 var parcela_activa_idx: int = 0
 var aviso_guardado: String = ""
 
@@ -540,6 +541,14 @@ func _construir_interfaz() -> void:
 	fila_cultivo.add_child(btn_mover)
 	botones["mover"] = btn_mover
 
+	var btn_retirar_dec := _crear_boton("Btn_retirar_decor", "Retirar", 96.0, 26.0)
+	btn_retirar_dec.size_flags_horizontal = 0
+	btn_retirar_dec.visible = false
+	btn_retirar_dec.tooltip_text = "Retirar decoración con reembolso íntegro (100%)"
+	btn_retirar_dec.pressed.connect(_pulsar_retirar_decoracion)
+	fila_cultivo.add_child(btn_retirar_dec)
+	botones["retirar_decor"] = btn_retirar_dec
+
 	prevision_label.add_theme_font_size_override("font_size", 12)
 	prevision_label.add_theme_color_override("font_color", Color("d7e8c5"))
 	prevision_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -681,6 +690,10 @@ func _construir_interfaz() -> void:
 	panel_taller.construir_bodega_solicitado.connect(func() -> void:
 		alternar_panel_taller(false)
 		iniciar_modo_construccion("bodega", _primera_celda_construible("bodega", Vector2i(10, 4)))
+	)
+	panel_taller.construir_decoracion_solicitado.connect(func(decor_id: String) -> void:
+		alternar_panel_taller(false)
+		iniciar_modo_construccion(decor_id, _primera_celda_construible(decor_id, Vector2i(3, 6)))
 	)
 	panel_taller.charlar_con_solicitado.connect(func(pid: String) -> void:
 		alternar_panel_taller(false)
@@ -1305,7 +1318,12 @@ func _refrescar_preview_construccion() -> void:
 	if not construyendo:
 		return
 	var val: Dictionary = modelo.validar_construccion(construccion_id, construccion_celda.x, construccion_celda.y, construccion_rotacion, construccion_es_movimiento)
-	var nombre_ed: String = "Dulcería del Valle" if construccion_id == "dulceria" else ("Bodega y Secadero Regional" if construccion_id == "bodega" else str(modelo.catalogo.obtener("buildings", construccion_id).get("name", construccion_id)))
+	var nombre_ed: String = (
+		"Dulcería del Valle" if construccion_id == "dulceria"
+		else ("Bodega y Secadero Regional" if construccion_id == "bodega"
+		else (str(SistemaRelatos.DECORACIONES_CATALOGO[construccion_id]["nombre"]) if SistemaRelatos.es_decoracion(construccion_id)
+		else str(modelo.catalogo.obtener("buildings", construccion_id).get("name", construccion_id))))
+	)
 	var pref: String = "Mover " if construccion_es_movimiento else ""
 	btn_confirmar_const.text = "Mover" if construccion_es_movimiento else "Construir"
 	if bool(val["ok"]):
@@ -2049,15 +2067,35 @@ func _al_pulsar_celda(celda: Vector2i) -> void:
 	if mundo and mundo.indice_parcela_en_celda(celda) >= 0:
 		return
 	var ed: String = mundo.edificio_en_celda(celda) if mundo else ""
+	celda_decoracion_activa = Grilla.CELDA_INVALIDA
 	if ed == "molino":
 		seleccion_actual = "molino"
 		if botones.has("moler") and not botones["moler"].disabled:
 			botones["moler"].grab_focus()
 	elif ed != "":
 		seleccion_actual = ed
+	elif mundo and not mundo.decoracion_en_celda(celda).is_empty():
+		seleccion_actual = "decoracion"
+		celda_decoracion_activa = celda
 	else:
 		seleccion_actual = "suelo"
 	_actualizar_ficha_seleccion()
+
+
+func _pulsar_retirar_decoracion() -> void:
+	if not Grilla.en_limites(celda_decoracion_activa):
+		return
+	var res: Dictionary = modelo.retirar_decoracion(celda_decoracion_activa.x, celda_decoracion_activa.y, int(Time.get_unix_time_from_system()))
+	if bool(res.get("ok", false)):
+		if audio_valle:
+			audio_valle.reproducir_sfx("moneda")
+		if mundo:
+			mundo.lanzar_texto_flotante(celda_decoracion_activa, "+$R %d" % int(res.get("reembolso", 0)), COLOR_RESALTADO)
+		mostrar_toast("Retiraste %s (+$R %d devueltos)" % [str(res.get("nombre", "adorno")), int(res.get("reembolso", 0))])
+		celda_decoracion_activa = Grilla.CELDA_INVALIDA
+		seleccion_actual = "suelo"
+		error = not guardar()
+		actualizar()
 
 
 func _al_limpiar_seleccion() -> void:
@@ -2307,6 +2345,14 @@ func _actualizar_ficha_seleccion() -> void:
 			else:
 				ficha_seleccion.text = "Bodega y Secadero Regional  ·  Libre · Vino Malbec ($R 34, +1 Cuyo) y Yerba Mate ($R 28, +1 Litoral) en Taller [T]."
 			barra_parcela.visible = false
+		"decoracion":
+			var dec_sel: Dictionary = modelo.obtener_decoracion_en(celda_decoracion_activa.x, celda_decoracion_activa.y)
+			if not dec_sel.is_empty():
+				var dd_s: Dictionary = SistemaRelatos.DECORACIONES_CATALOGO.get(str(dec_sel["id"]), {})
+				ficha_seleccion.text = "%s (%d,%d)  ·  Belleza +%d ★  ·  %s" % [str(dd_s.get("nombre", "Adorno")), celda_decoracion_activa.x, celda_decoracion_activa.y, int(dd_s.get("belleza", 1)), str(dd_s.get("desc", ""))]
+			else:
+				ficha_seleccion.text = "Decoración de la plaza."
+			barra_parcela.visible = false
 		"gallinero":
 			var go: Dictionary = d["gallinero_orden"]
 			if bool(go["activo"]):
@@ -2347,6 +2393,12 @@ func _actualizar_ficha_seleccion() -> void:
 			or (seleccion_actual == "bodega" and modelo.tiene_edificio("bodega") and not bool(d["relatos"]["bodega_orden"]["activo"]))
 		)
 		botones["mover"].visible = movible
+	if botones.has("retirar_decor"):
+		var dec_act: Dictionary = modelo.obtener_decoracion_en(celda_decoracion_activa.x, celda_decoracion_activa.y) if seleccion_actual == "decoracion" else {}
+		botones["retirar_decor"].visible = not dec_act.is_empty()
+		if not dec_act.is_empty():
+			var c_reb: int = int(SistemaRelatos.DECORACIONES_CATALOGO.get(str(dec_act["id"]), {}).get("costo", 0))
+			botones["retirar_decor"].text = "Retirar (+$R %d)" % c_reb
 	if retrato_hud:
 		var clave_ret: String = "portrait_granjero"
 		_personaje_retrato_actual = "luz"
@@ -2634,6 +2686,7 @@ func actualizar() -> void:
 			"libreta_fauna": d.get("libreta_fauna", {}),
 			"agro_compostera": bool(d["agro"]["compostera"]),
 			"agro_colmenar": bool(d["agro"]["colmenar"]),
+			"decoraciones": d["relatos"]["decoraciones"],
 			"equipo_visibles": eq_visibles,
 		})
 

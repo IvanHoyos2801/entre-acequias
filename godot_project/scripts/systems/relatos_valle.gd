@@ -13,6 +13,39 @@ const COSTO_BODEGA: int = 140
 const BODEGA_ANCHO: int = 2
 const BODEGA_ALTO: int = 2
 
+const MAX_DECORACIONES: int = 24
+
+const DECORACIONES_CATALOGO: Dictionary = {
+	"decor_lamp": {"id": "decor_lamp", "nombre": "Farol criollo", "costo": 18, "belleza": 2, "sprite": "decor_lamp", "desc": "Ilumina la chacra al atardecer y de noche"},
+	"decor_bench": {"id": "decor_bench", "nombre": "Banco de plaza", "costo": 15, "belleza": 2, "sprite": "decor_bench", "desc": "Banco de madera cálida y hierro forjado"},
+	"decor_pergola": {"id": "decor_pergola", "nombre": "Pérgola con parra", "costo": 28, "belleza": 3, "sprite": "decor_pergola", "desc": "Sombra verde y uvas Malbec"},
+	"decor_fountain": {"id": "decor_fountain", "nombre": "Fuente de piedra", "costo": 35, "belleza": 4, "sprite": "decor_fountain", "desc": "Agua cristalina patagónica animada"},
+}
+
+const FERIA_PEDIDOS: Array[Dictionary] = [
+	{
+		"id": "feria_pan",
+		"titulo": "Mesa de Pan Casero",
+		"inputs": {"pan": 2},
+		"premio": 32,
+		"etiqueta": "2 panes → +$R 32 (+33%)",
+	},
+	{
+		"id": "feria_dulces",
+		"titulo": "Canasta de la Dulcería",
+		"inputs": {"dulce_anco": 1, "galleta_valle": 1},
+		"premio": 50,
+		"etiqueta": "1 dulce + 1 galleta → +$R 50 (+31%)",
+	},
+	{
+		"id": "feria_federal",
+		"titulo": "Caja Regional Federal",
+		"inputs": {"vino_malbec": 1, "yerba_mate": 1},
+		"premio": 84,
+		"etiqueta": "1 Malbec + 1 Yerba → +$R 84 (+35%)",
+	},
+]
+
 const PRECIOS_ARTESANALES: Dictionary = {
 	"dulce_anco": 22,
 	"galleta_valle": 16,
@@ -315,6 +348,8 @@ static func estado_inicial() -> Dictionary:
 		},
 		"dulces_elaborados": 0,
 		"regionales_elaborados": 0,
+		"decoraciones": [],
+		"feria_entregas": 0,
 	}
 
 
@@ -346,6 +381,23 @@ static func validar_estado(raw: Variant) -> Dictionary:
 		out["dulces_elaborados"] = maxi(0, int(src["dulces_elaborados"]))
 	if src.has("regionales_elaborados"):
 		out["regionales_elaborados"] = maxi(0, int(src["regionales_elaborados"]))
+	if src.has("feria_entregas"):
+		out["feria_entregas"] = maxi(0, int(src["feria_entregas"]))
+	if src.has("decoraciones"):
+		if typeof(src["decoraciones"]) != TYPE_ARRAY:
+			return {"ok": false, "datos": {}, "error": "relatos.decoraciones inválido"}
+		var decs_ok: Array = []
+		for item in src["decoraciones"]:
+			if typeof(item) != TYPE_DICTIONARY:
+				continue
+			var did: String = str((item as Dictionary).get("id", ""))
+			if not DECORACIONES_CATALOGO.has(did):
+				continue
+			var dx: int = int((item as Dictionary).get("x", -1))
+			var dy: int = int((item as Dictionary).get("y", -1))
+			if dx >= 0 and dx < 12 and dy >= 0 and dy < 12 and decs_ok.size() < MAX_DECORACIONES:
+				decs_ok.append({"id": did, "x": dx, "y": dy})
+		out["decoraciones"] = decs_ok
 	for clave_ord in ["dulceria_orden", "bodega_orden"]:
 		if src.has(clave_ord):
 			if typeof(src[clave_ord]) != TYPE_DICTIONARY:
@@ -549,16 +601,47 @@ static func contar_visitas_pendientes(d: Dictionary) -> int:
 	return n
 
 
+static func es_decoracion(item_id: String) -> bool:
+	return DECORACIONES_CATALOGO.has(item_id)
+
+
+static func puntos_belleza(d: Dictionary) -> int:
+	var total: int = 0
+	for dec in d.get("relatos", {}).get("decoraciones", []):
+		var def_d: Dictionary = DECORACIONES_CATALOGO.get(str((dec as Dictionary).get("id", "")), {})
+		total += int(def_d.get("belleza", 0))
+	return total
+
+
+static func valor_decoraciones(d: Dictionary) -> int:
+	var total: int = 0
+	for dec in d.get("relatos", {}).get("decoraciones", []):
+		var def_d: Dictionary = DECORACIONES_CATALOGO.get(str((dec as Dictionary).get("id", "")), {})
+		total += int(def_d.get("costo", 0))
+	return total
+
+
+static func obtener_pedido_feria(pedido_id: String) -> Dictionary:
+	for p in FERIA_PEDIDOS:
+		if str(p["id"]) == pedido_id:
+			return p
+	return {}
+
+
 static func resumen_coleccion(d: Dictionary) -> String:
 	var rel: Dictionary = d.get("relatos", {})
 	var v_vistos: int = (rel.get("vistos", {}) as Dictionary).size()
 	var v_mis: int = (rel.get("misiones_cobradas", {}) as Dictionary).size()
 	var v_vis: int = (rel.get("visitas_resueltas", {}) as Dictionary).size()
-	return "Relatos del Valle: %d/%d  ·  Visitas del vecindario: %d/%d  ·  Misiones cobradas: %d/%d" % [
+	var bel: int = puntos_belleza(d)
+	var fer: int = int(rel.get("feria_entregas", 0))
+	return "Relatos: %d/%d · Visitas: %d/%d · Misiones: %d/%d · Belleza ★%d · Feria: %d" % [
 		v_vistos,
 		RELATOS.size(),
 		v_vis,
 		VISITAS_VECINDARIO.size(),
 		v_mis,
 		MISIONES_ESTACION.size(),
+		bel,
+		fer,
 	]

@@ -161,6 +161,7 @@ func _cargar_sprites() -> void:
 		"crop_wheat_1", "crop_wheat_2", "crop_wheat_3", "crop_pea", "crop_sunflower", "crop_pumpkin",
 		"house_base", "house_roof", "shed", "cistern", "coop_hens", "coop_hens_2", "oven_idle", "oven_lit",
 		"jam_house", "jam_house_2", "winery_house", "winery_house_2",
+		"decor_lamp", "decor_bench", "decor_pergola", "decor_fountain",
 		"worker_luz", "worker_luz_2", "worker_malena", "worker_malena_2",
 		"worker_ramiro", "worker_ramiro_2", "worker_nadia", "worker_nadia_2",
 		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno",
@@ -403,12 +404,21 @@ func edificio_en_celda(celda: Vector2i) -> String:
 	return ""
 
 
+func decoracion_en_celda(celda: Vector2i) -> Dictionary:
+	for dec in estado_vista.get("decoraciones", []):
+		if int((dec as Dictionary).get("x", -1)) == celda.x and int((dec as Dictionary).get("y", -1)) == celda.y:
+			return dec
+	return {}
+
+
 func es_celda_transitable(celda: Vector2i) -> bool:
 	if not Grilla.en_limites(celda):
 		return false
 	if es_acequia(celda):
 		return false
 	if edificio_en_celda(celda) != "":
+		return false
+	if not decoracion_en_celda(celda).is_empty():
 		return false
 	if celda == CARTEL_CELDA:
 		return false
@@ -475,6 +485,10 @@ func seleccionar_celda(celda: Vector2i) -> String:
 		return "cartel"
 
 	if ed == "":
+		var dec_c: Dictionary = decoracion_en_celda(celda)
+		if not dec_c.is_empty():
+			queue_redraw()
+			return "decoracion"
 		var esp_fauna: Dictionary = SistemaFauna.especie_en_celda(celda)
 		if not esp_fauna.is_empty():
 			fauna_pulsada.emit(str(esp_fauna["id"]))
@@ -567,6 +581,7 @@ func _draw() -> void:
 	_dibujar_edificios_extra()
 	_dibujar_parcelas()
 	_dibujar_instalaciones_agro()
+	_dibujar_decoraciones()
 	_dibujar_cartel_entrada()
 	_dibujar_fauna_silvestre()
 	_dibujar_equipo_chacra()
@@ -1555,6 +1570,37 @@ func _dibujar_instalaciones_agro() -> void:
 			_dibujar_etiqueta_mundo(cb + Vector2(0.0, -30.0), "Colmenar (+1 girasol)", COLOR_RESALTADO)
 
 
+func _dibujar_decoraciones() -> void:
+	var decs: Array = estado_vista.get("decoraciones", [])
+	if decs.is_empty():
+		return
+	var t_d: float = 0.0 if movimiento_reducido else anim_tiempo
+	for item in decs:
+		var dec: Dictionary = item
+		var did: String = str(dec.get("id", ""))
+		var cel := Vector2i(int(dec.get("x", 0)), int(dec.get("y", 0)))
+		var c: Vector2 = _cm(cel)
+		var esc: Vector2 = _escala_rebote(cel)
+		var def_d: Dictionary = SistemaRelatos.DECORACIONES_CATALOGO.get(did, {})
+		var tex := _spr(str(def_d.get("sprite", did)))
+		_dibujar_sombra_proyectada(c + Vector2(0.0, 2.0), 15.0, 6.5)
+		if tex:
+			var sz := tex.get_size() * esc
+			var off_y: float = 11.0 if did == "decor_fountain" else (10.0 if did == "decor_pergola" else 8.0)
+			draw_texture_rect(tex, Rect2(c + Vector2(-sz.x * 0.5, off_y - sz.y), sz), false)
+		if did == "decor_lamp" and (franja_horaria == "atardecer" or franja_horaria == "noche"):
+			var pulso_l: float = 0.24 if franja_horaria == "noche" else 0.14
+			if not movimiento_reducido:
+				pulso_l += sin(t_d * 3.5 + float(cel.x + cel.y)) * 0.03
+			draw_circle(c + Vector2(0.0, -36.0), 34.0, Color(1.0, 0.82, 0.34, pulso_l))
+			draw_circle(c + Vector2(0.0, -36.0), 14.0, Color(1.0, 0.94, 0.64, pulso_l * 1.4))
+		elif did == "decor_fountain" and not movimiento_reducido:
+			var f_onda: float = fmod(t_d * 0.9 + float(cel.x) * 0.2, 1.0)
+			draw_arc(c + Vector2(0.0, -10.0), 4.0 + f_onda * 10.0, 0.0, TAU, 16, Color(0.76, 0.96, 1.0, (1.0 - f_onda) * 0.65), 1.3)
+		if _celda_en_foco(cel):
+			_dibujar_etiqueta_mundo(c + Vector2(0.0, -40.0), str(def_d.get("nombre", "Adorno")), COLOR_CREMA)
+
+
 func _dibujar_cartel_entrada() -> void:
 	# GDD §18: Cartel de entrada editable con sprite artesanal pixel art
 	var c: Vector2 = _cm(CARTEL_CELDA)
@@ -1670,6 +1716,10 @@ func _texto_tooltip_celda(celda: Vector2i) -> String:
 			return ""
 	var ed: String = edificio_en_celda(celda)
 	if ed.is_empty():
+		var dec_h: Dictionary = decoracion_en_celda(celda)
+		if not dec_h.is_empty():
+			var d_info: Dictionary = SistemaRelatos.DECORACIONES_CATALOGO.get(str(dec_h.get("id", "")), {})
+			return "%s · Clic para inspeccionar o retirar" % str(d_info.get("nombre", "Decoración"))
 		for esp in SistemaFauna.ESPECIES:
 			if esp["celda"] == celda:
 				var av: bool = bool((estado_vista.get("libreta_fauna", {}) as Dictionary).get(str(esp["id"]), false))

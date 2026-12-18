@@ -1513,6 +1513,9 @@ func validar_construccion(edificio_id: String, cx: int, cy: int, rotacion: int =
 		def_ed = {"id": "dulceria", "name": "Dulcería del Valle", "width": SistemaRelatos.DULCERIA_ANCHO, "height": SistemaRelatos.DULCERIA_ALTO, "cost": SistemaRelatos.COSTO_DULCERIA}
 	elif edificio_id == "bodega":
 		def_ed = {"id": "bodega", "name": "Bodega y Secadero Regional", "width": SistemaRelatos.BODEGA_ANCHO, "height": SistemaRelatos.BODEGA_ALTO, "cost": SistemaRelatos.COSTO_BODEGA}
+	elif SistemaRelatos.es_decoracion(edificio_id):
+		var dec_def: Dictionary = SistemaRelatos.DECORACIONES_CATALOGO[edificio_id]
+		def_ed = {"id": edificio_id, "name": str(dec_def["nombre"]), "width": 1, "height": 1, "cost": int(dec_def["costo"])}
 	if def_ed.is_empty() or def_ed.get("width", null) == null or def_ed.get("height", null) == null:
 		return {"ok": false, "motivo": "Edificio no habilitado", "celdas": [], "celdas_bloqueadas": [], "costo": 0, "saldo_restante": disponible()}
 
@@ -1528,7 +1531,10 @@ func validar_construccion(edificio_id: String, cx: int, cy: int, rotacion: int =
 	var bloqueadas: Array[Vector2i] = []
 	var motivo: String = ""
 
-	if not es_movimiento and edificio_id == "horno" and bool(d["pedido"]):
+	if not es_movimiento and SistemaRelatos.es_decoracion(edificio_id):
+		if (d["relatos"].get("decoraciones", []) as Array).size() >= SistemaRelatos.MAX_DECORACIONES:
+			motivo = "Alcanzaste el máximo de %d adornos en la chacra." % SistemaRelatos.MAX_DECORACIONES
+	elif not es_movimiento and edificio_id == "horno" and bool(d["pedido"]):
 		motivo = "Cumplí primero el pedido de harina del club."
 	elif not es_movimiento and tiene_edificio(edificio_id):
 		motivo = "Ya construiste este edificio."
@@ -1581,6 +1587,9 @@ func _causa_bloqueo_celda_construccion(c: Vector2i, ignorar_edificio_id: String)
 			continue
 		if c.x >= int(ed["x"]) and c.x < int(ed["x"]) + int(ed["ancho"]) and c.y >= int(ed["y"]) and c.y < int(ed["y"]) + int(ed["alto"]):
 			return "Superposición con %s." % str(ed["id"])
+	for dec in d.get("relatos", {}).get("decoraciones", []):
+		if c.x == int((dec as Dictionary).get("x", -1)) and c.y == int((dec as Dictionary).get("y", -1)):
+			return "Superposición con una decoración."
 	return ""
 
 
@@ -1590,17 +1599,66 @@ func construir_edificio(edificio_id: String, cx: int, cy: int, rotacion: int, t:
 	if not bool(val["ok"]):
 		return false
 	d["pesos"] = int(d["pesos"]) - int(val["costo"])
-	d["edificios_extra"].append({
-		"id": edificio_id,
-		"x": cx,
-		"y": cy,
-		"ancho": int(val["ancho"]),
-		"alto": int(val["alto"]),
-		"rotacion": posmod(rotacion, 4),
-	})
+	if SistemaRelatos.es_decoracion(edificio_id):
+		d["relatos"]["decoraciones"].append({"id": edificio_id, "x": cx, "y": cy})
+	else:
+		d["edificios_extra"].append({
+			"id": edificio_id,
+			"x": cx,
+			"y": cy,
+			"ancho": int(val["ancho"]),
+			"alto": int(val["alto"]),
+			"rotacion": posmod(rotacion, 4),
+		})
 	d["seq"] = int(d["seq"]) + 1
 	_sincronizar_hacia_espejos()
 	return true
+
+
+func obtener_decoracion_en(cx: int, cy: int) -> Dictionary:
+	_sincronizar_desde_espejos()
+	for dec in d.get("relatos", {}).get("decoraciones", []):
+		if int((dec as Dictionary).get("x", -1)) == cx and int((dec as Dictionary).get("y", -1)) == cy:
+			return dec
+	return {}
+
+
+func retirar_decoracion(cx: int, cy: int, t: int) -> Dictionary:
+	avanzar(t)
+	var lista: Array = d["relatos"]["decoraciones"]
+	for i in range(lista.size()):
+		var dec: Dictionary = lista[i]
+		if int(dec.get("x", -1)) == cx and int(dec.get("y", -1)) == cy:
+			var did: String = str(dec.get("id", ""))
+			var def_d: Dictionary = SistemaRelatos.DECORACIONES_CATALOGO.get(did, {})
+			var reembolso: int = int(def_d.get("costo", 0))
+			lista.remove_at(i)
+			d["pesos"] = int(d["pesos"]) + reembolso
+			d["seq"] = int(d["seq"]) + 1
+			_sincronizar_hacia_espejos()
+			return {"ok": true, "id": did, "nombre": str(def_d.get("nombre", did)), "reembolso": reembolso}
+	return {"ok": false, "motivo": "No hay decoración en esa celda."}
+
+
+func entregar_feria_artesanal(pedido_id: String, t: int) -> Dictionary:
+	avanzar(t)
+	var ped: Dictionary = SistemaRelatos.obtener_pedido_feria(pedido_id)
+	if ped.is_empty():
+		return {"ok": false, "motivo": "Puesto de feria desconocido."}
+	var inputs: Dictionary = ped["inputs"]
+	for prod in inputs:
+		var req: int = int(inputs[prod])
+		if _cantidad_libre_interna(str(prod)) < req:
+			var nom_p: String = str(SistemaRelatos.NOMBRES_PRODUCTOS_ARTESANALES.get(str(prod), str(prod)))
+			return {"ok": false, "motivo": "Faltan %d %s libres en el galpón." % [req, nom_p]}
+	for prod in inputs:
+		d["inv"][str(prod)] = int(d["inv"][str(prod)]) - int(inputs[prod])
+	var premio: int = int(ped["premio"])
+	d["pesos"] = int(d["pesos"]) + premio
+	d["relatos"]["feria_entregas"] = int(d["relatos"].get("feria_entregas", 0)) + 1
+	d["seq"] = int(d["seq"]) + 1
+	_sincronizar_hacia_espejos()
+	return {"ok": true, "titulo": str(ped["titulo"]), "premio": premio, "total_feria": int(d["relatos"]["feria_entregas"])}
 
 
 func mover_edificio(edificio_id: String, nuevo_x: int, nuevo_y: int, rotacion: int, t: int) -> bool:

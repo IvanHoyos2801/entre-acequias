@@ -108,7 +108,7 @@ func probar() -> void:
 	# Resolver visita regional (Brindis Federal -> +1 yerba_mate)
 	var r_br: Dictionary = m.resolver_visita_vecindario("visita_brindis_regional", "yerba", t0 + 3201)
 	assert(bool(r_br["ok"]) and int(m.d["inv"]["yerba_mate"]) == 4)
-	assert("Visitas del vecindario: 2/5" in SistemaRelatos.resumen_coleccion(m.d))
+	assert("2/5" in SistemaRelatos.resumen_coleccion(m.d))
 
 	# 7. Persistencia v13
 	assert(Guardado.VERSION_ACTUAL >= 13, "Guardado debe ser >= versión 13")

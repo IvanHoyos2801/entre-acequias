@@ -9,6 +9,7 @@ signal comando_ejecutado()
 signal construir_horno_solicitado()
 signal construir_dulceria_solicitado()
 signal construir_bodega_solicitado()
+signal construir_decoracion_solicitado(decor_id: String)
 signal charlar_con_solicitado(personaje_id: String)
 signal visita_vecindario_solicitada()
 signal cerrar_solicitado()
@@ -28,6 +29,7 @@ var _lbl_auto: Label
 var _lbl_equipo: Label
 var _lbl_agro: Label
 var _lbl_pedidos: Label
+var _lbl_plaza_feria: Label
 var _lbl_feedback: Label
 var _tabs: TabContainer
 var _botones: Dictionary = {}
@@ -68,6 +70,7 @@ func _ready() -> void:
 	_construir_tab_cria(_tabs)
 	_construir_tab_maquinaria(_tabs)
 	_construir_tab_investigacion_auto(_tabs)
+	_construir_tab_plaza_feria(_tabs)
 
 	_lbl_feedback = Label.new()
 	_lbl_feedback.text = "Seleccioná una mejora o acción. Ninguna operación consume insumos si falla."
@@ -143,6 +146,54 @@ func _construir_tab_mejoras(tabs: TabContainer) -> void:
 		var extra_y: String = " (+1 bono Litoral!)" if bool(r_y.get("bono_regional", false)) else ""
 		_ejecutar(bool(r_y["ok"]), "Secadero en marcha: %d Yerba Mate en 15 min%s ($R 28 c/u)." % [int(r_y.get("salida", 2)), extra_y], str(r_y.get("motivo", "No disponible.")))
 	)
+
+
+func _construir_tab_plaza_feria(tabs: TabContainer) -> void:
+	var box := VBoxContainer.new()
+	box.name = "Plaza y Feria"
+	box.add_theme_constant_override("separation", 6)
+	tabs.add_child(box)
+
+	_lbl_plaza_feria = _etiqueta()
+	box.add_child(_lbl_plaza_feria)
+
+	var tit_dec := Label.new()
+	tit_dec.text = "DECORACIÓN CRIOLLA (1×1 · Reembolso 100% al retirar · Iluminación y Belleza)"
+	tit_dec.add_theme_font_size_override("font_size", 12)
+	tit_dec.add_theme_color_override("font_color", COLOR_RESALTADO)
+	box.add_child(tit_dec)
+
+	var g_dec := GridContainer.new()
+	g_dec.columns = 4
+	g_dec.add_theme_constant_override("h_separation", 8)
+	g_dec.add_theme_constant_override("v_separation", 6)
+	box.add_child(g_dec)
+
+	for did in ["decor_lamp", "decor_bench", "decor_pergola", "decor_fountain"]:
+		var dd: Dictionary = SistemaRelatos.DECORACIONES_CATALOGO[did]
+		var id_cap: String = did
+		_registrar_boton(g_dec, did, "%s ($R %d)" % [str(dd["nombre"]), int(dd["costo"])], func() -> void:
+			construir_decoracion_solicitado.emit(id_cap)
+		)
+
+	box.add_child(HSeparator.new())
+
+	var tit_fer := Label.new()
+	tit_fer.text = "FERIA ARTESANAL DE TEMPORADA (Premios +31%..+35% por lotes artesanales)"
+	tit_fer.add_theme_font_size_override("font_size", 12)
+	tit_fer.add_theme_color_override("font_color", COLOR_RESALTADO)
+	box.add_child(tit_fer)
+
+	var h_fer := HBoxContainer.new()
+	h_fer.add_theme_constant_override("separation", 8)
+	box.add_child(h_fer)
+
+	for ped in SistemaRelatos.FERIA_PEDIDOS:
+		var pid: String = str(ped["id"])
+		_registrar_boton(h_fer, pid, "%s\n%s" % [str(ped["titulo"]), str(ped["etiqueta"])], func() -> void:
+			var r_f: Dictionary = modelo.entregar_feria_artesanal(pid, _ahora())
+			_ejecutar(bool(r_f["ok"]), "¡Feria «%s» cobrada! +$R %d acreditados." % [str(r_f.get("titulo", "")), int(r_f.get("premio", 0))], str(r_f.get("motivo", "Faltan productos.")))
+		)
 
 
 func _construir_tab_cria(tabs: TabContainer) -> void:
@@ -429,6 +480,23 @@ func refrescar(mod, parcela_idx: int) -> void:
 	var vis_pend: int = SistemaRelatos.contar_visitas_pendientes(d)
 	_botones["visita_vecindario"].disabled = vis_pend <= 0
 	_botones["visita_vecindario"].text = ("★ Recibir visita del vecindario (%d pendientes)" % vis_pend) if vis_pend > 0 else "✓ Todas las visitas del vecindario completadas (5/5)"
+	if _lbl_plaza_feria:
+		var n_dec: int = (d.get("relatos", {}).get("decoraciones", []) as Array).size()
+		var bel: int = SistemaRelatos.puntos_belleza(d)
+		var n_fer: int = int(d.get("relatos", {}).get("feria_entregas", 0))
+		_lbl_plaza_feria.text = "Plaza de La Vuelta: %d/%d adornos  ·  Belleza ★%d  ·  Entregas en Feria Artesanal: %d" % [n_dec, SistemaRelatos.MAX_DECORACIONES, bel, n_fer]
+		for did in ["decor_lamp", "decor_bench", "decor_pergola", "decor_fountain"]:
+			if _botones.has(did):
+				_botones[did].disabled = n_dec >= SistemaRelatos.MAX_DECORACIONES
+		for ped in SistemaRelatos.FERIA_PEDIDOS:
+			var pid: String = str(ped["id"])
+			if _botones.has(pid):
+				var puede_f: bool = true
+				for prod_k in ped["inputs"]:
+					if modelo.cantidad_libre(str(prod_k)) < int(ped["inputs"][prod_k]):
+						puede_f = false
+						break
+				_botones[pid].disabled = not puede_f
 	_botones["goteo"].text = "Goteo en P%d ($R 60)" % (parcela_seleccionada_idx + 1)
 	_botones["cisterna18"].disabled = bool(mj["cisterna_ampliada"])
 	_botones["cola_molino"].disabled = bool(mj["colas"].get("molino", false))

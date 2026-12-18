@@ -932,3 +932,96 @@ def gen_arquitectura() -> None:
 
         wn.sel_out(dark_factor=0.42, alpha_thr=200)
         wn.save(fname_wn)
+
+    # =========================================================================
+    # 12. DECORACIONES CRIOLLAS DE PLAZA (v3.3.0 · 4 sprites 1x1)
+    # =========================================================================
+    # 12a. Farol de hierro forjado (decor_lamp.png · 48x56)
+    lp = Canvas(48, 56)
+    lp.ellipse(24, 47, 10, 4, (18, 28, 40, 62))
+    # Pedestal y poste de hierro forjado
+    lp.poly([(19, 46), (29, 46), (27, 41), (21, 41)], hex_rgba("2c323d"))
+    lp.line(21, 42, 26, 42, hex_rgba("5c6678"))
+    lp.rect(22, 16, 4, 26, hex_rgba("252a33"))
+    lp.line(23, 16, 23, 41, hex_rgba("505969"))
+    lp.rect(20, 29, 8, 2, hex_rgba("3b4352"))
+    # Cabeza del farol con cristal ámbar brillante y capuchón
+    lp.rect(19, 8, 10, 9, hex_rgba("2b303a"))
+    lp.rect(20, 9, 8, 7, hex_rgba("ffd257"))
+    lp.rect(21, 10, 4, 5, hex_rgba("fff5b8"))
+    lp.poly([(17, 9), (31, 9), (24, 3)], hex_rgba("252a33"))
+    lp.line(19, 8, 24, 4, hex_rgba("5c6678"))
+    lp.p(24, 2, hex_rgba("f6b94b"))
+    lp.sel_out(dark_factor=0.40, alpha_thr=200)
+    lp.save("decor_lamp.png")
+
+    # 12b. Banco de plaza criollo (decor_bench.png · 48x48)
+    bn = Canvas(48, 48)
+    bn.ellipse(24, 38, 15, 6, (18, 28, 40, 58))
+    # Patas de hierro forjado
+    for px, py in [(12, 33), (20, 37), (28, 28), (36, 32)]:
+        bn.rect(px, py - 5, 2, 7, hex_rgba("262b33"))
+    # Respaldo inclinado de listones de madera
+    bn.poly([(11, 24), (29, 15), (30, 21), (12, 30)], hex_rgba("a86834"))
+    bn.line(12, 24, 29, 15, hex_rgba("de9e62"))
+    bn.line(12, 27, 29, 18, hex_rgba("6e3e1c"))
+    # Asiento de listones cálidos
+    bn.poly([(12, 31), (30, 22), (37, 26), (19, 35)], hex_rgba("c48045"))
+    bn.line(14, 32, 32, 23, hex_rgba("ebb275"))
+    bn.line(17, 34, 35, 25, hex_rgba("784620"))
+    bn.sel_out(dark_factor=0.40, alpha_thr=200)
+    bn.save("decor_bench.png")
+
+    # 12c. Pérgola rústica con parra de uvas (decor_pergola.png · 64x64)
+    pg = Canvas(64, 64)
+    pg.ellipse(32, 53, 21, 9, (18, 28, 40, 58))
+    # 4 postes de madera torneada
+    for px, py in [(16, 48), (32, 56), (48, 48), (32, 40)]:
+        pg.rect(px - 2, py - 27, 4, 27, hex_rgba("6e4120"))
+        pg.line(px - 1, py - 27, px - 1, py - 1, hex_rgba("a86b3a"))
+    # Emparrillado superior isométrico
+    pg.poly([(32, 11), (53, 22), (32, 33), (11, 22)], hex_rgba("824d26"))
+    for k in range(1, 4):
+        t_k = k / 4.0
+        x1, y1 = int(32 - 21 * t_k), int(11 + 11 * t_k)
+        x2, y2 = int(53 - 21 * t_k), int(22 + 11 * t_k)
+        pg.line(x1, y1, x2, y2, hex_rgba("b57943"))
+    # Follaje de parra orgánica + racimos Malbec
+    pal_pg = (
+        hex_rgba("1c4720"),
+        hex_rgba("30732a"),
+        hex_rgba("52a638"),
+        hex_rgba("82d44e"),
+        hex_rgba("c2f279"),
+    )
+    for idx_p, (lx, ly) in enumerate([(23, 19), (33, 15), (43, 20), (32, 24), (20, 24)]):
+        pg.leaf_cluster(lx, ly, 7.0, 4.8, pal_pg, seed=130 + idx_p, density=1.25)
+    for ux, uy in [(22, 27), (33, 30), (42, 26)]:
+        pg.circle(ux, uy, 2, hex_rgba("5e1a4a"))
+        pg.p(ux - 1, uy - 1, hex_rgba("b85296"))
+    pg.sel_out(dark_factor=0.40, alpha_thr=200)
+    pg.save("decor_pergola.png")
+
+    # 12d. Fuente de piedra patagónica con agua (decor_fountain.png · 56x56)
+    ft = Canvas(56, 56)
+    ft.ellipse(28, 43, 20, 9, (18, 28, 40, 62))
+    # Borde exterior de piedra esculpida
+    ft.ellipse(28, 39, 19, 9, hex_rgba("6e665c"))
+    ft.ellipse(28, 36, 19, 9, hex_rgba("9e9487"))
+    ft.ellipse(28, 35, 18, 8, hex_rgba("cfc6b8"))
+    # Espejo de agua turquesa
+    ft.ellipse(28, 36, 14, 6, hex_rgba("1d94b8"))
+    ft.ellipse(27, 35, 11, 4, hex_rgba("4cd4ed"))
+    ft.ellipse(28, 36, 7, 2, hex_rgba("a8f4ff"))
+    # Pedestal central y taza superior con chorrito de agua
+    ft.rect(25, 22, 6, 14, hex_rgba("8c8275"))
+    ft.line(26, 22, 26, 35, hex_rgba("cfc6b8"))
+    ft.ellipse(28, 22, 8, 4, hex_rgba("a89e90"))
+    ft.ellipse(28, 21, 6, 2, hex_rgba("4cd4ed"))
+    # Chorrito arqueado de agua cristalina
+    ft.line(28, 12, 28, 21, hex_rgba("e6fbff"))
+    ft.line(28, 13, 23, 20, hex_rgba("7ee8fa"))
+    ft.line(28, 13, 33, 20, hex_rgba("7ee8fa"))
+    ft.circle(28, 12, 2, hex_rgba("ffffff"))
+    ft.sel_out(dark_factor=0.40, alpha_thr=200)
+    ft.save("decor_fountain.png")

@@ -1,12 +1,12 @@
-# Próximos pasos tras v3.2.0 (Edición Sabores Regionales y Decisiones del Valle)
+# Próximos pasos tras v3.3.0 (Edición Plaza Criolla y Ferias Artesanales)
 
-**Entre Acequias v3.2.0** queda 100% verificado, empaquetado y publicado con **42 suites Godot** (`BODEGA_VISITAS_V32 OK`), **116 sprites PNG**, la **Bodega y Secadero Regional** (`\$R 140`, **Vino Malbec** `\$R 34` con `+1` bono Cuyo y **Yerba Mate** `\$R 28` con `+1` bono Litoral), **5 Visitas del Vecindario con decisiones interactivas**, **13 relatos ilustrados**, **12 Misiones de Estación**, colección en el Diario (`F1`) y **Guardado v13**.
+**Entre Acequias v3.3.0** queda 100% verificado, empaquetado y publicado con **43 suites Godot** (`PLAZA_FERIA_V33 OK`), **120 sprites PNG**, **4 adornos construibles de Plaza Criolla** (`Farol criollo` con iluminación nocturna/atardecer, `Banco de plaza`, `Pérgola con parra` y `Fuente de piedra` animada con reembolso 100% al retirar y puntaje **Belleza ★N**), **3 puestos de Feria Artesanal de Temporada** (`+31%..+35%`), **Bodega Regional**, **Dulcería**, **5 Visitas con decisiones**, **13 relatos**, **12 Misiones de Estación** y **Guardado v14**.
 
 Acciones sugeridas para continuar:
 
-1. **Probar `v3.2.0` en vivo en la Web**:
-   - Abrir https://ivanhoyos2801.github.io/entre-acequias/, pulsar `Visita ★` debajo del retrato para elegir regalos del vecindario, construir la **Bodega Regional** desde `Taller [T]` y activar Cuyo o Litoral en el Mapa para ver el bono `+1` por tanda.
-2. **Subir `v3.2.0` a itch.io (5 minutos)**:
-   - Subir `builds/EntreAcequias-v3.2.0-Web-itchio.zip` + las capturas de `docs/media/` usando [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md).
-3. **Siguiente iteración opcional (`v3.3.0`)**:
-   - Ferias de temporada con pedidos artesanales especiales (Dulces, Galletas, Malbec y Yerba), decoración cosmética de la chacra (faroles, bancos, pérgolas) y estadísticas históricas por estación.
+1. **Probar `v3.3.0` en vivo en la Web**:
+   - Abrir https://ivanhoyos2801.github.io/entre-acequias/, ir a `Taller [T] → Plaza y Feria`, armar tu patio con faroles, fuente, pérgola y banco, cambiar la luz a `Atardecer` o `Noche` (`L`) para ver los faroles encendidos y entregar lotes artesanales en la Feria.
+2. **Subir `v3.3.0` a itch.io (5 minutos)**:
+   - Subir `builds/EntreAcequias-v3.3.0-Web-itchio.zip` + las capturas de `docs/media/` usando [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md).
+3. **Siguiente iteración opcional (`v3.4.0`)**:
+   - Resumen de libro contable e historial por estación, mascotas/perro ovejero de la chacra y nuevos adornos estacionales.
