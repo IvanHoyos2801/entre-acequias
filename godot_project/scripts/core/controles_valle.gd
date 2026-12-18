@@ -23,6 +23,7 @@ const ACCIONES_DEFECTO: Dictionary = {
 	"ea_diario": {"teclas": [KEY_F1], "joy_btn": JOY_BUTTON_BACK},
 	"ea_franja": {"teclas": [KEY_F]},
 	"ea_luz": {"teclas": [KEY_L], "joy_btn": JOY_BUTTON_DPAD_UP},
+	"ea_postal": {"teclas": [KEY_K], "joy_btn": JOY_BUTTON_RIGHT_STICK},
 	"ea_centrar": {"teclas": [KEY_SPACE], "joy_btn": JOY_BUTTON_LEFT_STICK},
 	"ea_confirmar": {"teclas": [KEY_ENTER, KEY_KP_ENTER], "joy_btn": JOY_BUTTON_A},
 	"ea_cancelar": {"teclas": [KEY_ESCAPE], "joy_btn": JOY_BUTTON_B},

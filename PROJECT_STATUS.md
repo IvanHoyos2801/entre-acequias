@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 4.0.0 (Edición Estándar Comercial · Bloques P0 + P1: Batching GPU -84% Draw Calls, UI Sin Desbordes 100%-150%, Balance Visitas/Aceite, Compresión OGG Vorbis + WebP -83%, Hardening Servidor D2 v1.2.0 con WAL/Rate-Limit/TTL/GDPR, Localización ES-AR/EN en `TranslationServer`, Soporte Gamepad/Steam Deck + Remapeo `InputMap`, `OnboardingValle` y Datos Comerciales Unificados · 48 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 4.1.0 (Edición Postal del Valle y Vida Viva · Bloques P0 + P1 + P2 Completos: Modo Postal PNG con Marcos y Luz, Ciclo Automático Opcional de Estaciones, Vecinos Físicos en Galería, Fauna Rara Patagónica con 129 Sprites PNG, Guardado v16, i18n ES/EN, Gamepad/Steam Deck, Batching GPU -84%, OGG/WebP -83%, Hardening D2 v1.2.0 · 49 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

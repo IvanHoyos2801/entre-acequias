@@ -14,12 +14,14 @@ signal construccion_rotar_solicitada()
 signal cartel_pulsado()
 signal fauna_pulsada(especie_id: String)
 signal mascota_pulsada()
+signal visitante_pulsado()
 signal orientacion_cambiada(nueva_orientacion: int)
 signal seguir_protagonista_solicitado()
 
 const ORIGEN_GRILLA: Vector2 = Vector2(640.0, 128.0)
 const CARTEL_CELDA: Vector2i = Vector2i(2, 7)
 const PAMPA_CELDA: Vector2i = Vector2i(3, 2)
+const VISITANTE_CELDA: Vector2i = Vector2i(2, 2)
 const PARCELA_ACTIVA: Vector2i = Vector2i(4, 5)
 const PARCELA_FUTURA: Vector2i = Vector2i(7, 5)
 const PARCELA_1: Vector2i = Vector2i(4, 5)
@@ -184,6 +186,7 @@ func _cargar_sprites() -> void:
 		"tree_primavera_b", "tree_verano_b", "tree_otono_b", "tree_invierno_b", "tractor",
 		"windmill_base", "composter", "apiary", "sign_post",
 		"fauna_tero", "fauna_tero_2", "fauna_hornero", "fauna_hornero_2", "fauna_choique", "fauna_choique_2",
+		"fauna_zorro", "fauna_zorro_2", "fauna_carpintero", "fauna_carpintero_2",
 		"sparkle_harvest",
 	]
 	for n in nombres:
@@ -510,6 +513,11 @@ func seleccionar_celda(celda: Vector2i) -> String:
 			mascota_pulsada.emit()
 			queue_redraw()
 			return "mascota"
+		if celda == VISITANTE_CELDA and not (estado_vista.get("visitante_pendiente", {}) as Dictionary).is_empty():
+			animar_rebote_celda(VISITANTE_CELDA)
+			visitante_pulsado.emit()
+			queue_redraw()
+			return "visitante"
 		var esp_fauna: Dictionary = SistemaFauna.especie_en_celda(celda)
 		if not esp_fauna.is_empty():
 			fauna_pulsada.emit(str(esp_fauna["id"]))
@@ -606,6 +614,7 @@ func _draw() -> void:
 	_dibujar_cartel_entrada()
 	_dibujar_fauna_silvestre()
 	_dibujar_mascota_pampa()
+	_dibujar_visitante_galeria()
 	_dibujar_equipo_chacra()
 	_dibujar_vinculo_luz()
 	_dibujar_preview_construccion()
@@ -1786,31 +1795,67 @@ func _dibujar_cartel_entrada() -> void:
 
 
 func _dibujar_fauna_silvestre() -> void:
-	# GDD §18: Tero, pareja de horneros en el poste y choiques en la barda (sprites pixel art)
+	# GDD §18 + v4.1.0: Tero, horneros, choiques + fauna rara (Zorro gris y Carpintero patagónico)
 	var libreta: Dictionary = estado_vista.get("libreta_fauna", {})
 	var t_f: float = 0.0 if movimiento_reducido else anim_tiempo
-	for esp in SistemaFauna.ESPECIES:
+	for esp in SistemaFauna.todas_las_especies():
 		var eid: String = str(esp["id"])
 		var cel: Vector2i = esp["celda"]
 		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
 			continue
 		var c: Vector2 = _cm(cel)
 		var avistado: bool = bool(libreta.get(eid, false))
-		var vel_f: float = 2.0 if eid == "tero" else (1.5 if eid == "hornero" else 1.1)
+		var vel_f: float = 2.0 if eid == "tero" else (2.4 if eid == "carpintero" else (1.5 if eid == "hornero" else 1.2))
 		var f2: bool = not movimiento_reducido and (int(t_f * vel_f) % 2 == 1)
 		var tex_f := _spr("fauna_" + eid + "_2") if (f2 and _spr("fauna_" + eid + "_2")) else _spr("fauna_" + eid)
 		var salto: float = 0.0 if movimiento_reducido else (absf(sin(t_f * 2.6)) * -2.0 if eid == "tero" else 0.0)
 		if tex_f:
-			var piv := Vector2(16.0, 26.0) if eid == "tero" else (Vector2(18.0, 38.0) if eid == "hornero" else Vector2(22.0, 30.0))
+			var piv := Vector2(16.0, 26.0)
+			match eid:
+				"hornero":
+					piv = Vector2(18.0, 38.0)
+				"choique":
+					piv = Vector2(22.0, 30.0)
+				"zorro":
+					piv = Vector2(18.0, 26.0)
+				"carpintero":
+					piv = Vector2(16.0, 31.0)
 			draw_texture(tex_f, c - piv + Vector2(0.0, salto))
 		else:
 			draw_circle(c + Vector2(0.0, -6.0), 5.0, COLOR_CREMA)
 		if eid == "hornero" and f2 and not movimiento_reducido:
 			var fy_n: float = fmod(t_f * 1.5, 1.0)
 			draw_circle(c + Vector2(10.0 + fy_n * 4.0, -34.0 - fy_n * 8.0), 1.8, Color(1.0, 0.92, 0.56, (1.0 - fy_n) * 0.9))
-		var marca_col: Color = Color("7dffb8") if avistado else COLOR_RESALTADO
+		var marca_col: Color = Color("7dffb8") if avistado else (Color("80e8ff") if bool(esp.get("rara", false)) else COLOR_RESALTADO)
 		var pulso_f: float = 1.0 if (movimiento_reducido or avistado) else (0.75 + 0.25 * sin(t_f * 4.0))
-		draw_circle(c + Vector2(0.0, -38.0 if eid == "hornero" else -24.0), 3.0 * pulso_f, marca_col)
+		draw_circle(c + Vector2(0.0, -38.0 if (eid == "hornero" or eid == "carpintero") else -24.0), 3.0 * pulso_f, marca_col)
+
+
+func _dibujar_visitante_galeria() -> void:
+	var vis: Dictionary = estado_vista.get("visitante_pendiente", {})
+	if vis.is_empty():
+		return
+	if edificio_en_celda(VISITANTE_CELDA) != "" or not decoracion_en_celda(VISITANTE_CELDA).is_empty():
+		return
+	var pid: String = str(vis.get("personaje", "luz"))
+	var t_v: float = 0.0 if movimiento_reducido else anim_tiempo
+	var f2: bool = not movimiento_reducido and (int(t_v * 1.6) % 2 == 1)
+	var tex_v := _spr("worker_" + pid + "_2") if (f2 and _spr("worker_" + pid + "_2")) else _spr("worker_" + pid)
+	var c_v: Vector2 = _cm(VISITANTE_CELDA)
+	var esc_v: Vector2 = _escala_rebote(VISITANTE_CELDA)
+	var flote: float = 0.0 if movimiento_reducido else sin(t_v * 3.0) * 2.2
+	_dibujar_sombra_proyectada(c_v + Vector2(0.0, 2.0), 12.0, 5.0)
+	if tex_v:
+		var sz_v := tex_v.get_size() * esc_v
+		draw_texture_rect(tex_v, Rect2(c_v + Vector2(-sz_v.x * 0.5, 8.0 - sz_v.y), sz_v), false)
+	# Globito flotante dorado indicando que el vecino te visita en la galería
+	var g_pos := c_v + Vector2(0.0, -64.0 + flote)
+	draw_rect(Rect2(g_pos - Vector2(11.0, 8.0), Vector2(22.0, 14.0)), Color("fff1d2"), true)
+	draw_rect(Rect2(g_pos - Vector2(11.0, 8.0), Vector2(22.0, 14.0)), Color("d99426"), false, 1.5)
+	for di in range(-1, 2):
+		draw_circle(g_pos + Vector2(float(di) * 5.0, -1.0), 1.6, Color("006b60"))
+	if _celda_en_foco(VISITANTE_CELDA):
+		_dibujar_etiqueta_mundo(c_v + Vector2(0.0, -82.0), "★ %s" % str(vis.get("titulo", "Visita")), COLOR_RESALTADO)
 
 
 func _dibujar_mascota_pampa() -> void:
@@ -1906,7 +1951,11 @@ func _texto_tooltip_celda(celda: Vector2i) -> String:
 			return "%s · Clic para inspeccionar o retirar" % str(d_info.get("nombre", "Decoración"))
 		if celda == PAMPA_CELDA:
 			return "Pampa · Perro ovejero · Clic para acariciar ♥"
-		for esp in SistemaFauna.ESPECIES:
+		if celda == VISITANTE_CELDA:
+			var vis_h: Dictionary = estado_vista.get("visitante_pendiente", {})
+			if not vis_h.is_empty():
+				return "Visita en la galería: %s · Clic para charlar" % str(vis_h.get("titulo", "Vecino"))
+		for esp in SistemaFauna.todas_las_especies():
 			if esp["celda"] == celda:
 				var av: bool = bool((estado_vista.get("libreta_fauna", {}) as Dictionary).get(str(esp["id"]), false))
 				return "%s · %s" % [str(esp["nombre"]), "Ya avistado" if av else "Clic para avistar"]

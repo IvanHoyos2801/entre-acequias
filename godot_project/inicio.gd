@@ -49,6 +49,9 @@ var panel_eventos: PanelEventos
 var panel_ayuda: PanelAyudaDiario
 var panel_planificador: PanelPlanificador
 var panel_dialogo: PanelDialogo
+var panel_postal: PanelPostal
+var en_modo_postal: bool = false
+var _franja_previa_postal: String = "mediodia"
 var _personaje_retrato_actual: String = "luz"
 var panel_cartel: PanelContainer
 var input_cartel: LineEdit
@@ -112,6 +115,7 @@ func _ready() -> void:
 		mundo.cartel_pulsado.connect(func() -> void: alternar_panel_cartel(true))
 		mundo.fauna_pulsada.connect(_al_avistar_fauna)
 		mundo.mascota_pulsada.connect(_al_acariciar_pampa)
+		mundo.visitante_pulsado.connect(func() -> void: mostrar_siguiente_visita_vecindario())
 		mundo.seguir_protagonista_solicitado.connect(func() -> void: mostrar_toast("Siguiendo a %s (mové la cámara para soltar)" % str(modelo.d.get("perfil_granjero", {}).get("nombre", "Granjero"))))
 		if mundo.camara:
 			mundo.camara.zoom_cambiado.connect(_al_cambiar_zoom)
@@ -308,7 +312,7 @@ func _construir_interfaz() -> void:
 	panel_cam.anchor_top = 0.0
 	panel_cam.anchor_right = 1.0
 	panel_cam.anchor_bottom = 0.0
-	panel_cam.offset_left = -388.0
+	panel_cam.offset_left = -418.0
 	panel_cam.offset_top = 64.0
 	panel_cam.offset_right = -14.0
 	panel_cam.offset_bottom = 106.0
@@ -391,6 +395,18 @@ func _construir_interfaz() -> void:
 			mundo.camara.centrar()
 	)
 	hbox_cam.add_child(btn_centrar)
+
+	var btn_postal := Button.new()
+	btn_postal.name = "BtnPostal"
+	btn_postal.text = ""
+	btn_postal.icon = _cargar_icono_hud("icon_camera")
+	btn_postal.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	btn_postal.tooltip_text = "Modo Postal / Foto de la chacra (K)"
+	btn_postal.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn_postal.custom_minimum_size = Vector2(28.0, 26.0)
+	btn_postal.pressed.connect(func() -> void: alternar_modo_postal(true))
+	hbox_cam.add_child(btn_postal)
+	botones["postal"] = btn_postal
 
 	var btn_ayuda := Button.new()
 	btn_ayuda.name = "BtnAyuda"
@@ -774,6 +790,11 @@ func _construir_interfaz() -> void:
 		mostrar_toast("Clima: %s" % str(SistemaEventos.NOMBRES_CLIMA.get(cl, cl)))
 	)
 	panel_eventos.luz_ciclar_solicitada.connect(ciclar_luz_dia)
+	panel_eventos.ciclo_estacional_cambiado.connect(func(modo_ce: String) -> void:
+		var msg_ce: String = "Estaciones en modo manual" if modo_ce == "manual" else ("Ciclo automático: cada 3 cosechas" if modo_ce == "cosechas" else "Ciclo automático: cada 7 días")
+		mostrar_toast(msg_ce)
+		registrar_diario(msg_ce + ".")
+	)
 	panel_eventos.mision_cobrada.connect(func(res_m: Dictionary) -> void:
 		if audio_valle:
 			audio_valle.reproducir_sfx("logro")
@@ -924,6 +945,25 @@ func _construir_interfaz() -> void:
 	menu_inicio.ajustes_cambiados.connect(aplicar_ajustes)
 	menu_inicio.idioma_cambiado.connect(func(idm: String) -> void: cambiar_idioma(idm, true))
 	interfaz.add_child(menu_inicio)
+
+	# Modo Postal / Foto de la Chacra (v4.1.0 · Bloque P2)
+	panel_postal = PanelPostal.new()
+	panel_postal.name = "PanelPostal"
+	panel_postal.visible = false
+	panel_postal.luz_cambiada_solicitada.connect(func() -> void:
+		ciclar_luz_dia()
+		_sincronizar_panel_postal()
+	)
+	panel_postal.postal_guardada.connect(func(ruta_p: String) -> void:
+		modelo.registrar_postal_tomada()
+		error = not guardar()
+		if audio_valle:
+			audio_valle.reproducir_sfx("exito")
+		mostrar_toast("★ Postal guardada: %s" % ruta_p.get_file(), 4.0)
+		registrar_diario("Postal de la chacra guardada (%s)." % ruta_p.get_file())
+	)
+	panel_postal.cerrar_solicitado.connect(func() -> void: alternar_modo_postal(false))
+	interfaz.add_child(panel_postal)
 
 	# Píldora discreta de Guía interactiva ("Primeros Pasos en La Vuelta" · v1.4.0)
 	panel_guia = PanelContainer.new()
@@ -1904,7 +1944,9 @@ func procesar_accion_control(accion: String) -> bool:
 		return false
 	match accion:
 		"ea_cancelar":
-			if panel_dialogo and panel_dialogo.visible:
+			if en_modo_postal:
+				alternar_modo_postal(false)
+			elif panel_dialogo and panel_dialogo.visible:
 				panel_dialogo.cerrar()
 			elif construyendo:
 				cancelar_construccion()
@@ -1955,6 +1997,11 @@ func procesar_accion_control(accion: String) -> bool:
 			return true
 		"ea_luz":
 			ciclar_luz_dia()
+			if en_modo_postal:
+				_sincronizar_panel_postal()
+			return true
+		"ea_postal":
+			alternar_modo_postal(not en_modo_postal)
 			return true
 		"ea_bolsa":
 			alternar_panel_conectado(not panel_conectado.visible)
@@ -1997,6 +2044,41 @@ func _unhandled_input(event: InputEvent) -> void:
 		var accion_j: String = ControlesValle.accion_para_evento_joypad(event)
 		if not accion_j.is_empty() and procesar_accion_control(accion_j):
 			get_viewport().set_input_as_handled()
+
+
+func alternar_modo_postal(activar: bool) -> void:
+	if panel_postal == null or activar == en_modo_postal:
+		return
+	en_modo_postal = activar
+	if en_modo_postal:
+		cancelar_construccion()
+		_cerrar_otros_modales()
+		if en_modo_franja:
+			alternar_franja_escritorio(false)
+		_franja_previa_postal = mundo.franja_horaria if mundo else "mediodia"
+		if contenedor_hud_principal:
+			contenedor_hud_principal.visible = false
+		_sincronizar_panel_postal()
+		panel_postal.visible = true
+	else:
+		panel_postal.visible = false
+		if mundo and mundo.franja_horaria != _franja_previa_postal:
+			mundo.configurar_franja_horaria(_franja_previa_postal)
+			_sincronizar_atmosfera_shader()
+			if audio_valle:
+				audio_valle.cambiar_franja_horaria(_franja_previa_postal)
+		if contenedor_hud_principal:
+			contenedor_hud_principal.visible = true
+		actualizar()
+
+
+func _sincronizar_panel_postal() -> void:
+	if panel_postal == null:
+		return
+	var nom_c: String = str(modelo.d.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO))
+	var est_c: String = str(modelo.d.get("regiones", {}).get("estacion", "primavera")).capitalize()
+	var fr_c: String = str(Terreno.NOMBRES_FRANJA.get(mundo.franja_horaria, "Mediodía")) if mundo else "Mediodía"
+	panel_postal.configurar_datos(nom_c, est_c, fr_c)
 
 
 func alternar_franja_escritorio(activar: bool) -> void:
@@ -2764,7 +2846,15 @@ func actualizar() -> void:
 			"agro_colmenar": bool(d["agro"]["colmenar"]),
 			"decoraciones": d["relatos"]["decoraciones"],
 			"equipo_visibles": eq_visibles,
+			"visitante_pendiente": SistemaRelatos.siguiente_visita_pendiente(d),
 		})
+		var est_mod: String = str(d.get("regiones", {}).get("estacion", "primavera"))
+		if mundo.estacion_actual != est_mod:
+			mundo.configurar_estacion(est_mod)
+			if audio_valle:
+				audio_valle.cambiar_estacion(est_mod)
+			mostrar_toast("Nueva estación en La Vuelta: %s" % est_mod.capitalize(), 3.6)
+			registrar_diario("Cambio automático de estación: %s." % est_mod.capitalize())
 
 	if panel_taller and panel_taller.visible:
 		panel_taller.refrescar(modelo, parcela_activa_idx)

@@ -366,6 +366,12 @@ static func estado_inicial() -> Dictionary:
 			"cosechas_totales": 0,
 			"ventas_totales": 0,
 			"caricias_pampa": 0,
+			"postales_tomadas": 0,
+		},
+		"ciclo_estacional": {
+			"modo": "manual",
+			"cosechas_desde_cambio": 0,
+			"ultimo_cambio_ts": 0,
 		},
 	}
 
@@ -409,6 +415,19 @@ static func validar_estado(raw: Variant) -> Dictionary:
 			"cosechas_totales": maxi(0, int(st_s.get("cosechas_totales", 0))),
 			"ventas_totales": maxi(0, int(st_s.get("ventas_totales", 0))),
 			"caricias_pampa": maxi(0, int(st_s.get("caricias_pampa", 0))),
+			"postales_tomadas": maxi(0, int(st_s.get("postales_tomadas", 0))),
+		}
+	if src.has("ciclo_estacional"):
+		if typeof(src["ciclo_estacional"]) != TYPE_DICTIONARY:
+			return {"ok": false, "datos": {}, "error": "relatos.ciclo_estacional inválido"}
+		var ce_s: Dictionary = src["ciclo_estacional"]
+		var modo_c: String = str(ce_s.get("modo", "manual"))
+		if not (modo_c in ["manual", "cosechas", "dias"]):
+			modo_c = "manual"
+		out["ciclo_estacional"] = {
+			"modo": modo_c,
+			"cosechas_desde_cambio": maxi(0, int(ce_s.get("cosechas_desde_cambio", 0))),
+			"ultimo_cambio_ts": maxi(0, int(ce_s.get("ultimo_cambio_ts", 0))),
 		}
 	if src.has("decoraciones"):
 		if typeof(src["decoraciones"]) != TYPE_ARRAY:

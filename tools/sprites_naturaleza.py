@@ -397,10 +397,111 @@ def gen_fauna_patagonica() -> None:
         ch.sel_out(dark_factor=0.42, alpha_thr=200)
         ch.save(fname_c)
 
+    # =========================================================================
+    # 4. ZORRO GRIS PATAGÓNICO (fauna_zorro.png + fauna_zorro_2.png · 36x32)
+    # =========================================================================
+    zorro_g1 = [
+        "...........O.O..",
+        "..........OOGO..",
+        "..........GGKGO.",
+        ".........GGWWWK.",
+        "..WW....GGGGWW..",
+        ".WWWW..GGGGGGG..",
+        "WWGGWWGGGGGGGG..",
+        ".GGGGGGGGGGGGG..",
+        "..GGGGGGGGGGG...",
+        "....GG....GG....",
+        "....OO....OO....",
+        "....KK....KK....",
+    ]
+    zorro_g2 = [
+        "...........O.O..",
+        "..........OOGO..",
+        "..........GGKGO.",
+        ".........GGWWWK.",
+        "...WW...GGGGWW..",
+        "..WWWW.GGGGGGG..",
+        ".WWGGWGGGGGGGG..",
+        "..GGGGGGGGGGGG..",
+        "...GGGGGGGGGG...",
+        "....GG....GG....",
+        "...OO......OO...",
+        "...KK......KK...",
+    ]
+    pal_zo = {
+        "G": hex_rgba("8f9499"),
+        "O": hex_rgba("c98448"),
+        "W": hex_rgba("f2ece0"),
+        "K": hex_rgba("1e2126"),
+    }
+    for fname_z, gz, oy_z in [("fauna_zorro.png", zorro_g1, 13), ("fauna_zorro_2.png", zorro_g2, 12)]:
+        zr = Canvas(36, 32)
+        zr.ellipse(18, 26, 10, 3, (16, 28, 38, 56))
+        zr.pixel_grid(gz, pal_zo, ox=10, oy=oy_z)
+        zr.sel_out(dark_factor=0.42, alpha_thr=200)
+        zr.save(fname_z)
+
+    # =========================================================================
+    # 5. CARPINTERO PATAGÓNICO (fauna_carpintero.png + fauna_carpintero_2.png · 32x36)
+    # =========================================================================
+    carp_g1 = [
+        "....RRR...",
+        "...RRRR...",
+        "...RRKKPP.",
+        "....KKKK..",
+        "...KKWWK..",
+        "...KKKWK..",
+        "..KKKKKK..",
+        "..KK..KK..",
+        "..KK......",
+    ]
+    carp_g2 = [
+        ".....RRR..",
+        "....RRRR..",
+        "....RRKKPP",
+        "....KKKK..",
+        "...KKWWK..",
+        "...KKKWK..",
+        "..KKKKKK..",
+        "..KK..KK..",
+        "..KK......",
+    ]
+    pal_cp = {
+        "R": hex_rgba("e03c2d"),
+        "K": hex_rgba("22262e"),
+        "W": hex_rgba("f7f4eb"),
+        "P": hex_rgba("d4b679"),
+    }
+    for fname_cp, gcp in [("fauna_carpintero.png", carp_g1), ("fauna_carpintero_2.png", carp_g2)]:
+        cp = Canvas(32, 36)
+        # Tronquito de álamo donde repiquetea el carpintero
+        cp.ellipse(16, 31, 7, 2, (16, 28, 38, 50))
+        cp.rect(18, 8, 6, 23, hex_rgba("6e4a2b"))
+        cp.line(19, 9, 19, 30, hex_rgba("9c6e44"))
+        cp.line(22, 10, 22, 29, hex_rgba("4d311a"))
+        cp.pixel_grid(gcp, pal_cp, ox=9, oy=11)
+        if fname_cp.endswith("_2.png"):
+            cp.p(20, 13, hex_rgba("fff0b8"))
+            cp.p(21, 11, hex_rgba("ffe082"))
+        cp.sel_out(dark_factor=0.42, alpha_thr=200)
+        cp.save(fname_cp)
+
 
 def gen_iconos_y_emblemas() -> None:
     # --- 14 Íconos HUD 20x20 con contorno limpio y alto contraste ---
     # 1. Flor de manzano (icon_blossom)
+    # 0. Cámara Postal (icon_camera · 20x20 · v4.1.0 Modo Postal)
+    icam = Canvas(20, 20)
+    icam.rect(3, 6, 14, 10, hex_rgba("343a44"))
+    icam.rect(4, 7, 12, 8, hex_rgba("525c6b"))
+    icam.rect(7, 4, 6, 3, hex_rgba("3e4652"))
+    icam.circle(10, 11, 3, hex_rgba("1b222b"))
+    icam.circle(10, 11, 2, hex_rgba("38b2d6"))
+    icam.p(9, 10, hex_rgba("d4f8ff"))
+    icam.rect(13, 8, 2, 1, hex_rgba("f6b94b"))
+    icam.sel_out(dark_factor=0.38, alpha_thr=210)
+    icam.save("icon_camera.png")
+
     ib = Canvas(20, 20)
     ib.line(4, 16, 15, 6, hex_rgba("6e4422"))
     ib.line(5, 16, 15, 7, hex_rgba("ad7544"))

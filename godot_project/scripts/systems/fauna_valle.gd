@@ -32,6 +32,34 @@ const ESPECIES: Array[Dictionary] = [
 	},
 ]
 
+const ESPECIES_RARAS: Array[Dictionary] = [
+	{
+		"id": "zorro",
+		"nombre": "Zorro gris patagónico",
+		"celda": Vector2i(0, 8),
+		"zona": "Alameda oeste",
+		"nota": "Se asoma curioso al atardecer entre los álamos y sigue su camino sin molestar al corral.",
+		"rara": true,
+	},
+	{
+		"id": "carpintero",
+		"nombre": "Carpintero patagónico",
+		"celda": Vector2i(11, 2),
+		"zona": "Monte frutal este",
+		"nota": "Su repiqueteo marca el pulso tranquilo de la mañana en los álamos altos.",
+		"rara": true,
+	},
+]
+
+
+static func todas_las_especies() -> Array[Dictionary]:
+	var res: Array[Dictionary] = []
+	for e in ESPECIES:
+		res.append(e)
+	for r in ESPECIES_RARAS:
+		res.append(r)
+	return res
+
 
 static func normalizar_nombre_chacra(raw: String) -> String:
 	var limpio: String = raw.replace("\n", " ").replace("\r", " ").strip_edges()
@@ -45,14 +73,14 @@ static func normalizar_nombre_chacra(raw: String) -> String:
 
 
 static func obtener_especie(especie_id: String) -> Dictionary:
-	for e in ESPECIES:
+	for e in todas_las_especies():
 		if str(e["id"]) == especie_id:
 			return e
 	return {}
 
 
 static func especie_en_celda(celda: Vector2i) -> Dictionary:
-	for e in ESPECIES:
+	for e in todas_las_especies():
 		if (e["celda"] as Vector2i) == celda:
 			return e
 	return {}
@@ -81,6 +109,14 @@ static func contar_avistados(libreta: Dictionary) -> int:
 	return n
 
 
+static func contar_avistados_raros(libreta: Dictionary) -> int:
+	var n: int = 0
+	for e in ESPECIES_RARAS:
+		if bool(libreta.get(str(e["id"]), false)):
+			n += 1
+	return n
+
+
 static func resumen_libreta(libreta: Dictionary) -> String:
 	var total: int = ESPECIES.size()
 	var n: int = contar_avistados(libreta)
@@ -90,4 +126,6 @@ static func resumen_libreta(libreta: Dictionary) -> String:
 		var ok: bool = bool(libreta.get(eid, false))
 		var pref: String = "✓" if ok else "○"
 		items.append("%s %s (%s)" % [pref, str(e["nombre"]), str(e["zona"])])
-	return "LIBRETA DE CAMPO · FAUNA SILVESTRE (%d/%d) — sin captura:\n%s" % [n, total, "  ·  ".join(items)]
+	var raros_n: int = contar_avistados_raros(libreta)
+	var raros_txt: String = " · Fauna rara: %d/%d (Zorro gris, Carpintero)" % [raros_n, ESPECIES_RARAS.size()]
+	return "LIBRETA DE CAMPO · FAUNA SILVESTRE (%d/%d)%s — sin captura:\n%s" % [n, total, raros_txt, "  ·  ".join(items)]

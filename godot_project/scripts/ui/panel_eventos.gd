@@ -7,6 +7,7 @@ extends PanelContainer
 signal comando_ejecutado()
 signal clima_cambiado(nuevo_clima: String)
 signal luz_ciclar_solicitada()
+signal ciclo_estacional_cambiado(modo: String)
 signal mision_cobrada(datos: Dictionary)
 signal cerrar_solicitado()
 
@@ -18,6 +19,7 @@ const COLOR_RESALTADO: Color = Color("f6b94b")
 var modelo
 var _btn_clima: Button
 var _btn_luz: Button
+var _btn_ciclo_est: Button
 var _lbl_acequia: Label
 var _btn_iniciar_acequia: Button
 var _btn_h_harina: Button
@@ -57,10 +59,24 @@ func _ready() -> void:
 	_btn_clima.pressed.connect(_ciclar_clima)
 	cab.add_child(_btn_clima)
 
-	_btn_luz = _boton("Luz: Mediodía", 128.0)
+	_btn_luz = _boton("Luz: Mediodía", 118.0)
 	_btn_luz.size_flags_horizontal = 0
 	_btn_luz.pressed.connect(func() -> void: luz_ciclar_solicitada.emit())
 	cab.add_child(_btn_luz)
+
+	_btn_ciclo_est = _boton("Estaciones: Manual", 164.0)
+	_btn_ciclo_est.name = "BtnCicloEstacional"
+	_btn_ciclo_est.size_flags_horizontal = 0
+	_btn_ciclo_est.tooltip_text = "Alterna cambio de estación manual o automático (cada 3 cosechas o cada 7 días)"
+	_btn_ciclo_est.pressed.connect(func() -> void:
+		if modelo == null:
+			return
+		var nuevo_m: String = modelo.ciclar_ciclo_estacional(_ahora())
+		ciclo_estacional_cambiado.emit(nuevo_m)
+		comando_ejecutado.emit()
+		refrescar(modelo)
+	)
+	cab.add_child(_btn_ciclo_est)
 
 	var btn_cerrar := _boton("Cerrar", 80.0)
 	btn_cerrar.size_flags_horizontal = 0
@@ -179,6 +195,15 @@ func refrescar(mod, nombre_luz: String = "") -> void:
 	_btn_clima.text = "Clima: %s" % str(SistemaEventos.NOMBRES_CLIMA.get(cl, cl))
 	if _btn_luz and not nombre_luz.is_empty():
 		_btn_luz.text = "Luz: %s" % nombre_luz
+	if _btn_ciclo_est:
+		var modo_ce: String = str(modelo.d.get("relatos", {}).get("ciclo_estacional", {}).get("modo", "manual"))
+		match modo_ce:
+			"cosechas":
+				_btn_ciclo_est.text = IdiomaValle.t("CICLO_EST_COSECHAS", "Estaciones: Auto (c/3 cosechas)")
+			"dias":
+				_btn_ciclo_est.text = IdiomaValle.t("CICLO_EST_DIAS", "Estaciones: Auto (c/7 días)")
+			_:
+				_btn_ciclo_est.text = IdiomaValle.t("CICLO_EST_MANUAL", "Estaciones: Manual")
 
 	var ac_act: bool = bool(ev["acequia_activa"])
 	var hitos: Dictionary = ev["acequia_hitos"]

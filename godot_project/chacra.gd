@@ -485,6 +485,7 @@ func avanzar(t: int) -> void:
 		d["recarga"] = 0 if int(d["agua"]) >= max_agua else int(d["recarga"]) + seg_recarga * n
 
 	d["ultimo"] = t
+	_verificar_ciclo_estacional_por_tiempo(t)
 	_sincronizar_hacia_espejos()
 
 
@@ -610,6 +611,7 @@ func _finalizar_parcela(idx: int, t_fin: int) -> void:
 	d["inv"][cultivo_id] = int(d["inv"][cultivo_id]) + salida
 	var est_c: Dictionary = d["relatos"]["estadisticas"]
 	est_c["cosechas_totales"] = int(est_c.get("cosechas_totales", 0)) + salida
+	_verificar_ciclo_estacional_por_cosecha(t_fin)
 	var datos_cultivo: Dictionary = catalogo.obtener("crops", cultivo_id)
 	var familia: String = str(datos_cultivo.get("family", ""))
 	if not familia.is_empty():
@@ -1290,7 +1292,70 @@ func cambiar_estacion(nueva: String = "") -> String:
 	var reg: Dictionary = d["regiones"]
 	var destino: String = nueva if SistemaRegiones.ESTACIONES.has(nueva) else SistemaRegiones.siguiente_estacion(str(reg["estacion"]))
 	reg["estacion"] = destino
+	var ce: Dictionary = d["relatos"].get("ciclo_estacional", {})
+	if ce is Dictionary:
+		ce["cosechas_desde_cambio"] = 0
+		ce["ultimo_cambio_ts"] = int(d["ultimo"])
 	return destino
+
+
+func configurar_ciclo_estacional(modo: String, t: int = -1) -> String:
+	_sincronizar_desde_espejos()
+	var m_ok: String = modo if modo in ["manual", "cosechas", "dias"] else "manual"
+	if not d["relatos"].has("ciclo_estacional"):
+		d["relatos"]["ciclo_estacional"] = {"modo": "manual", "cosechas_desde_cambio": 0, "ultimo_cambio_ts": 0}
+	var ce: Dictionary = d["relatos"]["ciclo_estacional"]
+	ce["modo"] = m_ok
+	ce["cosechas_desde_cambio"] = 0
+	ce["ultimo_cambio_ts"] = t if t > 0 else int(d["ultimo"])
+	return m_ok
+
+
+func ciclar_ciclo_estacional(t: int = -1) -> String:
+	var modos: Array[String] = ["manual", "cosechas", "dias"]
+	var actual: String = str(d["relatos"].get("ciclo_estacional", {}).get("modo", "manual"))
+	var idx: int = modos.find(actual)
+	var prox: String = modos[(idx + 1) % modos.size()] if idx >= 0 else "cosechas"
+	return configurar_ciclo_estacional(prox, t)
+
+
+func _verificar_ciclo_estacional_por_cosecha(t_ev: int) -> void:
+	var ce: Dictionary = d["relatos"].get("ciclo_estacional", {})
+	if str(ce.get("modo", "manual")) != "cosechas":
+		return
+	var c: int = int(ce.get("cosechas_desde_cambio", 0)) + 1
+	if c >= 3:
+		ce["cosechas_desde_cambio"] = 0
+		ce["ultimo_cambio_ts"] = t_ev
+		var reg: Dictionary = d["regiones"]
+		reg["estacion"] = SistemaRegiones.siguiente_estacion(str(reg["estacion"]))
+	else:
+		ce["cosechas_desde_cambio"] = c
+
+
+func _verificar_ciclo_estacional_por_tiempo(t_now: int) -> void:
+	var ce: Dictionary = d["relatos"].get("ciclo_estacional", {})
+	if str(ce.get("modo", "manual")) != "dias":
+		return
+	var ult: int = int(ce.get("ultimo_cambio_ts", 0))
+	if ult <= 0:
+		ce["ultimo_cambio_ts"] = t_now
+		return
+	var paso_s: int = 604800
+	if t_now - ult >= paso_s:
+		var pasos: int = int((t_now - ult) / float(paso_s))
+		var reg: Dictionary = d["regiones"]
+		for _i in range(mini(pasos, 4)):
+			reg["estacion"] = SistemaRegiones.siguiente_estacion(str(reg["estacion"]))
+		ce["ultimo_cambio_ts"] = ult + pasos * paso_s
+
+
+func registrar_postal_tomada() -> int:
+	_sincronizar_desde_espejos()
+	var st: Dictionary = d["relatos"]["estadisticas"]
+	var n: int = int(st.get("postales_tomadas", 0)) + 1
+	st["postales_tomadas"] = n
+	return n
 
 
 func habilitar_tambo(t: int) -> bool:

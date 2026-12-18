@@ -241,6 +241,46 @@
     "TAB_PLAZA": {
       "es": "Plaza y Feria",
       "en": "Plaza & Fair"
+    },
+    "HUD_POSTAL": {
+      "es": "Postal",
+      "en": "Postcard"
+    },
+    "POSTAL_LUZ": {
+      "es": "Luz",
+      "en": "Light"
+    },
+    "POSTAL_MARCO": {
+      "es": "Marco",
+      "en": "Frame"
+    },
+    "POSTAL_SIN_MARCO": {
+      "es": "Sin marco",
+      "en": "No frame"
+    },
+    "POSTAL_GUARDAR": {
+      "es": "Guardar Postal PNG",
+      "en": "Save Postcard PNG"
+    },
+    "POSTAL_SALIR": {
+      "es": "Salir (Esc)",
+      "en": "Exit (Esc)"
+    },
+    "POSTAL_SALUDO": {
+      "es": "Saludos desde %s · Río Negro",
+      "en": "Greetings from %s · Río Negro"
+    },
+    "CICLO_EST_MANUAL": {
+      "es": "Estaciones: Manual",
+      "en": "Seasons: Manual"
+    },
+    "CICLO_EST_COSECHAS": {
+      "es": "Estaciones: Auto (c/3 cosechas)",
+      "en": "Seasons: Auto (every 3 harvests)"
+    },
+    "CICLO_EST_DIAS": {
+      "es": "Estaciones: Auto (c/7 días)",
+      "en": "Seasons: Auto (every 7 days)"
     }
   }
 }
