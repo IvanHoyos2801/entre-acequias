@@ -138,9 +138,12 @@ func _ready() -> void:
 			modelo.avanzar(ahora_ini)
 			_resumen_regreso_pendiente = resumen_regreso_offline(estado_antes_carga, modelo.d, delta_aus)
 	var aj: Dictionary = AjustesUsuario.cargar()
+	IdiomaValle.inicializar(str(aj.get("idioma", "es")))
+	ControlesValle.registrar_acciones(aj.get("remapeos", {}))
 	if menu_inicio:
-		menu_inicio.sincronizar_ajustes(float(aj["escala_ui"]), bool(aj["movimiento_reducido"]), int(aj["volumen_pct"]))
+		menu_inicio.sincronizar_ajustes(float(aj["escala_ui"]), bool(aj["movimiento_reducido"]), int(aj["volumen_pct"]), str(aj.get("idioma", "es")))
 	aplicar_ajustes(float(aj["escala_ui"]), bool(aj["movimiento_reducido"]), int(aj["volumen_pct"]), false)
+	cambiar_idioma(str(aj.get("idioma", "es")), false)
 	_logros_previos = SistemaLogros.evaluar(modelo.d)["cumplidos"].duplicate(true)
 	actualizar()
 	if OS.get_environment("EA_PRUEBA") != "1":
@@ -919,6 +922,7 @@ func _construir_interfaz() -> void:
 	menu_inicio.nueva_partida_pulsado.connect(_iniciar_nueva_partida_desde_menu)
 	menu_inicio.restaurar_respaldo_pulsado.connect(_restaurar_respaldo_desde_menu)
 	menu_inicio.ajustes_cambiados.connect(aplicar_ajustes)
+	menu_inicio.idioma_cambiado.connect(func(idm: String) -> void: cambiar_idioma(idm, true))
 	interfaz.add_child(menu_inicio)
 
 	# Píldora discreta de Guía interactiva ("Primeros Pasos en La Vuelta" · v1.4.0)
@@ -1506,22 +1510,33 @@ func _restaurar_respaldo_desde_menu() -> void:
 func texto_guia_interactiva() -> String:
 	if guia_oculta:
 		return ""
-	var d: Dictionary = modelo.d
-	var inv: Dictionary = d["inv"]
-	var p0: Dictionary = d["parcelas"][0]
-	if bool(d["tutorial"]) and p0["estado"] == "libre":
-		return "Guía 1/5 · Sembrá tu primer trigo en P1 (30 s único) desde el botón o haciendo clic en (4,5)."
-	if bool(d["pedido"]) and int(inv["harina"]) < modelo.harina_pedido and int(d["molino_orden"]["fin"]) == 0:
-		if int(inv["trigo"]) >= modelo.trigo_para_harina:
-			return "Guía 2/5 · ¡Cosecha lista! Molé 4 trigos → 2 harinas en el Molino."
-		return "Guía 2/5 · Esperá la cosecha del trigo y luego molé 4 trigos → 2 harinas."
-	if bool(d["pedido"]) and (int(inv["harina"]) >= modelo.harina_pedido or int(d["molino_orden"]["fin"]) > 0):
-		return "Guía 3/5 · Entregá 2 harinas al club para cobrar +$R 24."
-	if not modelo.tiene_edificio("gallinero"):
-		return "Guía 4/5 · Construí el Gallinero ($R 70) o explorá el Mapa regional (M)."
-	if not bool(d["entregas"].get("club_huevos", false)):
-		return "Guía 5/5 · Iniciá postura de huevos, delegá en Luz o probá Eventos (E) y Bolsa D2 (B)."
-	return ""
+	return OnboardingValle.texto_guia(modelo.d)
+
+
+func cambiar_idioma(nuevo_idioma: String, guardar_disco: bool = true) -> void:
+	var loc: String = IdiomaValle.establecer_idioma(nuevo_idioma)
+	if guardar_disco:
+		AjustesUsuario.guardar(escala_ui_actual, movimiento_reducido_actual, volumen_audio_actual, AjustesUsuario.RUTA_AJUSTES, loc, ControlesValle.obtener_remapeos())
+	if menu_inicio:
+		menu_inicio.idioma_actual = loc
+		menu_inicio.aplicar_idioma()
+	if panel_taller:
+		panel_taller.aplicar_idioma()
+	var mapa_botones: Dictionary = {
+		"menu": "HUD_MENU",
+		"planificador": "HUD_PLAN",
+		"taller": "HUD_TALLER",
+		"mapa": "HUD_MAPA",
+		"eventos": "HUD_EVENTOS",
+		"conectado": "HUD_BOLSA",
+		"franja": "HUD_FRANJA",
+		"ayuda": "HUD_DIARIO",
+		"charlar_hud": "HUD_CHARLAR",
+	}
+	for k in mapa_botones.keys():
+		if botones.has(k) and botones[k] is Button:
+			(botones[k] as Button).text = IdiomaValle.t(str(mapa_botones[k]), (botones[k] as Button).text)
+	actualizar()
 
 
 func aplicar_ajustes(escala_ui: float, mov_reducido: bool, volumen_pct: int = 70, guardar_disco: bool = true) -> void:
@@ -1878,17 +1893,17 @@ func _verificar_logros_nuevos() -> void:
 	_logros_previos = actual.duplicate(true)
 
 
-func procesar_atajo_tecla(keycode: int) -> bool:
+func procesar_accion_control(accion: String) -> bool:
 	var foco := get_viewport().gui_get_focus_owner() if get_viewport() else null
 	if foco is LineEdit or foco is TextEdit:
 		return false
 	if menu_inicio and menu_inicio.visible:
-		if keycode == KEY_ESCAPE and not menu_inicio.btn_continuar.disabled:
+		if accion == "ea_cancelar" and not menu_inicio.btn_continuar.disabled:
 			ocultar_menu_inicio()
 			return true
 		return false
-	match keycode:
-		KEY_ESCAPE:
+	match accion:
+		"ea_cancelar":
 			if panel_dialogo and panel_dialogo.visible:
 				panel_dialogo.cerrar()
 			elif construyendo:
@@ -1912,49 +1927,49 @@ func procesar_atajo_tecla(keycode: int) -> bool:
 			else:
 				mostrar_menu_inicio()
 			return true
-		KEY_1:
+		"ea_parcela_1":
 			parcela_activa_idx = 0
 			actualizar()
 			return true
-		KEY_2:
+		"ea_parcela_2":
 			parcela_activa_idx = 1
 			actualizar()
 			return true
-		KEY_P:
+		"ea_plan":
 			alternar_panel_planificador(not panel_planificador.visible)
 			return true
-		KEY_Q:
+		"ea_girar_izq":
 			girar_camara_paso(-1)
 			return true
-		KEY_G:
+		"ea_girar_der":
 			girar_camara_paso(1)
 			return true
-		KEY_M:
+		"ea_mapa":
 			alternar_panel_mapa(not panel_mapa.visible)
 			return true
-		KEY_T:
+		"ea_taller":
 			alternar_panel_taller(not panel_taller.visible)
 			return true
-		KEY_E:
+		"ea_eventos":
 			alternar_panel_eventos(not panel_eventos.visible)
 			return true
-		KEY_L:
+		"ea_luz":
 			ciclar_luz_dia()
 			return true
-		KEY_B:
+		"ea_bolsa":
 			alternar_panel_conectado(not panel_conectado.visible)
 			return true
-		KEY_F:
+		"ea_franja":
 			alternar_franja_escritorio(not en_modo_franja)
 			return true
-		KEY_F1:
+		"ea_diario":
 			alternar_panel_ayuda(not panel_ayuda.visible)
 			return true
-		KEY_ENTER, KEY_KP_ENTER:
+		"ea_confirmar":
 			if panel_dialogo and panel_dialogo.visible:
 				panel_dialogo.avanzar_o_cerrar()
 				return true
-		KEY_SPACE:
+		"ea_centrar":
 			if panel_dialogo and panel_dialogo.visible:
 				panel_dialogo.avanzar_o_cerrar()
 				return true
@@ -1964,9 +1979,23 @@ func procesar_atajo_tecla(keycode: int) -> bool:
 	return false
 
 
+func procesar_atajo_tecla(keycode: int) -> bool:
+	var accion: String = ControlesValle.accion_para_tecla(keycode)
+	if not accion.is_empty():
+		return procesar_accion_control(accion)
+	return false
+
+
 func _unhandled_key_input(event: InputEvent) -> void:
 	if event is InputEventKey and event.pressed and not event.echo:
 		if procesar_atajo_tecla(event.keycode):
+			get_viewport().set_input_as_handled()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if event is InputEventJoypadButton and event.pressed:
+		var accion_j: String = ControlesValle.accion_para_evento_joypad(event)
+		if not accion_j.is_empty() and procesar_accion_control(accion_j):
 			get_viewport().set_input_as_handled()
 
 

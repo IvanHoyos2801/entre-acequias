@@ -681,6 +681,14 @@ static func contar_visitas_pendientes(d: Dictionary) -> int:
 	return n
 
 
+static func cargar_datos_comerciales() -> Dictionary:
+	var ruta: String = "res://data/comercial_v4.json"
+	if not FileAccess.file_exists(ruta):
+		return {}
+	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ruta))
+	return parsed if parsed is Dictionary else {}
+
+
 static func es_decoracion(item_id: String) -> bool:
 	return DECORACIONES_CATALOGO.has(item_id)
 

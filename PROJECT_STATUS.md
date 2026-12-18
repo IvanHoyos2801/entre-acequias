@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 3.6.0 (Edición Paisaje Sonoro Ambiental Estéreo · Ronroco Argentino, Felt Piano, Cello Mid/Side, Suites de 36 s con Espacio Negativo, Grillos Nocturnos, Low-Pass Adaptativo y Ducking · 21 WAV Estéreo · 124 Sprites PNG · Guardado v15 · Servidor D2 Público · 46 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 4.0.0 (Edición Estándar Comercial · Bloques P0 + P1: Batching GPU -84% Draw Calls, UI Sin Desbordes 100%-150%, Balance Visitas/Aceite, Compresión OGG Vorbis + WebP -83%, Hardening Servidor D2 v1.2.0 con WAL/Rate-Limit/TTL/GDPR, Localización ES-AR/EN en `TranslationServer`, Soporte Gamepad/Steam Deck + Remapeo `InputMap`, `OnboardingValle` y Datos Comerciales Unificados · 48 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

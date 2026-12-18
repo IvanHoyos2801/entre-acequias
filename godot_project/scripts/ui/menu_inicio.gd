@@ -9,6 +9,7 @@ signal continuar_pulsado()
 signal nueva_partida_pulsado()
 signal restaurar_respaldo_pulsado()
 signal ajustes_cambiados(escala_ui: float, movimiento_reducido: bool, volumen_pct: int)
+signal idioma_cambiado(nuevo_idioma: String)
 
 const COLOR_CARBON: Color = Color("242426")
 const COLOR_CREMA: Color = Color("fff1d2")
@@ -20,6 +21,7 @@ var hay_respaldo: bool = false
 var escala_ui: float = 1.0
 var movimiento_reducido: bool = false
 var volumen_pct: int = 70
+var idioma_actual: String = "es"
 var _confirmando_nueva: bool = false
 var _confirmando_restaurar: bool = false
 var modo_chacra_viva: bool = true
@@ -32,10 +34,13 @@ var btn_continuar: Button
 var btn_nueva: Button
 var btn_ajustes: Button
 var panel_ajustes: PanelContainer
+var tit_ajustes: Label
 var btn_escala: Button
 var btn_mov: Button
 var btn_vol: Button
+var btn_idioma: Button
 var btn_restaurar: Button
+var lbl_gamepad: Label
 var lbl_aviso: Label
 
 
@@ -171,53 +176,77 @@ func _ready() -> void:
 	lbl_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_aviso.add_theme_font_size_override("font_size", 13)
 	lbl_aviso.add_theme_color_override("font_color", COLOR_RESALTADO)
-	lbl_aviso.text = "La Vuelta · Río Negro · Edición 3.0.1 Vida en la Chacra"
+	lbl_aviso.text = IdiomaValle.t("APP_SUBTITULO", "La Vuelta · Río Negro · Edición 4.0 Estándar Comercial")
 	vbox.add_child(lbl_aviso)
 
 	# Subpanel de Ajustes accesible antes de entrar a la chacra
 	panel_ajustes = PanelContainer.new()
 	panel_ajustes.name = "PanelAjustes"
 	panel_ajustes.anchor_left = 0.5
-	panel_ajustes.anchor_top = 0.56
+	panel_ajustes.anchor_top = 0.44
 	panel_ajustes.anchor_right = 0.5
 	panel_ajustes.anchor_bottom = 0.96
 	panel_ajustes.offset_left = 224.0
-	panel_ajustes.offset_right = 524.0
+	panel_ajustes.offset_right = 540.0
 	panel_ajustes.visible = false
 	panel_ajustes.add_theme_stylebox_override("panel", _estilo(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.96), COLOR_RESALTADO, 12))
 	add_child(panel_ajustes)
 
 	var v_aj := VBoxContainer.new()
-	v_aj.add_theme_constant_override("separation", 8)
+	v_aj.add_theme_constant_override("separation", 6)
 	panel_ajustes.add_child(v_aj)
 
-	var tit_aj := Label.new()
-	tit_aj.text = "AJUSTES Y ACCESIBILIDAD"
-	tit_aj.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tit_aj.add_theme_font_size_override("font_size", 14)
-	tit_aj.add_theme_color_override("font_color", COLOR_RESALTADO)
-	v_aj.add_child(tit_aj)
+	tit_ajustes = Label.new()
+	tit_ajustes.text = IdiomaValle.t("MENU_AJUSTES_TIT", "AJUSTES Y ACCESIBILIDAD")
+	tit_ajustes.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tit_ajustes.add_theme_font_size_override("font_size", 14)
+	tit_ajustes.add_theme_color_override("font_color", COLOR_RESALTADO)
+	v_aj.add_child(tit_ajustes)
 
 	btn_escala = _boton("Escala de texto: 100%")
 	btn_escala.name = "BtnEscalaUI"
+	btn_escala.custom_minimum_size = Vector2(260.0, 36.0)
+	btn_escala.add_theme_font_size_override("font_size", 15)
 	btn_escala.pressed.connect(_ciclar_escala)
 	v_aj.add_child(btn_escala)
 
 	btn_mov = _boton("Movimiento reducido: No")
 	btn_mov.name = "BtnMovimientoReducido"
+	btn_mov.custom_minimum_size = Vector2(260.0, 36.0)
+	btn_mov.add_theme_font_size_override("font_size", 15)
 	btn_mov.pressed.connect(_alternar_movimiento)
 	v_aj.add_child(btn_mov)
 
 	btn_vol = _boton("Audio: 70%")
 	btn_vol.name = "BtnVolumen"
+	btn_vol.custom_minimum_size = Vector2(260.0, 36.0)
+	btn_vol.add_theme_font_size_override("font_size", 15)
 	btn_vol.pressed.connect(_ciclar_volumen)
 	v_aj.add_child(btn_vol)
 
-	btn_restaurar = _boton("Restaurar respaldo (.bak)")
+	btn_idioma = _boton(IdiomaValle.t("MENU_IDIOMA", "Idioma: Español (AR)"))
+	btn_idioma.name = "BtnIdioma"
+	btn_idioma.custom_minimum_size = Vector2(260.0, 36.0)
+	btn_idioma.add_theme_font_size_override("font_size", 15)
+	btn_idioma.pressed.connect(_alternar_idioma)
+	v_aj.add_child(btn_idioma)
+
+	btn_restaurar = _boton(IdiomaValle.t("MENU_RESTAURAR", "Restaurar respaldo (.bak)"))
 	btn_restaurar.name = "BtnRestaurarBak"
+	btn_restaurar.custom_minimum_size = Vector2(260.0, 36.0)
+	btn_restaurar.add_theme_font_size_override("font_size", 15)
 	btn_restaurar.disabled = true
 	btn_restaurar.pressed.connect(_al_pulsar_restaurar)
 	v_aj.add_child(btn_restaurar)
+
+	lbl_gamepad = Label.new()
+	lbl_gamepad.name = "LblGamepadHint"
+	lbl_gamepad.text = IdiomaValle.t("MENU_GAMEPAD_HINT", "Teclado/Mouse y Gamepad (Steam Deck) activos · Stick izq: cámara · LB/RB: girar")
+	lbl_gamepad.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_gamepad.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lbl_gamepad.add_theme_font_size_override("font_size", 11)
+	lbl_gamepad.add_theme_color_override("font_color", Color("bfe8ff"))
+	v_aj.add_child(lbl_gamepad)
 
 
 func alternar_vista_menu() -> bool:
@@ -233,16 +262,46 @@ func alternar_vista_menu() -> bool:
 	return modo_chacra_viva
 
 
-func sincronizar_ajustes(escala: float, mov: bool, vol: int) -> void:
+func sincronizar_ajustes(escala: float, mov: bool, vol: int, idioma: String = "") -> void:
 	escala_ui = clampf(escala, 1.0, 1.5)
 	movimiento_reducido = mov
 	volumen_pct = clampi(vol, 0, 100)
+	if not idioma.is_empty():
+		idioma_actual = "en" if idioma.to_lower().begins_with("en") else "es"
+	aplicar_idioma()
+
+
+func aplicar_idioma() -> void:
+	if btn_continuar:
+		btn_continuar.text = IdiomaValle.t("MENU_CONTINUAR", "Continuar")
+	if btn_nueva and not _confirmando_nueva:
+		btn_nueva.text = IdiomaValle.t("MENU_NUEVA", "Nueva partida")
+	if btn_ajustes:
+		btn_ajustes.text = IdiomaValle.t("MENU_AJUSTES", "Ajustes")
+	if tit_ajustes:
+		tit_ajustes.text = IdiomaValle.t("MENU_AJUSTES_TIT", "AJUSTES Y ACCESIBILIDAD")
 	if btn_escala:
-		btn_escala.text = "Escala de texto: %d%%" % int(round(escala_ui * 100.0))
+		btn_escala.text = IdiomaValle.t("MENU_ESCALA", "Escala de texto: %d%%") % int(round(escala_ui * 100.0))
 	if btn_mov:
-		btn_mov.text = "Movimiento reducido: %s" % ("Sí" if movimiento_reducido else "No")
+		btn_mov.text = IdiomaValle.t("MENU_MOV_SI", "Movimiento reducido: Sí") if movimiento_reducido else IdiomaValle.t("MENU_MOV_NO", "Movimiento reducido: No")
 	if btn_vol:
-		btn_vol.text = "Audio: Silencio" if volumen_pct == 0 else "Audio: %d%%" % volumen_pct
+		btn_vol.text = IdiomaValle.t("MENU_AUDIO_SILENCIO", "Audio: Silencio") if volumen_pct == 0 else (IdiomaValle.t("MENU_AUDIO", "Audio: %d%%") % volumen_pct)
+	if btn_idioma:
+		btn_idioma.text = IdiomaValle.t("MENU_IDIOMA", "Idioma: Español (AR)")
+	if btn_restaurar and not _confirmando_restaurar:
+		btn_restaurar.text = IdiomaValle.t("MENU_RESTAURAR", "Restaurar respaldo (.bak)")
+	if btn_vista_menu:
+		btn_vista_menu.text = IdiomaValle.t("MENU_VER_PORTADA", "Ver portada ilustrada") if modo_chacra_viva else IdiomaValle.t("MENU_VER_CHACRA", "Ver chacra viva")
+	if lbl_gamepad:
+		lbl_gamepad.text = IdiomaValle.t("MENU_GAMEPAD_HINT", "Teclado/Mouse y Gamepad (Steam Deck) activos · Stick izq: cámara · LB/RB: girar")
+	if lbl_aviso and not _confirmando_nueva and not _confirmando_restaurar:
+		lbl_aviso.text = IdiomaValle.t("APP_SUBTITULO", "La Vuelta · Río Negro · Edición 4.0 Estándar Comercial")
+
+
+func _alternar_idioma() -> void:
+	idioma_actual = IdiomaValle.alternar_idioma()
+	aplicar_idioma()
+	idioma_cambiado.emit(idioma_actual)
 
 
 func configurar_estado(existe_partida: bool, existe_respaldo: bool = false) -> void:
@@ -291,13 +350,13 @@ func _ciclar_escala() -> void:
 		escala_ui = 1.5
 	else:
 		escala_ui = 1.0
-	btn_escala.text = "Escala de texto: %d%%" % int(round(escala_ui * 100.0))
+	btn_escala.text = IdiomaValle.t("MENU_ESCALA", "Escala de texto: %d%%") % int(round(escala_ui * 100.0))
 	ajustes_cambiados.emit(escala_ui, movimiento_reducido, volumen_pct)
 
 
 func _alternar_movimiento() -> void:
 	movimiento_reducido = not movimiento_reducido
-	btn_mov.text = "Movimiento reducido: %s" % ("Sí" if movimiento_reducido else "No")
+	btn_mov.text = IdiomaValle.t("MENU_MOV_SI", "Movimiento reducido: Sí") if movimiento_reducido else IdiomaValle.t("MENU_MOV_NO", "Movimiento reducido: No")
 	ajustes_cambiados.emit(escala_ui, movimiento_reducido, volumen_pct)
 
 
@@ -308,7 +367,7 @@ func _ciclar_volumen() -> void:
 		volumen_pct = 0
 	else:
 		volumen_pct = 70
-	btn_vol.text = "Audio: Silencio" if volumen_pct == 0 else "Audio: %d%%" % volumen_pct
+	btn_vol.text = IdiomaValle.t("MENU_AUDIO_SILENCIO", "Audio: Silencio") if volumen_pct == 0 else (IdiomaValle.t("MENU_AUDIO", "Audio: %d%%") % volumen_pct)
 	ajustes_cambiados.emit(escala_ui, movimiento_reducido, volumen_pct)
 
 

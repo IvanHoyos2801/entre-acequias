@@ -112,17 +112,21 @@ func _process(delta: float) -> void:
 		return
 
 	var dir := Vector2.ZERO
-	if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
-		dir.x -= 1.0
-	if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
-		dir.x += 1.0
-	if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
-		dir.y -= 1.0
-	if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
-		dir.y += 1.0
+	if InputMap.has_action("ea_cam_izq") and InputMap.has_action("ea_cam_der") and InputMap.has_action("ea_cam_arriba") and InputMap.has_action("ea_cam_abajo"):
+		dir = Input.get_vector("ea_cam_izq", "ea_cam_der", "ea_cam_arriba", "ea_cam_abajo")
+	else:
+		if Input.is_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT):
+			dir.x -= 1.0
+		if Input.is_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT):
+			dir.x += 1.0
+		if Input.is_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP):
+			dir.y -= 1.0
+		if Input.is_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN):
+			dir.y += 1.0
 
-	if dir != Vector2.ZERO:
-		desplazar(dir.normalized() * (VELOCIDAD_PAN / float(zoom_entero)) * delta)
+	if dir.length_squared() > 0.01:
+		var v_norm: Vector2 = dir.normalized() if dir.length() > 1.0 else dir
+		desplazar(v_norm * (VELOCIDAD_PAN / float(zoom_entero)) * delta)
 	elif siguiendo != null:
 		position = _acotar_posicion(siguiendo.global_position)
 
@@ -141,3 +145,7 @@ func _unhandled_input(event: InputEvent) -> void:
 				aplicar_zoom_en_pantalla(zoom_entero - 1, event.position)
 	elif event is InputEventMouseMotion and arrastrando:
 		desplazar(-event.relative / float(zoom_entero))
+	elif event.is_action_pressed("ea_zoom_in"):
+		acercar_en_centro()
+	elif event.is_action_pressed("ea_zoom_out"):
+		alejar_en_centro()

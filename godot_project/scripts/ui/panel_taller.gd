@@ -77,6 +77,18 @@ func _ready() -> void:
 	_lbl_feedback.add_theme_font_size_override("font_size", 13)
 	_lbl_feedback.add_theme_color_override("font_color", Color("d7e8c5"))
 	raiz.add_child(_lbl_feedback)
+	aplicar_idioma()
+
+
+func aplicar_idioma() -> void:
+	if _tabs == null:
+		return
+	var claves: Array[String] = [
+		"TAB_MEJORAS", "TAB_PEDIDOS", "TAB_EQUIPO", "TAB_AGRO",
+		"TAB_CRIA", "TAB_MAQ", "TAB_INV", "TAB_PLAZA",
+	]
+	for i in range(mini(claves.size(), _tabs.get_tab_count())):
+		_tabs.set_tab_title(i, IdiomaValle.t(claves[i], _tabs.get_tab_title(i)))
 
 
 func _construir_tab_mejoras(tabs: TabContainer) -> void:

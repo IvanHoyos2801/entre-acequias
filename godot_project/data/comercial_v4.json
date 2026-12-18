@@ -1,0 +1,48 @@
+{
+  "version": 1,
+  "edicion": "4.0.0",
+  "estaciones_expansion": [
+    {
+      "id": "dulceria",
+      "nombre": "Dulcería Artesanal del Valle",
+      "costo": 110,
+      "ancho": 2,
+      "alto": 2,
+      "recetas": [
+        {"id": "dulce_anco", "producto": "dulce_anco", "precio": 22, "segundos": 900, "salida": 2, "insumos": {"anco": 2, "agua": 1}},
+        {"id": "galleta_valle", "producto": "galleta_valle", "precio": 16, "segundos": 720, "salida": 3, "insumos": {"harina": 1, "aceite": 1}}
+      ]
+    },
+    {
+      "id": "bodega",
+      "nombre": "Bodega y Secadero Regional",
+      "costo": 140,
+      "ancho": 2,
+      "alto": 2,
+      "recetas": [
+        {"id": "vino_malbec", "producto": "vino_malbec", "precio": 34, "segundos": 1080, "salida": 2, "bono_region": "cuyo", "insumos": {"arveja": 2, "anco": 2, "agua": 1}},
+        {"id": "yerba_mate", "producto": "yerba_mate", "precio": 28, "segundos": 900, "salida": 2, "bono_region": "litoral", "insumos": {"trigo": 3, "girasol": 1, "agua": 1}}
+      ]
+    }
+  ],
+  "adornos_plaza": [
+    {"id": "decor_lamp", "nombre": "Farol criollo", "costo": 18, "belleza": 2},
+    {"id": "decor_bench", "nombre": "Banco de plaza", "costo": 15, "belleza": 2},
+    {"id": "decor_pergola", "nombre": "Pérgola con parra", "costo": 28, "belleza": 3},
+    {"id": "decor_fountain", "nombre": "Fuente de piedra", "costo": 35, "belleza": 4},
+    {"id": "decor_willow", "nombre": "Sauce llorón", "costo": 32, "belleza": 4},
+    {"id": "decor_flowerbox", "nombre": "Cantero floral", "costo": 12, "belleza": 2}
+  ],
+  "feria_puestos": [
+    {"id": "feria_merienda", "premio": 32, "inputs": {"pan": 2, "huevo": 2}},
+    {"id": "feria_dulces", "premio": 50, "inputs": {"dulce_anco": 1, "galleta_valle": 1}},
+    {"id": "feria_regional", "premio": 84, "inputs": {"vino_malbec": 1, "yerba_mate": 1}}
+  ],
+  "visitas_requisitos": {
+    "visita_mateada_luz": "inicio",
+    "visita_vivero_malena": "primer_pedido_o_40_pesos",
+    "visita_feria_ramiro": "primer_edificio_extra",
+    "visita_flete_nadia": "region_o_2_edificios_o_120_pesos",
+    "visita_brindis_regional": "region_o_dulceria_o_bodega"
+  }
+}

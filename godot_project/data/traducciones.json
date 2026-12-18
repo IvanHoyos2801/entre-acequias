@@ -1,0 +1,246 @@
+{
+  "version": 1,
+  "locales": ["es", "en"],
+  "strings": {
+    "APP_TITULO": {
+      "es": "ENTRE ACEQUIAS",
+      "en": "ENTRE ACEQUIAS"
+    },
+    "APP_SUBTITULO": {
+      "es": "La Vuelta · Río Negro · Edición 4.0 Estándar Comercial",
+      "en": "La Vuelta · Río Negro, Argentina · v4.0 Commercial Edition"
+    },
+    "MENU_CONTINUAR": {
+      "es": "Continuar",
+      "en": "Continue"
+    },
+    "MENU_NUEVA": {
+      "es": "Nueva partida",
+      "en": "New Game"
+    },
+    "MENU_CONFIRMAR_NUEVA": {
+      "es": "Confirmar nueva partida",
+      "en": "Confirm New Game"
+    },
+    "MENU_AJUSTES": {
+      "es": "Ajustes",
+      "en": "Settings"
+    },
+    "MENU_AJUSTES_TIT": {
+      "es": "AJUSTES Y ACCESIBILIDAD",
+      "en": "SETTINGS & ACCESSIBILITY"
+    },
+    "MENU_ESCALA": {
+      "es": "Escala de texto: %d%%",
+      "en": "Text scale: %d%%"
+    },
+    "MENU_MOV_SI": {
+      "es": "Movimiento reducido: Sí",
+      "en": "Reduced motion: On"
+    },
+    "MENU_MOV_NO": {
+      "es": "Movimiento reducido: No",
+      "en": "Reduced motion: Off"
+    },
+    "MENU_AUDIO": {
+      "es": "Audio: %d%%",
+      "en": "Audio: %d%%"
+    },
+    "MENU_AUDIO_SILENCIO": {
+      "es": "Audio: Silencio",
+      "en": "Audio: Muted"
+    },
+    "MENU_IDIOMA": {
+      "es": "Idioma: Español (AR)",
+      "en": "Language: English"
+    },
+    "MENU_RESTAURAR": {
+      "es": "Restaurar respaldo (.bak)",
+      "en": "Restore backup (.bak)"
+    },
+    "MENU_VER_PORTADA": {
+      "es": "Ver portada ilustrada",
+      "en": "View illustrated cover"
+    },
+    "MENU_VER_CHACRA": {
+      "es": "Ver chacra viva",
+      "en": "View live farm"
+    },
+    "MENU_GAMEPAD_HINT": {
+      "es": "Teclado/Mouse y Gamepad (Steam Deck) activos · Stick izq: cámara · LB/RB: girar",
+      "en": "Keyboard/Mouse & Gamepad (Steam Deck) ready · Left stick: pan · LB/RB: rotate"
+    },
+    "HUD_MAPA": {
+      "es": "Mapa",
+      "en": "Map"
+    },
+    "HUD_TALLER": {
+      "es": "Taller",
+      "en": "Workshop"
+    },
+    "HUD_EVENTOS": {
+      "es": "Eventos",
+      "en": "Events"
+    },
+    "HUD_PLAN": {
+      "es": "Plan",
+      "en": "Plan"
+    },
+    "HUD_DIARIO": {
+      "es": "Diario",
+      "en": "Journal"
+    },
+    "HUD_BOLSA": {
+      "es": "Bolsa D2",
+      "en": "Market D2"
+    },
+    "HUD_FRANJA": {
+      "es": "Franja",
+      "en": "Dock Bar"
+    },
+    "HUD_MENU": {
+      "es": "Menú",
+      "en": "Menu"
+    },
+    "HUD_LUZ": {
+      "es": "Luz día",
+      "en": "Daylight"
+    },
+    "HUD_CHARLAR": {
+      "es": "Charlar",
+      "en": "Chat"
+    },
+    "HUD_COMPRAR_SEM": {
+      "es": "Comprar semilla",
+      "en": "Buy seed"
+    },
+    "HUD_SEMBRAR": {
+      "es": "Sembrar",
+      "en": "Sow"
+    },
+    "HUD_MOLER": {
+      "es": "Moler",
+      "en": "Mill"
+    },
+    "HUD_VENDER": {
+      "es": "Vender",
+      "en": "Sell"
+    },
+    "HUD_ENTREGAR": {
+      "es": "Entregar Club",
+      "en": "Deliver Club"
+    },
+    "HUD_CERRAR": {
+      "es": "Cerrar",
+      "en": "Close"
+    },
+    "EST_PRIMAVERA": {
+      "es": "Primavera",
+      "en": "Spring"
+    },
+    "EST_VERANO": {
+      "es": "Verano",
+      "en": "Summer"
+    },
+    "EST_OTONO": {
+      "es": "Otoño",
+      "en": "Autumn"
+    },
+    "EST_INVIERNO": {
+      "es": "Invierno",
+      "en": "Winter"
+    },
+    "CLIMA_DESPEJADO": {
+      "es": "Despejado",
+      "en": "Clear"
+    },
+    "CLIMA_BRISA": {
+      "es": "Brisa del valle",
+      "en": "Valley breeze"
+    },
+    "CLIMA_LLUVIA": {
+      "es": "Lluvia mansa",
+      "en": "Gentle rain"
+    },
+    "CLIMA_HELADA": {
+      "es": "Helada patagónica",
+      "en": "Patagonian frost"
+    },
+    "FRANJA_MANANA": {
+      "es": "Mañana",
+      "en": "Morning"
+    },
+    "FRANJA_MEDIODIA": {
+      "es": "Mediodía",
+      "en": "Midday"
+    },
+    "FRANJA_ATARDECER": {
+      "es": "Atardecer",
+      "en": "Sunset"
+    },
+    "FRANJA_NOCHE": {
+      "es": "Noche",
+      "en": "Night"
+    },
+    "GUIA_PASO_1": {
+      "es": "Guía 1/5 · Sembrá tu primer trigo en Parcela 1 (cosecha rápida de 30 s).",
+      "en": "Guide 1/5 · Sow your first wheat in Plot 1 (fast 30s tutorial harvest)."
+    },
+    "GUIA_PASO_2": {
+      "es": "Guía 2/5 · Muele 4 trigos en el Molino compartido para obtener 2 harinas.",
+      "en": "Guide 2/5 · Mill 4 wheat at the shared Mill to produce 2 flour."
+    },
+    "GUIA_PASO_3": {
+      "es": "Guía 3/5 · Entregá las 2 harinas al Club de Productores (+$R 24) y conocé al vecindario.",
+      "en": "Guide 3/5 · Deliver 2 flour to the Producers Club (+$R 24) and meet the neighbors."
+    },
+    "GUIA_PASO_4": {
+      "es": "Guía 4/5 · Construí el Gallinero ($R 70) desde Taller (T) o explorá el Mapa regional (M).",
+      "en": "Guide 4/5 · Build the Chicken Coop ($R 70) in Workshop (T) or explore the Regional Map (M)."
+    },
+    "GUIA_PASO_5": {
+      "es": "Guía 5/5 · Iniciá postura de huevos, delegá en Luz o probá Eventos (E) y Bolsa D2 (B).",
+      "en": "Guide 5/5 · Start egg laying, delegate to Luz, or explore Events (E) and Market D2 (B)."
+    },
+    "D2_ELIMINAR_CUENTA": {
+      "es": "Eliminar cuenta D2",
+      "en": "Delete D2 Account"
+    },
+    "D2_PRIVACIDAD": {
+      "es": "Privacidad D2: economía conectada aislada; solo se guarda tu usuario y saldo D2. Podés eliminar tu cuenta en cualquier momento.",
+      "en": "D2 Privacy: isolated online economy; only your handle and D2 balance are stored. You may delete your account anytime."
+    },
+    "TAB_MEJORAS": {
+      "es": "Horno y Mejoras",
+      "en": "Oven & Upgrades"
+    },
+    "TAB_PEDIDOS": {
+      "es": "Pedidos 6h",
+      "en": "6h Orders"
+    },
+    "TAB_EQUIPO": {
+      "es": "Equipo",
+      "en": "Team"
+    },
+    "TAB_AGRO": {
+      "es": "Agroecología",
+      "en": "Agroecology"
+    },
+    "TAB_CRIA": {
+      "es": "Cría Avícola",
+      "en": "Poultry"
+    },
+    "TAB_MAQ": {
+      "es": "Maquinaria",
+      "en": "Machinery"
+    },
+    "TAB_INV": {
+      "es": "Investigación y Auto",
+      "en": "Research & Auto"
+    },
+    "TAB_PLAZA": {
+      "es": "Plaza y Feria",
+      "en": "Plaza & Fair"
+    }
+  }
+}

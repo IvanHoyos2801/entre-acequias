@@ -1,12 +1,12 @@
-# Próximos pasos tras v3.6.0 (Edición Paisaje Sonoro Ambiental Estéreo)
+# Próximos pasos tras v4.0.0 (Edición Estándar Comercial · Bloques P0 + P1)
 
-**Entre Acequias v3.6.0** queda 100% verificado, empaquetado y publicado con **46 suites Godot** (`AMBIENT_ESTEREO_V36 OK`), **21 archivos WAV estéreo 32 kHz** (5 suites ambientales argentinas de `36.0 s` con ronroco estilo Santaolalla, felt piano, cello Mid/Side, bandoneón aéreo, quena espaciada y reverb larga; 3 paisajes sonoros con micro-geografía — Día con chingolo/hornero/acequia/álamos, Noche con grillos patagónicos, y Lluvia sobre chapa/agua; y 13 SFX cozy), **`AudioEffectLowPassFilter` adaptativo por hora/clima**, **ducking automático en diálogos**, **124 sprites PNG** y **Guardado v15**.
+**Entre Acequias v4.0.0** cumple los estándares técnicos y comerciales centrales de los bloques **P0 y P1** con **48 suites Godot en verde** (`P0_COMERCIAL_V37 OK` + `P1_COMERCIAL_V40 OK`), **0 hallazgos geométricos UI en `100%`, `125%` y `150%`**, **`-84%` draw calls en GPU**, **`-83%` peso de assets** (OGG Vorbis + WebP), **localización ES-AR / EN en vivo (`TranslationServer`)**, **soporte Gamepad / Steam Deck + remapeo `InputMap`**, **hardening de Servidor D2 `v1.2.0`** (WAL, Rate Limit `429`, TTL 7 días, GDPR `eliminar_cuenta`, CORS multi-origen) y **builds actualizados Windows + Web (itch.io / GitHub Pages)**.
 
-Acciones sugeridas para continuar:
+Acciones sugeridas para la etapa **P2 (Diferenciadores y Lanzamiento Comercial)**:
 
-1. **Escuchar `v3.6.0` con auriculares**:
-   - Probar el ciclo de luz (`L`): **Mediodía** (brillante, acequia a la derecha, álamos y chingolo a la izquierda) → **Atardecer** (calidez `7.6 kHz`) → **Noche** (filtro íntimo `2.8 kHz` + coro estéreo de grillos patagónicos!), activar **Lluvia mansa** en Eventos (`E`) y abrir un diálogo (`Visita ★`) para sentir el ducking suave.
-2. **Subir `v3.6.0` a itch.io**:
-   - Subir `builds/EntreAcequias-v3.6.0-Web-itchio.zip` + las capturas de `docs/media/` usando [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md).
-3. **Prueba abierta Hito 6**:
-   - Invitar a 5 testers usando [docs/KIT_TESTERS_HITO6.md](docs/KIT_TESTERS_HITO6.md).
+1. **Integración Steamworks (`GodotSteam`) y página de Steam**:
+   - Mapear los 10 Logros del Valle a Steam Achievements, activar Steam Cloud para `la_chacra_v2.dat` y preparar demo jugable para Steam Next Fest.
+2. **Base persistente en la nube para Servidor D2**:
+   - Al pasar de pruebas gratuitas a lanzamiento público con muchos jugadores, activar el volumen `disk` de `render.yaml` (`/var/data/servidor_d2.sqlite`) o migrar a PostgreSQL gestionado.
+3. **Diferenciadores indie P2**:
+   - Ciclo de estaciones automático opcional, **Modo Postal / Foto** exportando postales PNG de la chacra y vecinos visitando físicamente la galería durante las Visitas del Vecindario.

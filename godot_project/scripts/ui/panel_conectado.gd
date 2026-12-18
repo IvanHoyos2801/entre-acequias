@@ -186,6 +186,18 @@ func _ready() -> void:
 	)
 	_fila_auth.add_child(btn_login)
 
+	var btn_del := _boton("Eliminar cuenta", 122.0)
+	btn_del.name = "BtnEliminarCuentaD2"
+	btn_del.tooltip_text = IdiomaValle.t("D2_PRIVACIDAD", "Privacidad D2: podés eliminar tu cuenta D2 en cualquier momento.")
+	btn_del.size_flags_horizontal = 0
+	btn_del.pressed.connect(func() -> void:
+		if token_remoto in ["tok_vuelta", "tok_sauzal", "tok_espiga", ""]:
+			_lbl_log.text = "Las cuentas demo no se eliminan. Ingresá con tu cuenta propia para eliminarla."
+		else:
+			_enviar_http(token_remoto, "eliminar_cuenta", {})
+	)
+	_fila_auth.add_child(btn_del)
+
 	var tabs := TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	raiz.add_child(tabs)
