@@ -5,7 +5,7 @@ extends RefCounted
 ## Migra automáticamente desde Semilla v1 (semilla_v1.dat) y versiones v2..v10 conservando originales.
 ## Contrato: specifications/save_system.md
 
-const VERSION_ACTUAL: int = 12
+const VERSION_ACTUAL: int = 13
 const RUTA_V1: String = "user://semilla_v1.dat"
 const RUTA_ACTUAL: String = "user://la_chacra_v2.dat"
 const RUTA_RESPALDO: String = "user://la_chacra_v2.bak"
@@ -30,7 +30,7 @@ const PRODUCTOS_INVENTARIO: Array[String] = [
 	"sem_trigo", "sem_arveja", "sem_girasol", "sem_anco",
 	"trigo", "arveja", "girasol", "anco",
 	"harina", "aceite", "huevo", "pan", "pera", "fardo", "leche",
-	"dulce_anco", "galleta_valle",
+	"dulce_anco", "galleta_valle", "vino_malbec", "yerba_mate",
 ]
 const ESTADOS_PARCELA: Array[String] = ["libre", "esperando_agua", "activa"]
 const ESTADOS_LUZ: Array[String] = ["libre", "vigilando", "esperando_molino"]

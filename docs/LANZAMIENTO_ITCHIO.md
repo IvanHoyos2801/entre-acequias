@@ -1,4 +1,4 @@
-# Kit de publicación en itch.io — Entre Acequias (v3.1.0)
+# Kit de publicación en itch.io — Entre Acequias (v3.2.0)
 
 Todo lo que necesitás para subir **Entre Acequias** a [itch.io](https://itch.io) en menos de 10 minutos, con juego directo en el navegador (HTML5) y descargas de escritorio.
 
@@ -23,7 +23,7 @@ Todo lo que necesitás para subir **Entre Acequias** a [itch.io](https://itch.io
 ## 2. Archivos a subir (Uploads)
 
 1. **Web HTML5 (jugable en navegador):**
-   - Subí `builds/EntreAcequias-v3.1.0-Web-itchio.zip` *(generado con `python3 tools/empaquetar_itchio.py --version 3.1.0`)*.
+   - Subí `builds/EntreAcequias-v3.2.0-Web-itchio.zip` *(generado con `python3 tools/empaquetar_itchio.py --version 3.2.0`)*.
    - Marcá: **✔ This file will be played in the browser**.
    - **Viewport dimensions:** `1280` × `720`.
    - **Frame options:** marcá ✔ *Fullscreen button* y ✔ *Click to start* (desbloquea el audio criollo automáticamente en Chrome/Edge/Safari).
@@ -34,7 +34,7 @@ Todo lo que necesitás para subir **Entre Acequias** a [itch.io](https://itch.io
    - `EntreAcequias-macOS.zip` (marcar ✔ macOS)
 3. **Imágenes de portada y capturas:**
    - **Cover image:** `godot_project/portada.png` (o `docs/media/01-menu-showcase.png`).
-   - **Screenshots:** subí las imágenes de `docs/media/` (incluyendo `07-dialogo-dulceria-v31.png` y `08-misiones-estacion-v31.png`).
+   - **Screenshots:** subí las imágenes de `docs/media/` (incluyendo `07-dialogo-dulceria-v31.png`, `08-misiones-estacion-v31.png` y `09-bodega-visitas-v32.png`).
 
 ---
 

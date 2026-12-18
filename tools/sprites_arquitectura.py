@@ -849,3 +849,86 @@ def gen_arquitectura() -> None:
 
         jm.sel_out(dark_factor=0.42, alpha_thr=200)
         jm.save(fname_jm)
+
+    # =========================================================================
+    # 11. BODEGA Y SECADERO REGIONAL EN 2 FRAMES ANIMADOS (128x96 · v3.2.0)
+    # =========================================================================
+    for fname_wn, fase_wn in [("winery_house.png", 0), ("winery_house_2.png", 1)]:
+        wn = Canvas(128, 96)
+        # Sombra y patio de piedra laja cuyana
+        wn.ellipse(65, 73, 47, 20, (18, 28, 40, 64))
+        wn.dither_poly([(64, 42), (114, 67), (64, 91), (14, 67)], hex_rgba("b5a48e"), hex_rgba("9c8b76"), 0.30)
+        wn.poly_outline([(64, 42), (114, 67), (64, 91), (14, 67)], hex_rgba("665a4c"))
+
+        # Paredes de adobe ocre rosado (identidad cuyana) con zócalo de piedra
+        wn.dither_poly([(30, 62), (64, 79), (64, 48), (30, 31)], hex_rgba("edd5b4"), hex_rgba("deb98e"), 0.28)
+        wn.dither_poly([(64, 79), (98, 62), (98, 31), (64, 48)], hex_rgba("cfa87e"), hex_rgba("bd936a"), 0.30)
+        draw_stone_wall_iso(
+            wn,
+            [(30, 62), (64, 79), (64, 71), (30, 54)],
+            (hex_rgba("5c5047"), hex_rgba("827366"), hex_rgba("a69686"), hex_rgba("c9baa8")),
+            seed=97,
+        )
+        draw_stone_wall_iso(
+            wn,
+            [(64, 79), (98, 62), (98, 54), (64, 71)],
+            (hex_rgba("453c35"), hex_rgba("695c52"), hex_rgba("85766a"), hex_rgba("a19284")),
+            seed=101,
+        )
+        # Sombra bajo alero
+        wn.poly([(30, 37), (64, 54), (64, 48), (30, 31)], (54, 28, 30, 88))
+        wn.poly([(64, 54), (98, 37), (98, 31), (64, 48)], (42, 22, 26, 98))
+
+        # Portón arqueado de roble con herrajes en la pared izquierda
+        wn.poly([(41, 66), (55, 73), (55, 53), (41, 46)], hex_rgba("3b2212"))
+        wn.poly([(43, 66), (53, 71), (53, 54), (43, 49)], hex_rgba("784422"))
+        wn.line(48, 51, 48, 69, hex_rgba("472714"))
+        wn.line(43, 57, 53, 62, hex_rgba("2c2f36"))
+        wn.line(43, 63, 53, 68, hex_rgba("2c2f36"))
+
+        # Ventanita alta con luz cálida + farolito colgante
+        wn.poly([(74, 57), (86, 51), (86, 43), (74, 49)], hex_rgba("422614"))
+        wn.poly([(76, 55), (84, 51), (84, 45), (76, 49)], hex_rgba("ffdf7d" if fase_wn == 1 else "ebbd52"))
+        wn.rect(60, 52, 3, 4, hex_rgba("ffe894" if fase_wn == 0 else "ffd052"))
+
+        # Dos toneles de roble afuera (lado derecho) con aros de hierro
+        for bx, by in [(74, 69), (86, 63)]:
+            wn.ellipse(bx, by + 4, 5, 2, (18, 28, 40, 72))
+            wn.rect(bx - 4, by - 6, 9, 10, hex_rgba("8f5329"))
+            wn.rect(bx - 3, by - 6, 3, 10, hex_rgba("ba7440"))
+            wn.rect(bx + 2, by - 6, 3, 10, hex_rgba("5e3418"))
+            wn.line(bx - 4, by - 3, bx + 4, by - 3, hex_rgba("2e323b"))
+            wn.line(bx - 4, by + 1, bx + 4, by + 1, hex_rgba("2e323b"))
+            wn.ellipse(bx, by - 6, 4, 2, hex_rgba("cf8e57"))
+
+        # Techo de tejas coloniales + parra de uvas Malbec colgando del alero
+        _draw_terracotta_roof(wn, (64, 14), (102, 33), (64, 52), (26, 33), rows=8)
+        # Parra verde con racimos borgoña Malbec sobre la esquina delantera
+        pal_parra_b = (
+            hex_rgba("1d4a22"),
+            hex_rgba("31752c"),
+            hex_rgba("52a638"),
+            hex_rgba("82d44e"),
+            hex_rgba("c2f279"),
+        )
+        wn.leaf_cluster(35, 39, 6.0, 4.5, pal_parra_b, seed=111, density=1.2)
+        wn.leaf_cluster(46, 45, 5.5, 4.2, pal_parra_b, seed=113, density=1.2)
+        for ux, uy in [(34, 44), (38, 46), (45, 49), (49, 51)]:
+            dy_u = 1 if fase_wn == 1 and ux % 2 == 0 else 0
+            wn.circle(ux, uy + dy_u, 2, hex_rgba("5e1a4a"))
+            wn.p(ux - 1, uy - 1 + dy_u, hex_rgba("b54c8f"))
+
+        # Chimenea del secadero de yerba con humo suave animado
+        wn.rect(74, 12, 7, 13, hex_rgba("9c4a30"))
+        wn.line(75, 12, 75, 24, hex_rgba("d97a54"))
+        wn.rect(73, 10, 9, 2, hex_rgba("5e2b1b"))
+        if fase_wn == 0:
+            wn.circle(78, 7, 3, (238, 244, 232, 150))
+            wn.circle(82, 4, 2, (245, 250, 240, 110))
+        else:
+            wn.circle(77, 5, 3, (238, 244, 232, 160))
+            wn.circle(83, 2, 2, (245, 250, 240, 115))
+            wn.circle(76, 9, 2, (226, 236, 220, 125))
+
+        wn.sel_out(dark_factor=0.42, alpha_thr=200)
+        wn.save(fname_wn)

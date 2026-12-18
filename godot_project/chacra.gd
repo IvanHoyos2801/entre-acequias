@@ -12,7 +12,7 @@ const PRODUCTOS_INVENTARIO: Array[String] = [
 	"sem_trigo", "sem_arveja", "sem_girasol", "sem_anco",
 	"trigo", "arveja", "girasol", "anco",
 	"harina", "aceite", "huevo", "pan", "pera", "fardo", "leche",
-	"dulce_anco", "galleta_valle",
+	"dulce_anco", "galleta_valle", "vino_malbec", "yerba_mate",
 ]
 
 const EDIFICIOS_INICIALES: Array[Dictionary] = [
@@ -450,6 +450,14 @@ func avanzar(t: int) -> void:
 			d["relatos"]["dulces_elaborados"] = int(d["relatos"].get("dulces_elaborados", 0)) + sal_dl
 			d["relatos"]["dulceria_orden"] = {"activo": false, "receta": "", "producto": "", "inicio": 0, "fin": 0, "salida": 0}
 
+		var bd: Dictionary = d["relatos"]["bodega_orden"]
+		if bool(bd.get("activo", false)) and int(bd.get("fin", 0)) == t_next:
+			var prod_bd: String = str(bd.get("producto", "vino_malbec"))
+			var sal_bd: int = int(bd.get("salida", 0))
+			d["inv"][prod_bd] = int(d["inv"].get(prod_bd, 0)) + sal_bd
+			d["relatos"]["regionales_elaborados"] = int(d["relatos"].get("regionales_elaborados", 0)) + sal_bd
+			d["relatos"]["bodega_orden"] = {"activo": false, "receta": "", "producto": "", "inicio": 0, "fin": 0, "salida": 0}
+
 		SistemaCria.procesar_en_instante(d["cria"], t_next)
 		SistemaMaquinaria.procesar_en_instante(d["maquinaria"], t_next)
 		SistemaInvestigacionEnergia.procesar_en_instante(d["investigacion"], t_next)
@@ -535,6 +543,11 @@ func _siguiente_evento(limite_t: int) -> int:
 		if mejor < 0 or int(dl_ev["fin"]) < mejor:
 			mejor = int(dl_ev["fin"])
 
+	var bd_ev: Dictionary = d["relatos"]["bodega_orden"]
+	if bool(bd_ev.get("activo", false)) and int(bd_ev.get("fin", 0)) > 0 and int(bd_ev.get("fin", 0)) <= limite_t:
+		if mejor < 0 or int(bd_ev["fin"]) < mejor:
+			mejor = int(bd_ev["fin"])
+
 	for t_ev in [
 		SistemaCria.siguiente_evento(d["cria"], limite_t),
 		SistemaMaquinaria.siguiente_evento(d["maquinaria"], limite_t),
@@ -555,7 +568,7 @@ func _hay_estacion_activa() -> bool:
 			return true
 	if int(d["molino_orden"]["fin"]) > 0:
 		return true
-	if bool(d["horno_orden"]["activo"]) or bool(d["gallinero_orden"]["activo"]) or bool(d["relatos"]["dulceria_orden"].get("activo", false)):
+	if bool(d["horno_orden"]["activo"]) or bool(d["gallinero_orden"]["activo"]) or bool(d["relatos"]["dulceria_orden"].get("activo", false)) or bool(d["relatos"]["bodega_orden"].get("activo", false)):
 		return true
 	if not (d["cria"]["ciclos"] as Array).is_empty():
 		return true
@@ -892,6 +905,8 @@ func _espacio_interno() -> int:
 		total += int(d["gallinero_orden"]["salida"])
 	if bool(d["relatos"]["dulceria_orden"].get("activo", false)):
 		total += int(d["relatos"]["dulceria_orden"].get("salida", 0))
+	if bool(d["relatos"]["bodega_orden"].get("activo", false)):
+		total += int(d["relatos"]["bodega_orden"].get("salida", 0))
 	if bool(d["regiones"]["tambo_activo"]):
 		total += int(d["regiones"]["tambo_salida"])
 	for est in ["molino", "horno", "gallinero"]:
@@ -1496,6 +1511,8 @@ func validar_construccion(edificio_id: String, cx: int, cy: int, rotacion: int =
 	var def_ed: Dictionary = catalogo.obtener("buildings", edificio_id)
 	if edificio_id == "dulceria":
 		def_ed = {"id": "dulceria", "name": "Dulcería del Valle", "width": SistemaRelatos.DULCERIA_ANCHO, "height": SistemaRelatos.DULCERIA_ALTO, "cost": SistemaRelatos.COSTO_DULCERIA}
+	elif edificio_id == "bodega":
+		def_ed = {"id": "bodega", "name": "Bodega y Secadero Regional", "width": SistemaRelatos.BODEGA_ANCHO, "height": SistemaRelatos.BODEGA_ALTO, "cost": SistemaRelatos.COSTO_BODEGA}
 	if def_ed.is_empty() or def_ed.get("width", null) == null or def_ed.get("height", null) == null:
 		return {"ok": false, "motivo": "Edificio no habilitado", "celdas": [], "celdas_bloqueadas": [], "costo": 0, "saldo_restante": disponible()}
 
@@ -1595,6 +1612,8 @@ func mover_edificio(edificio_id: String, nuevo_x: int, nuevo_y: int, rotacion: i
 	if edificio_id == "horno" and bool(d["horno_orden"]["activo"]):
 		return false
 	if edificio_id == "dulceria" and bool(d["relatos"]["dulceria_orden"].get("activo", false)):
+		return false
+	if edificio_id == "bodega" and bool(d["relatos"]["bodega_orden"].get("activo", false)):
 		return false
 	var val: Dictionary = validar_construccion(edificio_id, nuevo_x, nuevo_y, rotacion, true)
 	if not bool(val["ok"]):
@@ -1771,7 +1790,7 @@ func _elegible_recuperacion() -> bool:
 	for p in d["parcelas"]:
 		if p["estado"] != "libre":
 			return false
-	if int(d["molino_orden"]["fin"]) > 0 or bool(d["gallinero_orden"]["activo"]) or bool(d["horno_orden"]["activo"]) or bool(d["relatos"]["dulceria_orden"]["activo"]):
+	if int(d["molino_orden"]["fin"]) > 0 or bool(d["gallinero_orden"]["activo"]) or bool(d["horno_orden"]["activo"]) or bool(d["relatos"]["dulceria_orden"]["activo"]) or bool(d["relatos"]["bodega_orden"]["activo"]):
 		return false
 	return true
 
@@ -2451,3 +2470,131 @@ func cobrar_mision_estacion(mision_id: String, t: int) -> Dictionary:
 	d["seq"] = int(d["seq"]) + 1
 	_sincronizar_hacia_espejos()
 	return {"ok": true, "premio": premio, "titulo": str(def_m["titulo"]), "personaje": str(def_m["personaje"])}
+
+
+# --- Bodega y Secadero Regional + Visitas Interactivas del Vecindario (v3.2.0) ---
+
+func iniciar_bodega(receta_id: String, t: int) -> Dictionary:
+	avanzar(t)
+	if not tiene_edificio("bodega"):
+		return {"ok": false, "motivo": "Construí primero la Bodega y Secadero Regional ($R %d)." % SistemaRelatos.COSTO_BODEGA}
+	var orden: Dictionary = d["relatos"]["bodega_orden"]
+	if bool(orden.get("activo", false)):
+		return {"ok": false, "motivo": "La Bodega y Secadero ya está elaborando una tanda."}
+	if not SistemaRelatos.RECETAS_BODEGA.has(receta_id):
+		return {"ok": false, "motivo": "Receta regional desconocida."}
+	var rec: Dictionary = SistemaRelatos.RECETAS_BODEGA[receta_id]
+	var agua_req: int = int(rec["agua"])
+	if int(d["agua"]) < agua_req:
+		return {"ok": false, "motivo": "Necesitás %d de agua en la cisterna." % agua_req}
+	var inputs: Dictionary = rec["inputs"]
+	var sum_in: int = 0
+	for k in inputs:
+		var req: int = int(inputs[k])
+		if _cantidad_libre_interna(str(k)) < req:
+			return {"ok": false, "motivo": "Faltan ingredientes libres (%s: %d)." % [str(k), req]}
+		sum_in += req
+	var region_bono: String = str(rec.get("region_bono", ""))
+	var tiene_bono_reg: bool = false
+	if not region_bono.is_empty():
+		var puestos: Dictionary = d.get("regiones", {}).get("puestos", {})
+		tiene_bono_reg = bool((puestos.get(region_bono, {}) as Dictionary).get("habilitado", false))
+	var sal: int = int(rec["salida"]) + (1 if tiene_bono_reg else 0)
+	if _espacio_interno() - sum_in + sal > capacidad_actual():
+		return {"ok": false, "motivo": "Falta espacio en el galpón."}
+	for k in inputs:
+		d["inv"][str(k)] = int(d["inv"][str(k)]) - int(inputs[k])
+	if agua_req > 0:
+		if int(d["agua"]) == agua_max_actual():
+			d["recarga"] = int(d["ultimo"]) + seg_recarga
+		d["agua"] = int(d["agua"]) - agua_req
+	var t0: int = int(d["ultimo"])
+	var dur: int = int(rec["segundos"])
+	d["relatos"]["bodega_orden"] = {
+		"activo": true,
+		"receta": receta_id,
+		"producto": str(rec["producto"]),
+		"inicio": t0,
+		"fin": t0 + dur,
+		"salida": sal,
+	}
+	_sincronizar_hacia_espejos()
+	return {"ok": true, "fin": t0 + dur, "salida": sal, "bono_regional": tiene_bono_reg, "motivo": ""}
+
+
+func resolver_visita_vecindario(visita_id: String, opcion_id: String, t: int) -> Dictionary:
+	avanzar(t)
+	var visita: Dictionary = SistemaRelatos.obtener_visita(visita_id)
+	if visita.is_empty():
+		return {"ok": false, "motivo": "Visita desconocida."}
+	var resueltas: Dictionary = d["relatos"]["visitas_resueltas"]
+	if resueltas.has(visita_id):
+		return {"ok": false, "motivo": "Ya compartiste esta visita con el vecindario."}
+	var op_valida: Dictionary = {}
+	for op in visita.get("opciones", []):
+		if str((op as Dictionary).get("id", "")) == opcion_id:
+			op_valida = op
+			break
+	if op_valida.is_empty():
+		return {"ok": false, "motivo": "Opción desconocida."}
+
+	# Validar espacio si otorga ítems de galpón
+	var items_otorgar: Dictionary = {}
+	var pesos_extra: int = 0
+	var agua_extra: int = 0
+	var comp_extra: int = 0
+	var sel_extra: int = 0
+	match visita_id + ":" + opcion_id:
+		"visita_mateada_luz:semillas":
+			items_otorgar["sem_trigo"] = 2
+		"visita_mateada_luz:agua":
+			agua_extra = 3
+		"visita_vivero_malena:seleccionada":
+			sel_extra = 1
+		"visita_vivero_malena:compost":
+			comp_extra = 2
+		"visita_feria_ramiro:dulce":
+			items_otorgar["dulce_anco"] = 1
+		"visita_feria_ramiro:pan":
+			items_otorgar["pan"] = 2
+		"visita_flete_nadia:pesos":
+			pesos_extra = 16
+		"visita_flete_nadia:girasol":
+			items_otorgar["sem_girasol"] = 2
+		"visita_brindis_regional:malbec":
+			items_otorgar["vino_malbec"] = 1
+		"visita_brindis_regional:yerba":
+			items_otorgar["yerba_mate"] = 1
+		_:
+			return {"ok": false, "motivo": "Combinación de visita inválida."}
+
+	var total_items: int = 0
+	for k in items_otorgar:
+		total_items += int(items_otorgar[k])
+	if total_items > 0 and _espacio_interno() + total_items > capacidad_actual():
+		return {"ok": false, "motivo": "Necesitás %d lugares libres en el galpón para recibir este regalo." % total_items}
+
+	for k in items_otorgar:
+		d["inv"][str(k)] = int(d["inv"].get(str(k), 0)) + int(items_otorgar[k])
+	if pesos_extra > 0:
+		d["pesos"] = int(d["pesos"]) + pesos_extra
+	if agua_extra > 0:
+		var max_a: int = agua_max_actual()
+		d["agua"] = mini(max_a, int(d["agua"]) + agua_extra)
+		if int(d["agua"]) >= max_a:
+			d["recarga"] = 0
+	if comp_extra > 0:
+		d["agro"]["compost"] = int(d["agro"].get("compost", 0)) + comp_extra
+	if sel_extra > 0:
+		d["agro"]["semillas_seleccionadas"] = int(d["agro"].get("semillas_seleccionadas", 0)) + sel_extra
+
+	resueltas[visita_id] = opcion_id
+	d["seq"] = int(d["seq"]) + 1
+	_sincronizar_hacia_espejos()
+	return {
+		"ok": true,
+		"titulo": str(visita["titulo"]),
+		"resumen": str(op_valida["resumen"]),
+		"visita_id": visita_id,
+		"opcion_id": opcion_id,
+	}

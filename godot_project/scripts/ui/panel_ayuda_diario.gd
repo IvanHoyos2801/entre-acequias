@@ -179,7 +179,7 @@ func _ready() -> void:
 	fila_h6.add_child(_btn_exportar_h6)
 
 
-func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros: String = "", resumen_pat: String = "", resumen_fauna: String = "", cumplidos_logros: Dictionary = {}, libreta_fauna_dict: Dictionary = {}) -> void:
+func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros: String = "", resumen_pat: String = "", resumen_fauna: String = "", cumplidos_logros: Dictionary = {}, libreta_fauna_dict: Dictionary = {}, resumen_col: String = "") -> void:
 	if _lbl_diario == null:
 		return
 	if entradas.is_empty():
@@ -188,7 +188,7 @@ func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros:
 		var ultimas: Array[String] = entradas.slice(0, mini(2, entradas.size()))
 		_lbl_diario.text = "\n".join(ultimas)
 	if _lbl_patrimonio != null and not resumen_pat.is_empty():
-		_lbl_patrimonio.text = resumen_pat
+		_lbl_patrimonio.text = (resumen_pat + "\n" + resumen_col) if not resumen_col.is_empty() else resumen_pat
 	if _lbl_fauna != null and not resumen_fauna.is_empty():
 		_lbl_fauna.text = resumen_fauna
 	if _lbl_logros != null and not resumen_logros.is_empty():

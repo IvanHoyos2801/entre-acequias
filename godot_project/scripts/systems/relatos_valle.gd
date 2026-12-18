@@ -9,14 +9,47 @@ const COSTO_DULCERIA: int = 110
 const DULCERIA_ANCHO: int = 2
 const DULCERIA_ALTO: int = 2
 
+const COSTO_BODEGA: int = 140
+const BODEGA_ANCHO: int = 2
+const BODEGA_ALTO: int = 2
+
 const PRECIOS_ARTESANALES: Dictionary = {
 	"dulce_anco": 22,
 	"galleta_valle": 16,
+	"vino_malbec": 34,
+	"yerba_mate": 28,
 }
 
 const NOMBRES_PRODUCTOS_ARTESANALES: Dictionary = {
 	"dulce_anco": "Dulce de anco",
 	"galleta_valle": "Galletas del valle",
+	"vino_malbec": "Vino Malbec",
+	"yerba_mate": "Yerba mate",
+}
+
+const RECETAS_BODEGA: Dictionary = {
+	"vino_malbec": {
+		"id": "vino_malbec",
+		"nombre": "Vino Malbec de Cuyo",
+		"inputs": {"arveja": 2, "anco": 2},
+		"agua": 1,
+		"segundos": 1080,
+		"producto": "vino_malbec",
+		"salida": 2,
+		"region_bono": "cuyo",
+		"descripcion": "2 arvejas + 2 ancos + 1 agua → 2 Malbec ($R 34 c/u · +1 con Cuyo · 18 min)",
+	},
+	"yerba_mate": {
+		"id": "yerba_mate",
+		"nombre": "Yerba Mate Estacionada",
+		"inputs": {"trigo": 3, "girasol": 1},
+		"agua": 1,
+		"segundos": 900,
+		"producto": "yerba_mate",
+		"salida": 2,
+		"region_bono": "litoral",
+		"descripcion": "3 trigos + 1 girasol + 1 agua → 2 Yerba mate ($R 28 c/u · +1 con Litoral · 15 min)",
+	},
 }
 
 const RECETAS_DULCERIA: Dictionary = {
@@ -123,6 +156,15 @@ const RELATOS: Dictionary = {
 			"Desde el Taller ya podés elaborar Dulce de Zapallo Anco ($R 22 c/u) y Galletas de Girasol y Harina ($R 16 c/u).",
 		],
 	},
+	"bodega_estreno": {
+		"id": "bodega_estreno",
+		"personaje": "nadia",
+		"titulo": "¡Bodega y Secadero Regional en marcha!",
+		"paginas": [
+			"¡Qué obra tremenda levantaste en La Vuelta! Esos toneles de roble y el secadero conectan tu chacra con Cuyo y el Litoral.",
+			"Ya podés elaborar Vino Malbec ($R 34 c/u) y Yerba Mate estacionada ($R 28 c/u). ¡Y si habilitás Cuyo o Litoral en el Mapa, ganás +1 unidad extra en cada tanda!",
+		],
+	},
 	"estacion_primavera": {
 		"id": "estacion_primavera",
 		"personaje": "luz",
@@ -181,10 +223,80 @@ const MISIONES_ESTACION: Array[Dictionary] = [
 ]
 
 
+const VISITAS_VECINDARIO: Array[Dictionary] = [
+	{
+		"id": "visita_mateada_luz",
+		"personaje": "luz",
+		"titulo": "Mateada en la galería con Luz",
+		"paginas": [
+			"Pasé por el club con el termo recién cebado y me sobraron provisiones de la cooperativa.",
+			"¿Qué te viene mejor hoy para impulsar La Vuelta?",
+		],
+		"opciones": [
+			{"id": "semillas", "texto": "Aceptar +2 semillas de trigo criollo", "resumen": "+2 semillas de trigo"},
+			{"id": "agua", "texto": "Abrir turno de riego (+3 agua en cisterna)", "resumen": "+3 agua en cisterna"},
+		],
+	},
+	{
+		"id": "visita_vivero_malena",
+		"personaje": "malena",
+		"titulo": "Trueque de vivero con Malena",
+		"paginas": [
+			"Estuve seleccionando espigas en el vivero del valle y preparé compost maduro con rastrojo.",
+			"Te dejo elegir uno de los dos para tu próxima siembra:",
+		],
+		"opciones": [
+			{"id": "seleccionada", "texto": "Elegir +1 semilla seleccionada (+1 cosecha)", "resumen": "+1 semilla seleccionada"},
+			{"id": "compost", "texto": "Elegir +2 bolsas de compost orgánico", "resumen": "+2 compost"},
+		],
+	},
+	{
+		"id": "visita_feria_ramiro",
+		"personaje": "ramiro",
+		"titulo": "Muestra artesanal de Ramiro",
+		"paginas": [
+			"Hoy probamos receta nueva en el pueblo y quiero que te lleves una muestra para vender o compartir con el equipo.",
+			"¿Qué preferís que te deje en el galpón?",
+		],
+		"opciones": [
+			{"id": "dulce", "texto": "Llevar +1 frasco de Dulce de Anco ($R 22)", "resumen": "+1 Dulce de anco"},
+			{"id": "pan", "texto": "Llevar +2 panes caseros recién horneados", "resumen": "+2 panes caseros"},
+		],
+	},
+	{
+		"id": "visita_flete_nadia",
+		"personaje": "nadia",
+		"titulo": "Adelanto rutero de Nadia",
+		"paginas": [
+			"Volví temprano de General Roca con lugar libre en el acoplado y un bono del club de productores.",
+			"¿Cómo preferís recibir este gesto del vecindario?",
+		],
+		"opciones": [
+			{"id": "pesos", "texto": "Cobrar adelanto solidario (+$R 16)", "resumen": "+$R 16"},
+			{"id": "girasol", "texto": "Recibir +2 semillas de girasol del valle", "resumen": "+2 semillas de girasol"},
+		],
+	},
+	{
+		"id": "visita_brindis_regional",
+		"personaje": "nadia",
+		"titulo": "Brindis Federal del Valle",
+		"paginas": [
+			"Llegó un envío de cortesía desde nuestras regiones hermanas de Cuyo y el Litoral para celebrar el crecimiento de La Vuelta.",
+			"Elegí qué especialidad querés sumar al galpón:",
+		],
+		"opciones": [
+			{"id": "malbec", "texto": "Sumar +1 Vino Malbec de Cuyo ($R 34)", "resumen": "+1 Vino Malbec"},
+			{"id": "yerba", "texto": "Sumar +1 Yerba Mate del Litoral ($R 28)", "resumen": "+1 Yerba mate"},
+		],
+	},
+]
+
+
 static func estado_inicial() -> Dictionary:
 	return {
 		"vistos": {},
 		"misiones_cobradas": {},
+		"visitas_resueltas": {},
 		"dulceria_orden": {
 			"activo": false,
 			"receta": "",
@@ -193,7 +305,16 @@ static func estado_inicial() -> Dictionary:
 			"fin": 0,
 			"salida": 0,
 		},
+		"bodega_orden": {
+			"activo": false,
+			"receta": "",
+			"producto": "",
+			"inicio": 0,
+			"fin": 0,
+			"salida": 0,
+		},
 		"dulces_elaborados": 0,
+		"regionales_elaborados": 0,
 	}
 
 
@@ -214,20 +335,30 @@ static func validar_estado(raw: Variant) -> Dictionary:
 		for k in src["misiones_cobradas"]:
 			if bool(src["misiones_cobradas"][k]):
 				out["misiones_cobradas"][str(k)] = true
+	if src.has("visitas_resueltas"):
+		if typeof(src["visitas_resueltas"]) != TYPE_DICTIONARY:
+			return {"ok": false, "datos": {}, "error": "relatos.visitas_resueltas inválido"}
+		for k in src["visitas_resueltas"]:
+			var val_op: String = str(src["visitas_resueltas"][k])
+			if not val_op.is_empty():
+				out["visitas_resueltas"][str(k)] = val_op
 	if src.has("dulces_elaborados"):
 		out["dulces_elaborados"] = maxi(0, int(src["dulces_elaborados"]))
-	if src.has("dulceria_orden"):
-		if typeof(src["dulceria_orden"]) != TYPE_DICTIONARY:
-			return {"ok": false, "datos": {}, "error": "relatos.dulceria_orden inválido"}
-		var od: Dictionary = src["dulceria_orden"]
-		out["dulceria_orden"] = {
-			"activo": bool(od.get("activo", false)),
-			"receta": str(od.get("receta", "")),
-			"producto": str(od.get("producto", "")),
-			"inicio": maxi(0, int(od.get("inicio", 0))),
-			"fin": maxi(0, int(od.get("fin", 0))),
-			"salida": maxi(0, int(od.get("salida", 0))),
-		}
+	if src.has("regionales_elaborados"):
+		out["regionales_elaborados"] = maxi(0, int(src["regionales_elaborados"]))
+	for clave_ord in ["dulceria_orden", "bodega_orden"]:
+		if src.has(clave_ord):
+			if typeof(src[clave_ord]) != TYPE_DICTIONARY:
+				return {"ok": false, "datos": {}, "error": "relatos.%s inválido" % clave_ord}
+			var od: Dictionary = src[clave_ord]
+			out[clave_ord] = {
+				"activo": bool(od.get("activo", false)),
+				"receta": str(od.get("receta", "")),
+				"producto": str(od.get("producto", "")),
+				"inicio": maxi(0, int(od.get("inicio", 0))),
+				"fin": maxi(0, int(od.get("fin", 0))),
+				"salida": maxi(0, int(od.get("salida", 0))),
+			}
 	return {"ok": true, "datos": out, "error": ""}
 
 
@@ -385,3 +516,49 @@ static func contar_misiones_listas_para_cobrar(d: Dictionary) -> int:
 		if bool(m["cumplida"]) and not bool(m["cobrada"]):
 			n += 1
 	return n
+
+
+static func obtener_visita(visita_id: String) -> Dictionary:
+	for v in VISITAS_VECINDARIO:
+		if str(v["id"]) == visita_id:
+			var r: Dictionary = v.duplicate(true)
+			var pid: String = str(r.get("personaje", "luz"))
+			var pinfo: Dictionary = PERSONAJES_INFO.get(pid, PERSONAJES_INFO["luz"])
+			r["nombre"] = str(pinfo["nombre"])
+			r["oficio"] = str(pinfo["oficio"])
+			r["retrato"] = str(pinfo["retrato"])
+			return r
+	return {}
+
+
+static func siguiente_visita_pendiente(d: Dictionary) -> Dictionary:
+	var resueltas: Dictionary = d.get("relatos", {}).get("visitas_resueltas", {})
+	for v in VISITAS_VECINDARIO:
+		var vid: String = str(v["id"])
+		if not resueltas.has(vid):
+			return obtener_visita(vid)
+	return {}
+
+
+static func contar_visitas_pendientes(d: Dictionary) -> int:
+	var resueltas: Dictionary = d.get("relatos", {}).get("visitas_resueltas", {})
+	var n: int = 0
+	for v in VISITAS_VECINDARIO:
+		if not resueltas.has(str(v["id"])):
+			n += 1
+	return n
+
+
+static func resumen_coleccion(d: Dictionary) -> String:
+	var rel: Dictionary = d.get("relatos", {})
+	var v_vistos: int = (rel.get("vistos", {}) as Dictionary).size()
+	var v_mis: int = (rel.get("misiones_cobradas", {}) as Dictionary).size()
+	var v_vis: int = (rel.get("visitas_resueltas", {}) as Dictionary).size()
+	return "Relatos del Valle: %d/%d  ·  Visitas del vecindario: %d/%d  ·  Misiones cobradas: %d/%d" % [
+		v_vistos,
+		RELATOS.size(),
+		v_vis,
+		VISITAS_VECINDARIO.size(),
+		v_mis,
+		MISIONES_ESTACION.size(),
+	]

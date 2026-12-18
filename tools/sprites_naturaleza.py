@@ -650,3 +650,28 @@ def gen_iconos_y_emblemas() -> None:
     isc.circle(14, 14, 2, hex_rgba("cf422b"))
     isc.sel_out(dark_factor=0.38, alpha_thr=210)
     isc.save("icon_scroll.png")
+
+    # --- 2 nuevos íconos v3.2.0 (20x20): Botella Malbec de Cuyo y Mate con Yerba del Litoral ---
+    iw = Canvas(20, 20)
+    iw.rect(8, 2, 4, 4, hex_rgba("591438"))
+    iw.rect(8, 2, 4, 2, hex_rgba("c99234"))
+    iw.rect(6, 6, 8, 12, hex_rgba("45102c"))
+    iw.rect(7, 7, 2, 10, hex_rgba("8f295d"))
+    iw.rect(7, 10, 6, 5, hex_rgba("fff3d4"))
+    iw.line(8, 12, 11, 12, hex_rgba("781a46"))
+    iw.sel_out(dark_factor=0.38, alpha_thr=210)
+    iw.save("icon_wine.png")
+
+    im = Canvas(20, 20)
+    # Bombilla plateada inclinada
+    im.line(12, 8, 16, 3, hex_rgba("dce6ed"))
+    im.line(13, 8, 17, 3, hex_rgba("8e9fa8"))
+    # Calabaza del mate con virola dorada y yerba verde
+    im.ellipse(10, 13, 6, 5, hex_rgba("8c4d26"))
+    im.ellipse(9, 12, 4, 3, hex_rgba("bd7442"))
+    im.rect(6, 7, 8, 2, hex_rgba("deaa40"))
+    im.ellipse(10, 7, 4, 2, hex_rgba("4e9936"))
+    im.p(8, 6, hex_rgba("84cf57"))
+    im.p(11, 7, hex_rgba("2e6620"))
+    im.sel_out(dark_factor=0.38, alpha_thr=210)
+    im.save("icon_mate.png")

@@ -5,6 +5,7 @@ extends PanelContainer
 ## efecto máquina de escribir (respetando movimiento_reducido) y navegación por páginas.
 
 signal dialogo_cerrado(relato_id: String)
+signal opcion_elegida(relato_id: String, opcion_id: String)
 
 const COLOR_CARBON: Color = Color("1f2126")
 const COLOR_CREMA: Color = Color("f6eedc")
@@ -23,6 +24,8 @@ var lbl_oficio: Label
 var lbl_titulo: Label
 var lbl_texto: RichTextLabel
 var lbl_pagina: Label
+var fila_opciones: HBoxContainer
+var _btns_opcion: Array[Button] = []
 var btn_siguiente: Button
 var btn_cerrar: Button
 
@@ -94,6 +97,19 @@ func _ready() -> void:
 	lbl_texto.add_theme_color_override("default_color", COLOR_CREMA)
 	vb.add_child(lbl_texto)
 
+	fila_opciones = HBoxContainer.new()
+	fila_opciones.name = "FilaOpcionesDialogo"
+	fila_opciones.add_theme_constant_override("separation", 8)
+	fila_opciones.visible = false
+	vb.add_child(fila_opciones)
+	for i in range(2):
+		var bo := _crear_btn("BtnOpcionDialogo_%d" % i, "Opción", Color("264a46"), COLOR_RESALTADO)
+		bo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var idx_o: int = i
+		bo.pressed.connect(func() -> void: _elegir_opcion(idx_o))
+		fila_opciones.add_child(bo)
+		_btns_opcion.append(bo)
+
 	var fila_pie := HBoxContainer.new()
 	fila_pie.add_theme_constant_override("separation", 8)
 	vb.add_child(fila_pie)
@@ -151,7 +167,37 @@ func _cargar_pagina() -> void:
 		lbl_texto.visible_characters = 0
 	lbl_pagina.text = "Página %d de %d" % [pagina_idx + 1, pags.size()]
 	var es_ultima: bool = pagina_idx >= pags.size() - 1
-	btn_siguiente.text = "Entendido ✓" if es_ultima else "Siguiente ▸"
+	var opciones: Array = relato_actual.get("opciones", [])
+	var mostrar_ops: bool = es_ultima and not opciones.is_empty()
+	fila_opciones.visible = mostrar_ops
+	offset_top = -376.0 if mostrar_ops else -340.0
+	if mostrar_ops:
+		for i in range(_btns_opcion.size()):
+			var b: Button = _btns_opcion[i]
+			if i < opciones.size():
+				var op: Dictionary = opciones[i]
+				b.visible = true
+				b.text = str(op.get("texto", "Elegir"))
+				b.set_meta("opcion_id", str(op.get("id", "")))
+			else:
+				b.visible = false
+		btn_siguiente.visible = false
+		btn_cerrar.text = "Después"
+	else:
+		btn_siguiente.visible = true
+		btn_siguiente.text = "Entendido ✓" if es_ultima else "Siguiente ▸"
+		btn_cerrar.text = "Omitir"
+
+
+func _elegir_opcion(idx: int) -> void:
+	if not visible or idx < 0 or idx >= _btns_opcion.size():
+		return
+	var rid: String = str(relato_actual.get("id", ""))
+	var op_id: String = str(_btns_opcion[idx].get_meta("opcion_id", ""))
+	if rid.is_empty() or op_id.is_empty():
+		return
+	visible = false
+	opcion_elegida.emit(rid, op_id)
 
 
 func avanzar_o_cerrar() -> void:
@@ -166,6 +212,9 @@ func avanzar_o_cerrar() -> void:
 	if pagina_idx + 1 < pags.size():
 		pagina_idx += 1
 		_cargar_pagina()
+	elif fila_opciones.visible:
+		# En visitas con decisión, elegir requiere pulsar explícitamente una opción (o Omitir/Esc)
+		return
 	else:
 		cerrar()
 

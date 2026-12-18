@@ -8,7 +8,9 @@ extends PanelContainer
 signal comando_ejecutado()
 signal construir_horno_solicitado()
 signal construir_dulceria_solicitado()
+signal construir_bodega_solicitado()
 signal charlar_con_solicitado(personaje_id: String)
+signal visita_vecindario_solicitada()
 signal cerrar_solicitado()
 
 const COLOR_CARBON: Color = Color("242426")
@@ -123,6 +125,23 @@ func _construir_tab_mejoras(tabs: TabContainer) -> void:
 	_registrar_boton(g, "galleta_valle", "Galletas (1H+1Ac → 3)", func() -> void:
 		var r_g: Dictionary = modelo.iniciar_dulceria("galleta_valle", _ahora())
 		_ejecutar(bool(r_g["ok"]), "Dulcería encendida: 3 galletas del valle en 12 min ($R 16 c/u).", str(r_g.get("motivo", "No disponible.")))
+	)
+
+	var fila_bod := HBoxContainer.new()
+	fila_bod.add_theme_constant_override("separation", 8)
+	box.add_child(fila_bod)
+	_registrar_boton(fila_bod, "bodega", "Bodega Regional ($R 140)", func() -> void:
+		if not modelo.tiene_edificio("bodega"):
+			construir_bodega_solicitado.emit()
+		else:
+			var r_m: Dictionary = modelo.iniciar_bodega("vino_malbec", _ahora())
+			var extra_m: String = " (+1 bono Cuyo!)" if bool(r_m.get("bono_regional", false)) else ""
+			_ejecutar(bool(r_m["ok"]), "Bodega en marcha: %d Vino Malbec en 18 min%s ($R 34 c/u)." % [int(r_m.get("salida", 2)), extra_m], str(r_m.get("motivo", "No disponible.")))
+	)
+	_registrar_boton(fila_bod, "yerba_mate", "Yerba Mate (3T+1G+1Ag)", func() -> void:
+		var r_y: Dictionary = modelo.iniciar_bodega("yerba_mate", _ahora())
+		var extra_y: String = " (+1 bono Litoral!)" if bool(r_y.get("bono_regional", false)) else ""
+		_ejecutar(bool(r_y["ok"]), "Secadero en marcha: %d Yerba Mate en 15 min%s ($R 28 c/u)." % [int(r_y.get("salida", 2)), extra_y], str(r_y.get("motivo", "No disponible.")))
 	)
 
 
@@ -329,6 +348,9 @@ func _construir_tab_equipo(tabs: TabContainer) -> void:
 		var r: Dictionary = modelo.encargar_nadia(_ahora())
 		_ejecutar(bool(r["ok"]), "Nadia consolidó 4 harinas (+$R %d netos)." % int(r.get("neto", 44)), str(r.get("motivo", "No disponible.")))
 	)
+	_registrar_boton(box, "visita_vecindario", "★ Recibir visita del vecindario (decisión con regalo)", func() -> void:
+		visita_vecindario_solicitada.emit()
+	)
 
 
 func _construir_tab_agro(tabs: TabContainer) -> void:
@@ -382,9 +404,12 @@ func refrescar(mod, parcela_idx: int) -> void:
 	var mj: Dictionary = d["mejoras"]
 	var tiene_horno: bool = modelo.tiene_edificio("horno")
 	var tiene_dulc: bool = modelo.tiene_edificio("dulceria")
+	var tiene_bod: bool = modelo.tiene_edificio("bodega")
 	var n_dul: int = int(d["inv"].get("dulce_anco", 0))
 	var n_gal: int = int(d["inv"].get("galleta_valle", 0))
-	_lbl_mejoras.text = "Cisterna: %d agua  ·  Galpón: %d lugares  ·  Horno: %s (Pan %d)  ·  Dulcería: %s (Dulce %d · Galletas %d)" % [
+	var n_vin: int = int(d["inv"].get("vino_malbec", 0))
+	var n_yer: int = int(d["inv"].get("yerba_mate", 0))
+	_lbl_mejoras.text = "Cisterna %d · Galpón %d · Horno %s (%d) · Dulcería %s (%d/%d) · Bodega %s (Malbec %d · Yerba %d)" % [
 		modelo.agua_max_actual(),
 		modelo.capacidad_actual(),
 		"OK" if tiene_horno else "No",
@@ -392,10 +417,18 @@ func refrescar(mod, parcela_idx: int) -> void:
 		"OK" if tiene_dulc else "No",
 		n_dul,
 		n_gal,
+		"OK" if tiene_bod else "No",
+		n_vin,
+		n_yer,
 	]
 	_botones["horno"].text = "Hornear 3 panes (2H + 1A)" if tiene_horno else "Construir Horno ($R %d)" % modelo.costo_horno
 	_botones["dulceria"].text = "Dulce Anco (2A+1Ag → 2)" if tiene_dulc else "Construir Dulcería ($R %d)" % SistemaRelatos.COSTO_DULCERIA
 	_botones["galleta_valle"].disabled = not tiene_dulc
+	_botones["bodega"].text = "Vino Malbec (2Ar+2An+1Ag)" if tiene_bod else "Construir Bodega Regional ($R %d)" % SistemaRelatos.COSTO_BODEGA
+	_botones["yerba_mate"].disabled = not tiene_bod
+	var vis_pend: int = SistemaRelatos.contar_visitas_pendientes(d)
+	_botones["visita_vecindario"].disabled = vis_pend <= 0
+	_botones["visita_vecindario"].text = ("★ Recibir visita del vecindario (%d pendientes)" % vis_pend) if vis_pend > 0 else "✓ Todas las visitas del vecindario completadas (5/5)"
 	_botones["goteo"].text = "Goteo en P%d ($R 60)" % (parcela_seleccionada_idx + 1)
 	_botones["cisterna18"].disabled = bool(mj["cisterna_ampliada"])
 	_botones["cola_molino"].disabled = bool(mj["colas"].get("molino", false))

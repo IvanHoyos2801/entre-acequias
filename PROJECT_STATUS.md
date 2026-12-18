@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 3.1.0 (Edición Relatos del Valle · Diálogos Ilustrados con Retratos, Dulcería Artesanal del Valle, 12 Misiones de Estación · 112 Sprites PNG · Guardado v12 · Servidor D2 Público · 41 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 3.2.0 (Edición Sabores Regionales y Decisiones del Valle · Bodega y Secadero Regional con Bono Cuyo/Litoral, 5 Visitas Interactivas con Decisiones, 13 Relatos Ilustrados, 12 Misiones de Estación · 116 Sprites PNG · Guardado v13 · Servidor D2 Público · 42 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

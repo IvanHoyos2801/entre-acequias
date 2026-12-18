@@ -131,7 +131,7 @@ func probar() -> void:
 	assert(not bool(cob2["ok"]), "No debe permitir cobrar dos veces la misma misión")
 
 	# 6. Persistencia v12 (relatos vistos + misiones cobradas + dulces)
-	assert(Guardado.VERSION_ACTUAL == 12, "Guardado debe ser versión 12")
+	assert(Guardado.VERSION_ACTUAL >= 12, "Guardado debe ser >= versión 12")
 	var ruta_tmp := "user://test_v31_relatos.json"
 	assert(Guardado.guardar(m.d, m.agua_max_actual(), ruta_tmp))
 	var carga: Dictionary = Guardado.cargar(m.agua_max_actual(), ruta_tmp, "user://no_existe_v1.json")
