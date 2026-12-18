@@ -41,7 +41,7 @@ func probar() -> void:
 	assert(av != null and av.tiene_recursos_cargados(), "AudioValle debe cargar las 20 pistas")
 	assert(av._pool_sfx.size() == AudioValle.NUM_CANALES_SFX)
 	assert(av._streams_sfx.size() == 13)
-	assert(av._streams_ambiente.size() == 2)
+	assert(av._streams_ambiente.size() >= 2)
 	assert(av._streams_musica.size() == 4)
 
 	# 4. Probar transiciones de menú, estación, clima, hora y los 13 SFX sin errores

@@ -1153,6 +1153,7 @@ func mostrar_relato(relato_id: String, forzar: bool = false) -> bool:
 	panel_dialogo.movimiento_reducido = movimiento_reducido_actual
 	panel_dialogo.mostrar_relato(relato)
 	if audio_valle:
+		audio_valle.establecer_ducking_dialogo(true)
 		audio_valle.reproducir_sfx("dialogo")
 	return true
 
@@ -1168,6 +1169,7 @@ func mostrar_charla_personaje(personaje_id: String) -> bool:
 	panel_dialogo.movimiento_reducido = movimiento_reducido_actual
 	panel_dialogo.mostrar_relato(charla)
 	if audio_valle:
+		audio_valle.establecer_ducking_dialogo(true)
 		audio_valle.reproducir_sfx("dialogo")
 	return true
 
@@ -1184,11 +1186,14 @@ func mostrar_siguiente_visita_vecindario() -> bool:
 	panel_dialogo.movimiento_reducido = movimiento_reducido_actual
 	panel_dialogo.mostrar_relato(visita)
 	if audio_valle:
+		audio_valle.establecer_ducking_dialogo(true)
 		audio_valle.reproducir_sfx("dialogo")
 	return true
 
 
 func _al_elegir_opcion_dialogo(relato_id: String, opcion_id: String) -> void:
+	if audio_valle:
+		audio_valle.establecer_ducking_dialogo(false)
 	var res: Dictionary = modelo.resolver_visita_vecindario(relato_id, opcion_id, int(Time.get_unix_time_from_system()))
 	if bool(res.get("ok", false)):
 		if audio_valle:
@@ -1206,6 +1211,8 @@ func _al_elegir_opcion_dialogo(relato_id: String, opcion_id: String) -> void:
 
 
 func _al_cerrar_dialogo(relato_id: String) -> void:
+	if audio_valle:
+		audio_valle.establecer_ducking_dialogo(false)
 	if not relato_id.is_empty() and not relato_id.begins_with("charla_") and not relato_id.begins_with("visita_"):
 		modelo.marcar_relato_visto(relato_id)
 		error = not guardar()
@@ -1548,6 +1555,8 @@ func _cerrar_otros_modales(excepto: Control = null) -> void:
 			p.visible = false
 	if panel_dialogo and excepto != null:
 		panel_dialogo.visible = false
+		if audio_valle:
+			audio_valle.establecer_ducking_dialogo(false)
 
 
 func alternar_panel_taller(mostrar: bool) -> void:

@@ -160,10 +160,64 @@ class BusEstereo:
 
         wetL = procesar_canal(self.L, combs_L, ap_L)
         wetR = procesar_canal(self.R, combs_R, ap_R)
-        dry = 1.0 - mezcla_wet * 0.32
+        dry = 1.0 - mezcla_wet * 0.34
         for i in range(N):
             self.L[i] = self.L[i] * dry + wetL[i] * mezcla_wet
             self.R[i] = self.R[i] * dry + wetR[i] * mezcla_wet
+
+    def aplicar_amplitud_ms(self, width: float = 1.28, calidez_lp: float = 0.0) -> None:
+        """Procesamiento Mid/Side (M/S) profesional + calidez opcional tipo cinta (low-pass suave).
+        width > 1.0 abre el campo estéreo manteniendo graves/centro sólidos.
+        """
+        N = self.n
+        L = self.L
+        R = self.R
+        # Suavizado de cinta suave (shaving de agudos metálicos duros)
+        if calidez_lp > 0.0:
+            a = max(0.0, min(0.65, calidez_lp))
+            b = 1.0 - a
+            pL = L[-1] if self.circular else 0.0
+            pR = R[-1] if self.circular else 0.0
+            for i in range(N):
+                pL = L[i] * b + pL * a
+                pR = R[i] * b + pR * a
+                L[i] = pL
+                R[i] = pR
+        if abs(width - 1.0) > 0.01:
+            for i in range(N):
+                mid = (L[i] + R[i]) * 0.5
+                side = (L[i] - R[i]) * 0.5 * width
+                L[i] = mid + side
+                R[i] = mid - side
+
+    def sumar_haas(self, inicio_seg: float, muestras: list[float], amp: float = 1.0,
+                   pan: float = 0.0, retardo_ms: float = 14.0) -> None:
+        """Suma un sonido con efecto Haas sutil (micro-retardo 10-20 ms en canal opuesto)
+        para lograr amplitud espacial orgánica y soñadora en guitarra/ronroco/felt piano.
+        """
+        p = max(-1.0, min(1.0, pan))
+        ang = (p + 1.0) * (math.pi * 0.25)
+        gL = math.cos(ang) * amp
+        gR = math.sin(ang) * amp
+        d_samp = int(round((retardo_ms / 1000.0) * SR))
+        i0 = int(round(inicio_seg * SR))
+        L = self.L
+        R = self.R
+        N = self.n
+        offL = 0 if p <= 0.0 else d_samp
+        offR = d_samp if p <= 0.0 else 0
+        if self.circular:
+            for k, v in enumerate(muestras):
+                L[(i0 + k + offL) % N] += v * gL
+                R[(i0 + k + offR) % N] += v * gR
+        else:
+            for k, v in enumerate(muestras):
+                idxL = i0 + k + offL
+                idxR = i0 + k + offR
+                if 0 <= idxL < N:
+                    L[idxL] += v * gL
+                if 0 <= idxR < N:
+                    R[idxR] += v * gR
 
     def masterizar_y_guardar(self, ruta: Path, pico_objetivo: float = 0.86, dc_block: bool = True) -> None:
         """Elimina DC offset, aplica saturación suave cálida (tanh), normaliza y escribe WAV estéreo 16-bit."""
@@ -532,4 +586,139 @@ def trino_pajaro(f0: float, f1: float, dur: float, amp: float = 0.18) -> list[fl
         fase += 2.0 * math.pi * freq / SR
         env = math.sin(math.pi * u) ** 1.3
         out[i] = (0.85 * math.sin(fase) + 0.15 * math.sin(2.0 * fase)) * env * amp
+    return out
+
+
+# =============================================================================
+# INSTRUMENTOS AMBIENTALES ARGENTINOS (v3.6.0 · INSPIRACIÓN SANTAOLALLA & COZY)
+# =============================================================================
+
+def ronroco_santaolalla(freq: float, dur: float, amp: float = 0.24, con_octava: bool = True, seed: int = 601) -> list[float]:
+    """Ronroco argentino de cuerdas dobles con timbre amaderado, micro-roce de dedo/traste
+    y resonancia acampanada prolongada (inspirado en Gustavo Santaolalla).
+    """
+    s_a = guitarra_nylon(freq, dur, amp * 0.56, brillo=0.64, seed=seed)
+    s_b = guitarra_nylon(freq * 1.0026, dur, amp * 0.44, brillo=0.58, seed=seed + 29)
+    n = len(s_a)
+    out = [s_a[i] + s_b[i] for i in range(n)]
+    if con_octava and freq >= 180.0:
+        s_oct = guitarra_nylon(freq * 0.5, dur, amp * 0.28, brillo=0.36, seed=seed + 53)
+        for i in range(n):
+            out[i] += s_oct[i]
+    # Micro-textura táctil de yema y traste (primeros 18 ms) para intimidad acústica real
+    rng = RNG(seed + 91)
+    lp = 0.0
+    n_tx = min(n, int(SR * 0.022))
+    for i in range(n_tx):
+        t = i / SR
+        lp = lp * 0.72 + rng.next_f() * 0.28
+        out[i] += lp * math.exp(-130.0 * t) * amp * 0.16
+    return out
+
+
+def felt_piano(freq: float, dur: float, amp: float = 0.22, seed: int = 701) -> list[float]:
+    """Piano acústico con sordina de fieltro (Felt Piano): ataque aterciopelado,
+    armónicos suaves con calidez íntima y golpe sutil de martillo de fieltro.
+    """
+    n = max(1, int(dur * SR))
+    out = [0.0] * n
+    w = 2.0 * math.pi * freq / SR
+    w_det = 2.0 * math.pi * (freq * 1.0009) / SR
+    rng = RNG(seed + int(freq))
+    lp_f = 0.0
+    fade_out = min(n // 4, int(SR * 0.09))
+    # Decaimiento natural más largo en graves, más dulce en agudos
+    dec_base = 0.85 if freq < 320.0 else (1.25 if freq < 640.0 else 1.85)
+    for i in range(n):
+        t = i / SR
+        atk = min(1.0, t / 0.024)
+        env = atk * math.exp(-dec_base * t)
+        if i >= n - fade_out and fade_out > 0:
+            env *= (n - 1 - i) / fade_out
+        # Timbre cálido de fieltro: fundamental dominante, 2º dulce, 3º muy suave
+        v = (
+            0.70 * math.sin(w * i)
+            + 0.45 * math.sin(w_det * i)
+            + 0.22 * math.sin(w * 2.0 * i) * math.exp(-2.8 * t)
+            + 0.06 * math.sin(w * 3.0 * i) * math.exp(-6.5 * t)
+        )
+        # Toque sutil del martillo de fieltro sobre la cuerda (primeros 25 ms)
+        if i < 800:
+            lp_f = lp_f * 0.88 + rng.next_f() * 0.12
+            v += lp_f * math.exp(-95.0 * t) * 0.14
+        out[i] = v * env * amp * 0.72
+    return out
+
+
+def cello_drone_estereo(notas: list[str], dur: float, amp: float = 0.11, seed: int = 801) -> tuple[list[float], list[float]]:
+    """Colchón envolvente estéreo de cuerdas graves/cello frotado con respiración lenta
+    y ligera diferencia de fase entre L y R para abrir los Sides sin ensuciar el centro.
+    """
+    n = max(1, int(dur * SR))
+    L = [0.0] * n
+    R = [0.0] * n
+    freqs = [nota_hz(nom) for nom in notas]
+    norm = 1.0 / max(1.0, math.sqrt(len(freqs)))
+    atk = min(1.4, dur * 0.30)
+    rel = min(1.6, dur * 0.32)
+    # Dos voces por nota (L y R ligeramente desafinadas ±3 cents con LFO de arco opuesto)
+    datos = [(f, 2.0 * math.pi * f / SR, 2.0 * math.pi * (f * 1.0017) / SR, 0.35 + k * 0.19) for k, f in enumerate(freqs)]
+    for i in range(n):
+        t = i / SR
+        if t < atk:
+            env = math.sin((t / max(0.001, atk)) * math.pi * 0.5)
+        elif t > dur - rel:
+            env = math.cos(((t - (dur - rel)) / max(0.001, rel)) * math.pi * 0.5)
+        else:
+            env = 0.90 + 0.10 * math.sin(2.0 * math.pi * 0.22 * t)
+        sL = 0.0
+        sR = 0.0
+        for _f, wL, wR, ph in datos:
+            vib = 1.0 + 0.003 * math.sin(2.0 * math.pi * 4.4 * t + ph)
+            aL = wL * i * vib
+            aR = wR * i * vib + ph
+            sL += 0.72 * math.sin(aL) + 0.24 * math.sin(2.0 * aL) + 0.09 * math.sin(3.0 * aL) + 0.03 * math.sin(4.0 * aL)
+            sR += 0.72 * math.sin(aR) + 0.24 * math.sin(2.0 * aR) + 0.09 * math.sin(3.0 * aR) + 0.03 * math.sin(4.0 * aR)
+        g = norm * env * amp * 0.45
+        L[i] = sL * g
+        R[i] = sR * g
+    return L, R
+
+
+def canto_chingolo(amp: float = 0.12) -> list[float]:
+    """Canto característico del chingolo argentino: 3 silbidos claros + trino descendente suave."""
+    dur = 0.85
+    n = int(SR * dur)
+    out = [0.0] * n
+    notas = [(0.00, 3100.0, 0.13), (0.17, 3450.0, 0.14), (0.35, 2950.0, 0.12), (0.50, 3300.0, 0.28)]
+    for idx_n, (off, f0, d) in enumerate(notas):
+        i0 = int(off * SR)
+        m = int(d * SR)
+        fase = 0.0
+        for k in range(m):
+            t = k / SR
+            u = t / max(0.001, d)
+            if idx_n == 3:
+                # Trino rápido final típico del chingolo
+                f = f0 - 480.0 * u + 190.0 * math.sin(2.0 * math.pi * 28.0 * t)
+            else:
+                f = f0 + 90.0 * math.sin(math.pi * u)
+            fase += 2.0 * math.pi * f / SR
+            env = math.sin(math.pi * u) ** 1.1
+            if i0 + k < n:
+                out[i0 + k] += math.sin(fase) * env * amp
+    return out
+
+
+def grillo_nocturno(freq: float = 4150.0, dur: float = 0.42, pulsos: int = 4, amp: float = 0.065) -> list[float]:
+    """Chirrido suave y orgánico de grillo nocturno patagónico (sin estridencia)."""
+    n = int(SR * dur)
+    out = [0.0] * n
+    w = 2.0 * math.pi * freq / SR
+    for i in range(n):
+        t = i / SR
+        u = t / max(0.001, dur)
+        pulso = max(0.0, math.sin(math.pi * pulsos * u)) ** 2.2
+        env = math.sin(math.pi * u) * pulso
+        out[i] = (0.85 * math.sin(w * i) + 0.15 * math.sin(w * 2.0 * i)) * env * amp
     return out

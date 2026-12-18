@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 3.5.0 (Edición Sinfonía del Valle · Banda Sonora Polifónica Estéreo 32 kHz con Crossfade, Paisajes Sonoros de Acequia/Lluvia y 13 SFX Multicapa · 20 WAV Estéreo · 124 Sprites PNG · Guardado v15 · Servidor D2 Público · 45 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 3.6.0 (Edición Paisaje Sonoro Ambiental Estéreo · Ronroco Argentino, Felt Piano, Cello Mid/Side, Suites de 36 s con Espacio Negativo, Grillos Nocturnos, Low-Pass Adaptativo y Ducking · 21 WAV Estéreo · 124 Sprites PNG · Guardado v15 · Servidor D2 Público · 46 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 
