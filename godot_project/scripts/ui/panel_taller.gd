@@ -164,12 +164,12 @@ func _construir_tab_plaza_feria(tabs: TabContainer) -> void:
 	box.add_child(tit_dec)
 
 	var g_dec := GridContainer.new()
-	g_dec.columns = 4
+	g_dec.columns = 3
 	g_dec.add_theme_constant_override("h_separation", 8)
-	g_dec.add_theme_constant_override("v_separation", 6)
+	g_dec.add_theme_constant_override("v_separation", 5)
 	box.add_child(g_dec)
 
-	for did in ["decor_lamp", "decor_bench", "decor_pergola", "decor_fountain"]:
+	for did in ["decor_lamp", "decor_bench", "decor_pergola", "decor_fountain", "decor_willow", "decor_flowerbox"]:
 		var dd: Dictionary = SistemaRelatos.DECORACIONES_CATALOGO[did]
 		var id_cap: String = did
 		_registrar_boton(g_dec, did, "%s ($R %d)" % [str(dd["nombre"]), int(dd["costo"])], func() -> void:
@@ -485,7 +485,7 @@ func refrescar(mod, parcela_idx: int) -> void:
 		var bel: int = SistemaRelatos.puntos_belleza(d)
 		var n_fer: int = int(d.get("relatos", {}).get("feria_entregas", 0))
 		_lbl_plaza_feria.text = "Plaza de La Vuelta: %d/%d adornos  ·  Belleza ★%d  ·  Entregas en Feria Artesanal: %d" % [n_dec, SistemaRelatos.MAX_DECORACIONES, bel, n_fer]
-		for did in ["decor_lamp", "decor_bench", "decor_pergola", "decor_fountain"]:
+		for did in ["decor_lamp", "decor_bench", "decor_pergola", "decor_fountain", "decor_willow", "decor_flowerbox"]:
 			if _botones.has(did):
 				_botones[did].disabled = n_dec >= SistemaRelatos.MAX_DECORACIONES
 		for ped in SistemaRelatos.FERIA_PEDIDOS:

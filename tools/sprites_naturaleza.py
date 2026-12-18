@@ -675,3 +675,50 @@ def gen_iconos_y_emblemas() -> None:
     im.p(11, 7, hex_rgba("2e6620"))
     im.sel_out(dark_factor=0.38, alpha_thr=210)
     im.save("icon_mate.png")
+
+    # --- Perro Ovejero Criollo "Pampa" en perfil 3/4 (2 frames animados · 36x36 · v3.4.0) ---
+    pampa_g1 = [
+        "....BB............",
+        "...BTTB...........",
+        "..BTTTBB..........",
+        ".NTTKTTB..........",
+        "..BTTTTB........B.",
+        "...BTTCC.......BB.",
+        "....CCSCBBBBB.BB..",
+        "....BTTTTTTTTBB...",
+        "....BTTTTTTTTB....",
+        "....BTTWWWWTTB....",
+        "....BTT....TTB....",
+        "....BT.....TB.....",
+        "...BWW....BWW.....",
+    ]
+    pampa_g2 = [
+        "....BB............",
+        "...BTTB...........",
+        "..BTTTBB........B.",
+        ".NTTKTTB.......BB.",
+        "..BTTTTB......BB..",
+        "...BTTCC.....BB...",
+        "....CCSCBBBBBB....",
+        "....BTTTTTTTTB....",
+        "....BTTTTTTTTB....",
+        "....BTTWWWWTTB....",
+        "...BTT......TTB...",
+        "..BWW........WWB..",
+        "..................",
+    ]
+    pal_pampa = {
+        "B": hex_rgba("54351e"),
+        "T": hex_rgba("c98e52"),
+        "W": hex_rgba("f7eed7"),
+        "K": hex_rgba("1d2026"),
+        "N": hex_rgba("211d1c"),
+        "C": hex_rgba("3db8e8"),
+        "S": hex_rgba("fff6d6"),
+    }
+    for fname_pm, grid_pm in [("pet_pampa.png", pampa_g1), ("pet_pampa_2.png", pampa_g2)]:
+        pm = Canvas(36, 36)
+        pm.ellipse(18, 29, 10, 4, (18, 28, 40, 62))
+        pm.pixel_grid(grid_pm, pal_pampa, ox=9, oy=16)
+        pm.sel_out(dark_factor=0.40, alpha_thr=200)
+        pm.save(fname_pm)

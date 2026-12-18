@@ -13,11 +13,13 @@ signal construccion_celda_cambiada(celda: Vector2i)
 signal construccion_rotar_solicitada()
 signal cartel_pulsado()
 signal fauna_pulsada(especie_id: String)
+signal mascota_pulsada()
 signal orientacion_cambiada(nueva_orientacion: int)
 signal seguir_protagonista_solicitado()
 
 const ORIGEN_GRILLA: Vector2 = Vector2(640.0, 128.0)
 const CARTEL_CELDA: Vector2i = Vector2i(2, 7)
+const PAMPA_CELDA: Vector2i = Vector2i(3, 2)
 const PARCELA_ACTIVA: Vector2i = Vector2i(4, 5)
 const PARCELA_FUTURA: Vector2i = Vector2i(7, 5)
 const PARCELA_1: Vector2i = Vector2i(4, 5)
@@ -161,7 +163,8 @@ func _cargar_sprites() -> void:
 		"crop_wheat_1", "crop_wheat_2", "crop_wheat_3", "crop_pea", "crop_sunflower", "crop_pumpkin",
 		"house_base", "house_roof", "shed", "cistern", "coop_hens", "coop_hens_2", "oven_idle", "oven_lit",
 		"jam_house", "jam_house_2", "winery_house", "winery_house_2",
-		"decor_lamp", "decor_bench", "decor_pergola", "decor_fountain",
+		"decor_lamp", "decor_bench", "decor_pergola", "decor_fountain", "decor_willow", "decor_flowerbox",
+		"pet_pampa", "pet_pampa_2",
 		"worker_luz", "worker_luz_2", "worker_malena", "worker_malena_2",
 		"worker_ramiro", "worker_ramiro_2", "worker_nadia", "worker_nadia_2",
 		"tree_primavera", "tree_verano", "tree_otono", "tree_invierno",
@@ -489,6 +492,11 @@ func seleccionar_celda(celda: Vector2i) -> String:
 		if not dec_c.is_empty():
 			queue_redraw()
 			return "decoracion"
+		if celda == PAMPA_CELDA:
+			animar_rebote_celda(PAMPA_CELDA)
+			mascota_pulsada.emit()
+			queue_redraw()
+			return "mascota"
 		var esp_fauna: Dictionary = SistemaFauna.especie_en_celda(celda)
 		if not esp_fauna.is_empty():
 			fauna_pulsada.emit(str(esp_fauna["id"]))
@@ -584,6 +592,7 @@ func _draw() -> void:
 	_dibujar_decoraciones()
 	_dibujar_cartel_entrada()
 	_dibujar_fauna_silvestre()
+	_dibujar_mascota_pampa()
 	_dibujar_equipo_chacra()
 	_dibujar_vinculo_luz()
 	_dibujar_preview_construccion()
@@ -1586,7 +1595,7 @@ func _dibujar_decoraciones() -> void:
 		_dibujar_sombra_proyectada(c + Vector2(0.0, 2.0), 15.0, 6.5)
 		if tex:
 			var sz := tex.get_size() * esc
-			var off_y: float = 11.0 if did == "decor_fountain" else (10.0 if did == "decor_pergola" else 8.0)
+			var off_y: float = 14.0 if did == "decor_willow" else (11.0 if did == "decor_fountain" else (10.0 if did == "decor_pergola" else 8.0))
 			draw_texture_rect(tex, Rect2(c + Vector2(-sz.x * 0.5, off_y - sz.y), sz), false)
 		if did == "decor_lamp" and (franja_horaria == "atardecer" or franja_horaria == "noche"):
 			var pulso_l: float = 0.24 if franja_horaria == "noche" else 0.14
@@ -1643,6 +1652,22 @@ func _dibujar_fauna_silvestre() -> void:
 		var marca_col: Color = Color("7dffb8") if avistado else COLOR_RESALTADO
 		var pulso_f: float = 1.0 if (movimiento_reducido or avistado) else (0.75 + 0.25 * sin(t_f * 4.0))
 		draw_circle(c + Vector2(0.0, -38.0 if eid == "hornero" else -24.0), 3.0 * pulso_f, marca_col)
+
+
+func _dibujar_mascota_pampa() -> void:
+	if edificio_en_celda(PAMPA_CELDA) != "" or not decoracion_en_celda(PAMPA_CELDA).is_empty():
+		return
+	var c_p: Vector2 = _cm(PAMPA_CELDA)
+	var esc_p: Vector2 = _escala_rebote(PAMPA_CELDA)
+	var f2: bool = not movimiento_reducido and (int(anim_tiempo * 2.2) % 2 == 1)
+	var tex_p := _spr("pet_pampa_2") if (f2 and _spr("pet_pampa_2")) else _spr("pet_pampa")
+	var paso_x: float = 0.0 if movimiento_reducido else sin(anim_tiempo * 0.9) * 3.5
+	var salto_y: float = 0.0 if movimiento_reducido else (-absf(sin(anim_tiempo * 2.2)) * 1.4)
+	if tex_p:
+		var sz_p := tex_p.get_size() * esc_p
+		draw_texture_rect(tex_p, Rect2(c_p + Vector2(paso_x - sz_p.x * 0.5, 10.0 + salto_y - sz_p.y), sz_p), false)
+	if _celda_en_foco(PAMPA_CELDA):
+		_dibujar_etiqueta_mundo(c_p + Vector2(paso_x, -26.0), "Pampa ♥ (clic para acariciar)", Color("ffbad2"))
 
 
 func _dibujar_equipo_chacra() -> void:
@@ -1720,6 +1745,8 @@ func _texto_tooltip_celda(celda: Vector2i) -> String:
 		if not dec_h.is_empty():
 			var d_info: Dictionary = SistemaRelatos.DECORACIONES_CATALOGO.get(str(dec_h.get("id", "")), {})
 			return "%s · Clic para inspeccionar o retirar" % str(d_info.get("nombre", "Decoración"))
+		if celda == PAMPA_CELDA:
+			return "Pampa · Perro ovejero · Clic para acariciar ♥"
 		for esp in SistemaFauna.ESPECIES:
 			if esp["celda"] == celda:
 				var av: bool = bool((estado_vista.get("libreta_fauna", {}) as Dictionary).get(str(esp["id"]), false))

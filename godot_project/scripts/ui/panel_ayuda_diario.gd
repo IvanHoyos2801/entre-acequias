@@ -28,7 +28,7 @@ func _ready() -> void:
 	add_theme_stylebox_override("panel", _estilo(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.97), COLOR_RESALTADO, 10))
 
 	var raiz := VBoxContainer.new()
-	raiz.add_theme_constant_override("separation", 5)
+	raiz.add_theme_constant_override("separation", 3)
 	add_child(raiz)
 
 	var cab := HBoxContainer.new()
@@ -85,7 +85,7 @@ func _ready() -> void:
 
 	_lbl_patrimonio = Label.new()
 	_lbl_patrimonio.text = "Patrimonio estimado: $R 20"
-	_lbl_patrimonio.add_theme_font_size_override("font_size", 12)
+	_lbl_patrimonio.add_theme_font_size_override("font_size", 11)
 	_lbl_patrimonio.add_theme_color_override("font_color", Color("7dffb8"))
 	_lbl_patrimonio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	raiz.add_child(_lbl_patrimonio)
@@ -185,7 +185,7 @@ func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros:
 	if entradas.is_empty():
 		_lbl_diario.text = "Todavía no registraste acciones en esta sesión. Sembrá en P1 o explorá el Mapa regional."
 	else:
-		var ultimas: Array[String] = entradas.slice(0, mini(2, entradas.size()))
+		var ultimas: Array[String] = entradas.slice(0, mini(1, entradas.size()))
 		_lbl_diario.text = "\n".join(ultimas)
 	if _lbl_patrimonio != null and not resumen_pat.is_empty():
 		_lbl_patrimonio.text = (resumen_pat + "\n" + resumen_col) if not resumen_col.is_empty() else resumen_pat

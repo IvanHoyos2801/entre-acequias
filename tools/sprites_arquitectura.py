@@ -1025,3 +1025,56 @@ def gen_arquitectura() -> None:
     ft.circle(28, 12, 2, hex_rgba("ffffff"))
     ft.sel_out(dark_factor=0.40, alpha_thr=200)
     ft.save("decor_fountain.png")
+
+    # 12e. Sauce llorón ribereño con mesita de mate (decor_willow.png · 64x72 · v3.4.0)
+    wl = Canvas(64, 72)
+    wl.ellipse(32, 61, 22, 9, (18, 28, 40, 60))
+    # Tronco nudoso de sauce
+    wl.poly([(28, 59), (36, 59), (35, 34), (29, 34)], hex_rgba("5e3d24"))
+    wl.line(30, 35, 30, 58, hex_rgba("8f633e"))
+    wl.line(35, 35, 35, 58, hex_rgba("3d2616"))
+    # Mesita chiquita con termo y mate al pie del sauce
+    wl.rect(40, 53, 8, 5, hex_rgba("8a552b"))
+    wl.rect(39, 52, 10, 2, hex_rgba("c98b52"))
+    wl.rect(42, 48, 2, 4, hex_rgba("2e7a8c"))  # termo
+    wl.rect(45, 50, 2, 2, hex_rgba("6e3e1c"))  # mate
+    # Copa frondosa verde sauce con ramas caídas (llorón)
+    pal_wl = (
+        hex_rgba("244f28"),
+        hex_rgba("3b7a38"),
+        hex_rgba("62ab48"),
+        hex_rgba("93d65e"),
+        hex_rgba("ccf28a"),
+    )
+    for idx_w, (wx, wy, rx, ry) in enumerate([
+        (32, 22, 16, 11), (20, 29, 11, 10), (44, 29, 11, 10), (32, 14, 12, 8)
+    ]):
+        wl.leaf_cluster(wx, wy, rx, ry, pal_wl, seed=150 + idx_w, density=1.2)
+    # Ramitas colgantes finas del sauce llorón
+    for rx_c, h_c in [(14, 18), (19, 22), (25, 20), (39, 20), (45, 21), (50, 16)]:
+        wl.line(rx_c, 30, rx_c, 30 + h_c, hex_rgba("4f9440"))
+        wl.line(rx_c + 1, 31, rx_c + 1, 29 + h_c, hex_rgba("88cc58"))
+    wl.sel_out(dark_factor=0.40, alpha_thr=200)
+    wl.save("decor_willow.png")
+
+    # 12f. Cantero de flores del Alto Valle (decor_flowerbox.png · 48x44 · v3.4.0)
+    fb = Canvas(48, 44)
+    fb.ellipse(24, 34, 17, 7, (18, 28, 40, 56))
+    # Cajón isométrico de madera con tierra rica
+    fb.poly([(10, 27), (24, 35), (24, 28), (10, 20)], hex_rgba("a86b38"))
+    fb.poly([(24, 35), (38, 27), (38, 20), (24, 28)], hex_rgba("7d4b23"))
+    fb.poly([(24, 14), (38, 20), (24, 28), (10, 20)], hex_rgba("4f331d"))
+    fb.line(10, 20, 24, 28, hex_rgba("de9e62"))
+    fb.line(24, 28, 38, 20, hex_rgba("bf8048"))
+    # Follaje y flores (malvones rojos, lavandas violetas y margaritas crema)
+    pal_fl = (hex_rgba("1e4f24"), hex_rgba("347d32"), hex_rgba("5ab346"), hex_rgba("8cd962"), hex_rgba("c9f58c"))
+    fb.leaf_cluster(20, 19, 7.0, 4.5, pal_fl, seed=171, density=1.2)
+    fb.leaf_cluster(28, 19, 7.0, 4.5, pal_fl, seed=173, density=1.2)
+    for fx, fy, col_f in [
+        (16, 17, "e64538"), (21, 14, "9e5cd6"), (25, 19, "fff5c2"),
+        (29, 15, "e64538"), (33, 18, "b073e6"), (23, 22, "ffd24c"),
+    ]:
+        fb.circle(fx, fy, 2, hex_rgba(col_f))
+        fb.p(fx, fy, hex_rgba("ffffff"))
+    fb.sel_out(dark_factor=0.40, alpha_thr=200)
+    fb.save("decor_flowerbox.png")

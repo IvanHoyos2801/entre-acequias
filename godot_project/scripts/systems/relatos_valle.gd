@@ -20,6 +20,8 @@ const DECORACIONES_CATALOGO: Dictionary = {
 	"decor_bench": {"id": "decor_bench", "nombre": "Banco de plaza", "costo": 15, "belleza": 2, "sprite": "decor_bench", "desc": "Banco de madera cálida y hierro forjado"},
 	"decor_pergola": {"id": "decor_pergola", "nombre": "Pérgola con parra", "costo": 28, "belleza": 3, "sprite": "decor_pergola", "desc": "Sombra verde y uvas Malbec"},
 	"decor_fountain": {"id": "decor_fountain", "nombre": "Fuente de piedra", "costo": 35, "belleza": 4, "sprite": "decor_fountain", "desc": "Agua cristalina patagónica animada"},
+	"decor_willow": {"id": "decor_willow", "nombre": "Sauce llorón", "costo": 32, "belleza": 4, "sprite": "decor_willow", "desc": "Sombra ribereña con mesita y mate"},
+	"decor_flowerbox": {"id": "decor_flowerbox", "nombre": "Cantero floral", "costo": 12, "belleza": 2, "sprite": "decor_flowerbox", "desc": "Malvones, lavandas y margaritas del valle"},
 }
 
 const FERIA_PEDIDOS: Array[Dictionary] = [
@@ -198,6 +200,15 @@ const RELATOS: Dictionary = {
 			"Ya podés elaborar Vino Malbec ($R 34 c/u) y Yerba Mate estacionada ($R 28 c/u). ¡Y si habilitás Cuyo o Litoral en el Mapa, ganás +1 unidad extra en cada tanda!",
 		],
 	},
+	"pampa_bienvenida": {
+		"id": "pampa_bienvenida",
+		"personaje": "luz",
+		"titulo": "Pampa, el guardián de La Vuelta",
+		"paginas": [
+			"¡Mirá cómo mueve la cola Pampa! Es el perro ovejero criollo de la chacra, siempre atento al patio con su pañuelo celeste.",
+			"Podés acariciarlo cada vez que pases por la casa. ¡Y revisá el nuevo Libro Contable en Diario [F1] para seguir tus ingresos y cosechas!",
+		],
+	},
 	"estacion_primavera": {
 		"id": "estacion_primavera",
 		"personaje": "luz",
@@ -350,6 +361,12 @@ static func estado_inicial() -> Dictionary:
 		"regionales_elaborados": 0,
 		"decoraciones": [],
 		"feria_entregas": 0,
+		"estadisticas": {
+			"ingresos_totales": 0,
+			"cosechas_totales": 0,
+			"ventas_totales": 0,
+			"caricias_pampa": 0,
+		},
 	}
 
 
@@ -383,6 +400,16 @@ static func validar_estado(raw: Variant) -> Dictionary:
 		out["regionales_elaborados"] = maxi(0, int(src["regionales_elaborados"]))
 	if src.has("feria_entregas"):
 		out["feria_entregas"] = maxi(0, int(src["feria_entregas"]))
+	if src.has("estadisticas"):
+		if typeof(src["estadisticas"]) != TYPE_DICTIONARY:
+			return {"ok": false, "datos": {}, "error": "relatos.estadisticas inválido"}
+		var st_s: Dictionary = src["estadisticas"]
+		out["estadisticas"] = {
+			"ingresos_totales": maxi(0, int(st_s.get("ingresos_totales", 0))),
+			"cosechas_totales": maxi(0, int(st_s.get("cosechas_totales", 0))),
+			"ventas_totales": maxi(0, int(st_s.get("ventas_totales", 0))),
+			"caricias_pampa": maxi(0, int(st_s.get("caricias_pampa", 0))),
+		}
 	if src.has("decoraciones"):
 		if typeof(src["decoraciones"]) != TYPE_ARRAY:
 			return {"ok": false, "datos": {}, "error": "relatos.decoraciones inválido"}
@@ -626,6 +653,16 @@ static func obtener_pedido_feria(pedido_id: String) -> Dictionary:
 		if str(p["id"]) == pedido_id:
 			return p
 	return {}
+
+
+static func resumen_contable(d: Dictionary) -> String:
+	var st: Dictionary = d.get("relatos", {}).get("estadisticas", {})
+	return "Libro contable · Ingresos acumulados: $R %d · Ventas/Entregas: %d · Cosechas: %d u · Caricias a Pampa: %d ♥" % [
+		int(st.get("ingresos_totales", 0)),
+		int(st.get("ventas_totales", 0)),
+		int(st.get("cosechas_totales", 0)),
+		int(st.get("caricias_pampa", 0)),
+	]
 
 
 static func resumen_coleccion(d: Dictionary) -> String:

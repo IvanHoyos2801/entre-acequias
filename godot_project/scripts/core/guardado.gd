@@ -5,7 +5,7 @@ extends RefCounted
 ## Migra automáticamente desde Semilla v1 (semilla_v1.dat) y versiones v2..v10 conservando originales.
 ## Contrato: specifications/save_system.md
 
-const VERSION_ACTUAL: int = 14
+const VERSION_ACTUAL: int = 15
 const RUTA_V1: String = "user://semilla_v1.dat"
 const RUTA_ACTUAL: String = "user://la_chacra_v2.dat"
 const RUTA_RESPALDO: String = "user://la_chacra_v2.bak"

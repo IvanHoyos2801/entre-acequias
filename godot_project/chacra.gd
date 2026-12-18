@@ -608,6 +608,8 @@ func _finalizar_parcela(idx: int, t_fin: int) -> void:
 	var cultivo_id: String = str(p["cultivo"])
 	var salida: int = int(p["salida"])
 	d["inv"][cultivo_id] = int(d["inv"][cultivo_id]) + salida
+	var est_c: Dictionary = d["relatos"]["estadisticas"]
+	est_c["cosechas_totales"] = int(est_c.get("cosechas_totales", 0)) + salida
 	var datos_cultivo: Dictionary = catalogo.obtener("crops", cultivo_id)
 	var familia: String = str(datos_cultivo.get("family", ""))
 	if not familia.is_empty():
@@ -1655,10 +1657,34 @@ func entregar_feria_artesanal(pedido_id: String, t: int) -> Dictionary:
 		d["inv"][str(prod)] = int(d["inv"][str(prod)]) - int(inputs[prod])
 	var premio: int = int(ped["premio"])
 	d["pesos"] = int(d["pesos"]) + premio
+	_registrar_ingreso(premio, true)
 	d["relatos"]["feria_entregas"] = int(d["relatos"].get("feria_entregas", 0)) + 1
 	d["seq"] = int(d["seq"]) + 1
 	_sincronizar_hacia_espejos()
 	return {"ok": true, "titulo": str(ped["titulo"]), "premio": premio, "total_feria": int(d["relatos"]["feria_entregas"])}
+
+
+func _registrar_ingreso(monto: int, contar_venta: bool = true) -> void:
+	if monto <= 0:
+		return
+	var st: Dictionary = d["relatos"]["estadisticas"]
+	st["ingresos_totales"] = int(st.get("ingresos_totales", 0)) + monto
+	if contar_venta:
+		st["ventas_totales"] = int(st.get("ventas_totales", 0)) + 1
+
+
+func acariciar_pampa() -> Dictionary:
+	_sincronizar_desde_espejos()
+	var st: Dictionary = d["relatos"]["estadisticas"]
+	var n: int = int(st.get("caricias_pampa", 0)) + 1
+	st["caricias_pampa"] = n
+	var frases: Array[String] = [
+		"¡Guau! Pampa mueve la cola feliz junto a la galería ♥",
+		"Pampa se sienta orgulloso cuidando las acequias ♥",
+		"¡Guau! Pampa te saluda agitando su pañuelo celeste ♥",
+		"Pampa disfruta el sol del Alto Valle a tu lado ♥",
+	]
+	return {"ok": true, "caricias": n, "frase": frases[(n - 1) % frases.size()]}
 
 
 func mover_edificio(edificio_id: String, nuevo_x: int, nuevo_y: int, rotacion: int, t: int) -> bool:
@@ -2087,7 +2113,9 @@ func vender_producto(producto_id: String, cantidad: int, t: int) -> bool:
 	if _cantidad_libre_interna(producto_id) < cantidad:
 		return false
 	d["inv"][producto_id] = int(d["inv"][producto_id]) - cantidad
-	d["pesos"] = int(d["pesos"]) + precio * cantidad
+	var ingreso_v: int = precio * cantidad
+	d["pesos"] = int(d["pesos"]) + ingreso_v
+	_registrar_ingreso(ingreso_v, true)
 	_sincronizar_hacia_espejos()
 	return true
 
@@ -2117,7 +2145,9 @@ func entregar_pedido(mission_id: String, t: int) -> bool:
 
 	for prod in inputs:
 		d["inv"][str(prod)] = int(d["inv"][str(prod)]) - int(inputs[prod])
-	d["pesos"] = int(d["pesos"]) + int(mis["reward"])
+	var premio_m: int = int(mis["reward"])
+	d["pesos"] = int(d["pesos"]) + premio_m
+	_registrar_ingreso(premio_m, true)
 	if bool(mis.get("once", true)):
 		d["entregas"][mission_id] = true
 	if mission_id == "club_huevos":
@@ -2167,6 +2197,7 @@ func actuar(id: String, t: int) -> bool:
 			return entregar_pedido("club_huevos", t)
 		"vender":
 			var vendido: bool = false
+			var total_venta: int = 0
 			for prod_id in PRODUCTOS_INVENTARIO:
 				var precio_v: int = precio_venta_producto(prod_id)
 				if precio_v <= 0:
@@ -2174,9 +2205,12 @@ func actuar(id: String, t: int) -> bool:
 				var cant: int = _cantidad_libre_interna(prod_id)
 				if cant > 0:
 					d["inv"][prod_id] = int(d["inv"][prod_id]) - cant
-					d["pesos"] = int(d["pesos"]) + cant * precio_v
+					var sub_v: int = cant * precio_v
+					d["pesos"] = int(d["pesos"]) + sub_v
+					total_venta += sub_v
 					vendido = true
 			if vendido:
+				_registrar_ingreso(total_venta, true)
 				_sincronizar_hacia_espejos()
 			return vendido
 		_:
@@ -2434,7 +2468,9 @@ func entregar_pedido_opcional(t: int) -> bool:
 	if _cantidad_libre_interna(prod) < cant:
 		return false
 	d["inv"][prod] = int(d["inv"][prod]) - cant
-	d["pesos"] = int(d["pesos"]) + int(act["premio"])
+	var premio_po: int = int(act["premio"])
+	d["pesos"] = int(d["pesos"]) + premio_po
+	_registrar_ingreso(premio_po, true)
 	po["activo"] = {}
 	po["completados"] = int(po["completados"]) + 1
 	d["seq"] = int(d["seq"]) + 1
@@ -2525,6 +2561,7 @@ func cobrar_mision_estacion(mision_id: String, t: int) -> Dictionary:
 	var premio: int = int(def_m["premio"])
 	cobradas[mision_id] = true
 	d["pesos"] = int(d["pesos"]) + premio
+	_registrar_ingreso(premio, false)
 	d["seq"] = int(d["seq"]) + 1
 	_sincronizar_hacia_espejos()
 	return {"ok": true, "premio": premio, "titulo": str(def_m["titulo"]), "personaje": str(def_m["personaje"])}
@@ -2636,6 +2673,7 @@ func resolver_visita_vecindario(visita_id: String, opcion_id: String, t: int) ->
 		d["inv"][str(k)] = int(d["inv"].get(str(k), 0)) + int(items_otorgar[k])
 	if pesos_extra > 0:
 		d["pesos"] = int(d["pesos"]) + pesos_extra
+		_registrar_ingreso(pesos_extra, false)
 	if agua_extra > 0:
 		var max_a: int = agua_max_actual()
 		d["agua"] = mini(max_a, int(d["agua"]) + agua_extra)

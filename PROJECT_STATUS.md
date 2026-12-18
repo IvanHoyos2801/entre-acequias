@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 3.3.0 (Edición Plaza Criolla y Ferias Artesanales · Decoración Libre 1×1 con Faroles/Bancos/Pérgola/Fuente, 3 Puestos de Feria Premium, Bodega Regional, Dulcería, 5 Visitas con Decisiones y 12 Misiones · 120 Sprites PNG · Guardado v14 · Servidor D2 Público · 43 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 3.4.0 (Edición Compañero de la Chacra y Libro Contable · Perro Ovejero Pampa Interactivo, 6 Adornos de Plaza Criolla, Libro Contable en Diario, Feria Artesanal, Bodega Regional, Dulcería y 5 Visitas con Decisiones · 124 Sprites PNG · Guardado v15 · Servidor D2 Público · 44 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

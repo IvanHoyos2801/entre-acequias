@@ -4,28 +4,29 @@
 
 **Entre Acequias** es un videojuego rural argentino de gestión agropecuaria en pixel art isométrico (`2:1`), ambientado en **La Vuelta** (Alto Valle de Río Negro) y expandido hacia las seis regiones productivas de Argentina. Desarrollado en **Godot 4.7.2** (GDScript) + **Python 3** estándar (simulaciones económicas, verificación automatizada y servidor D2 aislado con CORS y SQLite).
 
-## Galería oficial (v3.3.0 · Plaza Criolla, Ferias Artesanales y Sabores Regionales)
+## Galería oficial (v3.4.0 · Compañero Pampa, Plaza Criolla y Sabores Regionales)
 
-| Plaza Criolla al atardecer (faroles, fuente, pérgola y banco) | Bodega Regional + Visita interactiva con decisiones |
+| Pampa, Sauce Llorón y Canteros (Zoom 2×) | Plaza Criolla al atardecer (faroles, fuente y pérgola) |
 |---|---|
-| ![Plaza Criolla](docs/media/10-plaza-criolla-atardecer-v33.png) | ![Bodega y Visitas](docs/media/09-bodega-visitas-v32.png) |
+| ![Pampa y Sauce](docs/media/11-pampa-sauce-v34.png) | ![Plaza Criolla](docs/media/10-plaza-criolla-atardecer-v33.png) |
 
-| Diálogos ilustrados y Dulcería del Valle | Misiones de Estación del Valle |
+| Bodega Regional + Visita interactiva con decisiones | Diálogos ilustrados y Dulcería del Valle |
 |---|---|
-| ![Diálogo y Dulcería](docs/media/07-dialogo-dulceria-v31.png) | ![Misiones](docs/media/08-misiones-estacion-v31.png) |
+| ![Bodega y Visitas](docs/media/09-bodega-visitas-v32.png) | ![Diálogo y Dulcería](docs/media/07-dialogo-dulceria-v31.png) |
 
-| Mapa fiel de Argentina | Primavera en La Vuelta |
+| Mapa fiel de Argentina | Misiones de Estación del Valle |
 |---|---|
-| ![Mapa](docs/media/07-mapa-argentina.png) | ![Primavera](docs/media/02-chacra-primavera.png) |
+| ![Mapa](docs/media/07-mapa-argentina.png) | ![Misiones](docs/media/08-misiones-estacion-v31.png) |
 
-## Características principales (v3.3.0 · Plaza Criolla y Ferias Artesanales + D2 Público)
+## Características principales (v3.4.0 · Compañero Pampa, Plaza Criolla y Libro Contable)
 
-- **Plaza Criolla, Feria Artesanal, Bodega Regional, Dulcería y Decisiones (`v3.1.0` – `v3.3.0`)**:
-  - **Decoración libre de la chacra (`1×1`, hasta 24 adornos, reembolso 100% al retirar)**: **Farol criollo** (con luz cálida al atardecer y de noche), **Banco de plaza**, **Pérgola con parra de uvas** y **Fuente de piedra** con agua animada, sumando **Belleza ★N**.
+- **Compañero Pampa, Plaza Criolla, Libro Contable, Feria, Bodega y Decisiones (`v3.1.0` – `v3.4.0`)**:
+  - **Perro Ovejero Criollo «Pampa»**: compañero animado en el patio de La Vuelta con pañuelo celeste, clicable para acariciar (`♥ ¡Guau!`, rebote elástico y relato propio) + **Libro Contable acumulado** en `Diario [F1]` (ingresos totales `\$R`, ventas/entregas, cosechas y caricias).
+  - **Decoración libre de la chacra (`1×1`, 6 adornos, hasta 24 piezas, reembolso 100% al retirar)**: **Farol criollo** (luz cálida al atardecer/noche), **Banco de plaza**, **Pérgola con parra**, **Fuente de piedra**, **Sauce llorón con mate** y **Cantero floral**, sumando **Belleza ★N**.
   - **Feria Artesanal de Temporada (`Taller → Plaza y Feria`)**: 3 puestos premium (`+31%..+35%`): *Mesa de Pan Casero* (`+\$R 32`), *Canasta de la Dulcería* (`+\$R 50`) y *Caja Regional Federal* (`+\$R 84`).
-  - **Diálogos ilustrados con opciones interactivas** (`PanelDialogo` + `SistemaRelatos`): 13 relatos únicos por hitos y estaciones, charlas contextuales a demanda con Luz, Malena, Ramiro y Nadia, y **5 Visitas del Vecindario con decisiones y regalos sin castigos** (`Visita ★` en HUD).
+  - **Diálogos ilustrados con opciones interactivas** (`PanelDialogo` + `SistemaRelatos`): 14 relatos únicos por hitos y estaciones, charlas contextuales a demanda con Luz, Malena, Ramiro y Nadia, y **5 Visitas del Vecindario con decisiones y regalos sin castigos** (`Visita ★` en HUD).
   - **Bodega y Secadero Regional** (`2×2`, `\$R 140`, **Vino Malbec** `\$R 34` con `+1` bono Cuyo y **Yerba Mate** `\$R 28` con `+1` bono Litoral) y **Dulcería Artesanal** (`2×2`, `\$R 110`, **Dulce de Anco** `\$R 22` y **Galletas del Valle** `\$R 16`).
-  - **12 Misiones de Estación** (3 por estación, sin vencimiento punitivo), colección en el Diario (`F1`) y **Guardado v14**.
+  - **12 Misiones de Estación** (3 por estación, sin vencimiento punitivo), colección en el Diario (`F1`) y **Guardado v15**.
 
 - **Chacra en tiempo real con progreso offline exacto** (`EA-001` a `EA-021`):
   - Grilla isométrica `12×12`, cámara con zoom entero (`1×/2×/3×`), **giro de vista en 90° (`Q`/`G` y `↶`/`↷`)**, seguimiento con doble clic, reubicación gratuita de edificios libres (**Mover**) y protagonista personalizable (nombre, camisa y sombrero) con navegación BFS.
@@ -37,7 +38,7 @@
   - Suelos (`franco`, `arenoso`, `arcilloso`), **Compostera**, **Colmenar** (`+1 girasol`), **Vivero** (semilla seleccionada), ahorro por lluvia, salud vegetal, **Cartel personalizable** y **Libreta de Fauna Silvestre** (`tero`, `hornero`, `choique` sin captura).
 - **6 Regiones Productivas de Argentina y 4 Estaciones Australes**:
   - Valle de los Sauces, Pampa húmeda (Tambo Holando en Colonia La Espiga), Patagonia (Puesto La Jarilla), Cuyo (Vista del Parral), Litoral (Puerto Lapacho) y Noroeste (Quebrada del Molle).
-  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con **120 sprites pixel art artesanales con sel-out, hue-shifting y animaciones fluidas** (prado sereno de bajo ruido, camino continuo de tierra con lajas, alameda variada de álamos, monte frutal estacional, acequia y compuerta animadas, casa con parra/mate/bici, **Dulcería Artesanal**, **Bodega Regional** y **4 adornos de Plaza Criolla**, leña, fardos, bebedero, protagonista y equipo animados con herramientas, fauna patagónica animada, **5 retratos pixel art** en HUD/Taller/Diálogos, **Mapa fiel de Argentina**, **Menú Showcase sobre la chacra viva**, scrim modal, squash & stretch, partículas de juice, transiciones `Tween` y **shaders 2D Web-safe**) y **13 pistas WAV**.
+  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con **124 sprites pixel art artesanales con sel-out, hue-shifting y animaciones fluidas** (prado sereno de bajo ruido, camino continuo de tierra con lajas, alameda variada de álamos, monte frutal estacional, acequia y compuerta animadas, casa con parra/mate/bici, **Dulcería Artesanal**, **Bodega Regional**, **perro ovejero Pampa** y **6 adornos de Plaza Criolla**, leña, fardos, bebedero, protagonista y equipo animados con herramientas, fauna patagónica animada, **5 retratos pixel art** en HUD/Taller/Diálogos, **Mapa fiel de Argentina**, **Menú Showcase sobre la chacra viva**, scrim modal, squash & stretch, partículas de juice, transiciones `Tween` y **shaders 2D Web-safe**) y **13 pistas WAV**.
 - **Eventos del Valle, Clima Dinámico y Cuaderno de Logros**:
   - **Fiesta de la Acequia** (`7 días`, 3 hitos únicos y medalla del valle), **Copa Nacional de Productores** (`24 h` con récord), selector de clima (`Despejado`, `Brisa`, `Lluvia mansa`, `Helada suave`) y **10 Logros del Valle**.
   - **Guía Interactiva 1/5..5/5**, persistencia independiente de ajustes (`100%/125%/150%`, `movimiento_reducido`, volumen), **restauración segura de respaldo `.bak`** y registrador local offline del Hito 6.
@@ -51,7 +52,7 @@
 - **Servidor D2 público oficial (Bolsa / Remates / Cooperativa)**: https://entre-acequias-d2.onrender.com/salud *(preconfigurado por defecto en el juego)*
 - **Descargas de escritorio (Windows / Linux / macOS)**: https://github.com/IvanHoyos2801/entre-acequias/releases/latest
 - **Landing Showcase local/estática**: [docs/index.html](docs/index.html)
-- **Publicar en itch.io**: [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md) + `python3 tools/empaquetar_itchio.py --version 3.3.0`
+- **Publicar en itch.io**: [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md) + `python3 tools/empaquetar_itchio.py --version 3.4.0`
 - **Kit para 5 testers (Hito 6)**: [docs/KIT_TESTERS_HITO6.md](docs/KIT_TESTERS_HITO6.md)
 - **Desplegar Servidor D2 en Render / Fly.io**: [server/README_DEPLOY.md](server/README_DEPLOY.md)
 
@@ -61,7 +62,7 @@
 python3 tests/verify.py
 ```
 
-Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + CORS + Auth PBKDF2 + Remates + Contratistas`) y las **43 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
+Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + CORS + Auth PBKDF2 + Remates + Contratistas`) y las **44 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
 
 ## Servidor D2 y Empaquetado Release
 

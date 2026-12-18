@@ -111,6 +111,7 @@ func _ready() -> void:
 		mundo.construccion_rotar_solicitada.connect(rotar_preview_construccion)
 		mundo.cartel_pulsado.connect(func() -> void: alternar_panel_cartel(true))
 		mundo.fauna_pulsada.connect(_al_avistar_fauna)
+		mundo.mascota_pulsada.connect(_al_acariciar_pampa)
 		mundo.seguir_protagonista_solicitado.connect(func() -> void: mostrar_toast("Siguiendo a %s (mové la cámara para soltar)" % str(modelo.d.get("perfil_granjero", {}).get("nombre", "Granjero"))))
 		if mundo.camara:
 			mundo.camara.zoom_cambiado.connect(_al_cambiar_zoom)
@@ -1610,7 +1611,7 @@ func alternar_panel_ayuda(mostrar: bool) -> void:
 			SistemaFauna.resumen_libreta(modelo.d.get("libreta_fauna", {})),
 			SistemaLogros.evaluar(modelo.d)["cumplidos"],
 			modelo.d.get("libreta_fauna", {}),
-			SistemaRelatos.resumen_coleccion(modelo.d)
+			SistemaRelatos.resumen_coleccion(modelo.d) + "\n" + SistemaRelatos.resumen_contable(modelo.d)
 		)
 	_actualizar_visibilidad_guia()
 
@@ -1708,6 +1709,24 @@ func _al_confirmar_desde_planificador(p_idx: int, receta_id: String) -> void:
 		actualizar()
 
 
+func _al_acariciar_pampa() -> void:
+	var res: Dictionary = modelo.acariciar_pampa()
+	if not bool(res.get("ok", false)):
+		return
+	var frase: String = str(res.get("frase", "¡Guau! Pampa feliz ♥"))
+	if audio_valle:
+		audio_valle.reproducir_sfx("exito")
+	if mundo:
+		mundo.lanzar_texto_flotante(Terreno.PAMPA_CELDA, "♥ ¡Guau!", Color("ff9eb5"))
+		mundo.lanzar_particulas(Terreno.PAMPA_CELDA, "cosecha")
+	mostrar_toast(frase, 3.6)
+	if int(res.get("caricias", 0)) == 1:
+		registrar_diario("Acariciaste a Pampa, el perro ovejero criollo de La Vuelta.")
+		mostrar_relato("pampa_bienvenida")
+	error = not guardar()
+	actualizar()
+
+
 func _al_avistar_fauna(especie_id: String) -> void:
 	var res: Dictionary = modelo.registrar_avistamiento(especie_id)
 	if not bool(res["ok"]):
@@ -1764,7 +1783,7 @@ func registrar_diario(evento_txt: String) -> void:
 			SistemaFauna.resumen_libreta(modelo.d.get("libreta_fauna", {})),
 			SistemaLogros.evaluar(modelo.d)["cumplidos"],
 			modelo.d.get("libreta_fauna", {}),
-			SistemaRelatos.resumen_coleccion(modelo.d)
+			SistemaRelatos.resumen_coleccion(modelo.d) + "\n" + SistemaRelatos.resumen_contable(modelo.d)
 		)
 
 
@@ -2709,7 +2728,7 @@ func actualizar() -> void:
 			SistemaFauna.resumen_libreta(modelo.d.get("libreta_fauna", {})),
 			SistemaLogros.evaluar(modelo.d)["cumplidos"],
 			modelo.d.get("libreta_fauna", {}),
-			SistemaRelatos.resumen_coleccion(modelo.d)
+			SistemaRelatos.resumen_coleccion(modelo.d) + "\n" + SistemaRelatos.resumen_contable(modelo.d)
 		)
 
 	_verificar_logros_nuevos()
