@@ -40,12 +40,12 @@ def _dibujar_persona_full(
     c_bota_s = hex_rgba("452815")
     c_bota_l = hex_rgba("9c653c")
 
-    # Cinemática de caminata, respiración y trabajo agrícola
-    bob = -1 if paso in (1, 2) else (1 if modo_anim in ("idle_respira", "trabajo_2") else (-1 if modo_anim == "trabajo_1" else 0))
+    # Cinemática de caminata, respiración, parpadeo y trabajo agrícola de 4 frames
+    bob = -1 if paso in (1, 2) else (1 if modo_anim in ("idle_respira", "trabajo_2", "trabajo_3", "equipo_3") else (-1 if modo_anim in ("trabajo_1", "equipo_2") else 0))
     leg_l = -2 if paso == 1 else (2 if paso == 2 else 0)
     leg_r = 2 if paso == 1 else (-2 if paso == 2 else 0)
-    arm_l = 2 if paso == 1 else (-2 if paso == 2 else (-3 if modo_anim == "trabajo_1" else (2 if modo_anim == "trabajo_2" else 0)))
-    arm_r = -2 if paso == 1 else (2 if paso == 2 else (-4 if modo_anim == "trabajo_1" else (3 if modo_anim == "trabajo_2" else (-2 if modo_anim == "equipo_2" else 0))))
+    arm_l = 2 if paso == 1 else (-2 if paso == 2 else (-3 if modo_anim == "trabajo_1" else (2 if modo_anim in ("trabajo_2", "trabajo_3") else (-1 if modo_anim == "trabajo_4" else 0))))
+    arm_r = -2 if paso == 1 else (2 if paso == 2 else (-4 if modo_anim == "trabajo_1" else (3 if modo_anim in ("trabajo_2", "trabajo_3") else (-1 if modo_anim in ("trabajo_4", "equipo_4") else (-2 if modo_anim == "equipo_2" else 0)))))
 
     # --- PIERNAS Y BOTAS DE CAMPO ---
     if perfil == 0:
@@ -174,6 +174,20 @@ def _dibujar_persona_full(
         c.poly([(38, ty + 19), (44, ty + 18), (43, ty + 23), (38, ty + 22)], hex_rgba("869ba8"))
         c.p(43, ty + 17, hex_rgba("8cd94e"))
         c.p(40, ty + 15, hex_rgba("59dcf2"))
+    elif modo_anim == "trabajo_3":
+        # Azadón clavado en el suelo con ráfaga brillante de tierra y gotas
+        c.line(31, ty + 9, 40, ty + 22, hex_rgba("784b26"))
+        c.line(32, ty + 9, 41, ty + 22, hex_rgba("c28e5b"))
+        c.poly([(37, ty + 21), (43, ty + 20), (42, ty + 25), (37, ty + 24)], hex_rgba("869ba8"))
+        c.p(44, ty + 16, hex_rgba("8cd94e"))
+        c.p(41, ty + 13, hex_rgba("59dcf2"))
+        c.p(37, ty + 15, hex_rgba("f6b94b"))
+        c.p(45, ty + 19, hex_rgba("d4f9ff"))
+    elif modo_anim == "trabajo_4":
+        # Recuperación suave con el azadón a media altura
+        c.line(31, ty + 4, 42, ty + 2, hex_rgba("784b26"))
+        c.line(31, ty + 3, 42, ty + 1, hex_rgba("c28e5b"))
+        c.poly([(40, ty + 0), (45, ty + 2), (43, ty + 6), (39, ty + 4)], hex_rgba("9bb0bf"))
     elif accesorio == "delantal_verde":
         # Regadera galvanizada en mano derecha (en equipo_2 inclinada con gotitas turquesa!)
         dy_reg = -2 if modo_anim == "equipo_2" else 0
@@ -241,11 +255,16 @@ def _dibujar_persona_full(
         else:
             c.rect(27, hy + 2, 3, 6, c_pelo)
             c.p(28, hy + 3, c_pelo_l)
-        # Ojos expresivos 2x3 con pupila oscura y brillo blanco + rubor + sonrisa
+        # Ojos expresivos 2x3 con pupila oscura y brillo blanco (o parpadeo cálido en idle_blink / equipo_3)
+        ojos_cerrados = modo_anim in ("idle_blink", "equipo_3")
         if perfil == 0:
-            for ex in (20, 26):
-                c.rect(ex, hy + 5, 2, 3, hex_rgba("241812"))
-                c.p(ex, hy + 5, hex_rgba("ffffff"))
+            if ojos_cerrados:
+                c.line(20, hy + 6, 21, hy + 6, hex_rgba("3b2418"))
+                c.line(26, hy + 6, 27, hy + 6, hex_rgba("3b2418"))
+            else:
+                for ex in (20, 26):
+                    c.rect(ex, hy + 5, 2, 3, hex_rgba("241812"))
+                    c.p(ex, hy + 5, hex_rgba("ffffff"))
             c.p(19, hy + 8, (235, 128, 114, 145))
             c.p(28, hy + 8, (235, 128, 114, 145))
             c.line(22, hy + 9, 25, hy + 9, hex_rgba("ad5b45"))
@@ -459,12 +478,13 @@ def gen_personajes_y_retratos() -> None:
     ).save("avatar_s_idle.png")
     _dibujar_persona_full(
         "f5c9a1", "d99e75", "5c3820", "e05b38", "b53c20", "4578a3", "2e5678", "fff4db", "paja_roja",
-        modo_anim="trabajo_1",
-    ).save("avatar_work_1.png")
-    _dibujar_persona_full(
-        "f5c9a1", "d99e75", "5c3820", "e05b38", "b53c20", "4578a3", "2e5678", "fff4db", "paja_roja",
-        modo_anim="trabajo_2",
-    ).save("avatar_work_2.png")
+        modo_anim="idle_blink",
+    ).save("avatar_s_blink.png")
+    for w_i in (1, 2, 3, 4):
+        _dibujar_persona_full(
+            "f5c9a1", "d99e75", "5c3820", "e05b38", "b53c20", "4578a3", "2e5678", "fff4db", "paja_roja",
+            modo_anim=f"trabajo_{w_i}",
+        ).save(f"avatar_work_{w_i}.png")
 
     for sufijo, espaldas, perfil in [("s", False, 0), ("n", True, 0), ("e", False, 1), ("o", False, -1)]:
         for paso in (0, 1, 2):
@@ -484,6 +504,8 @@ def gen_personajes_y_retratos() -> None:
     for base_nom, params, acc in equipo_specs:
         _dibujar_persona_full(*params, accesorio=acc, modo_anim="").save(f"{base_nom}.png")
         _dibujar_persona_full(*params, accesorio=acc, modo_anim="equipo_2").save(f"{base_nom}_2.png")
+        _dibujar_persona_full(*params, accesorio=acc, modo_anim="equipo_3").save(f"{base_nom}_3.png")
+        _dibujar_persona_full(*params, accesorio=acc, modo_anim="equipo_4").save(f"{base_nom}_4.png")
 
     # 5 Retratos artesanales 48x48
     _dibujar_retrato_hd("portrait_granjero.png", "38633e", "24422c", "f5c9a1", "d99e75", "5c3820", "d95332", "a6361c", "paja_roja", "fff4db")

@@ -27,6 +27,7 @@ var _tiempo_accion: float = 0.0
 var _ultimo_paso_polvo: int = -1
 var _tex_avatar: Texture2D = null
 var _tex_idle_s: Texture2D = null
+var _tex_blink_s: Texture2D = null
 var _tex_work: Array[Texture2D] = []
 var _tex_dirs: Dictionary = {}
 var _tex_walk: Dictionary = {}
@@ -38,7 +39,14 @@ func _ready() -> void:
 		_tex_avatar = load("res://assets/sprites/avatar.png")
 	if ResourceLoader.exists("res://assets/sprites/avatar_s_idle.png"):
 		_tex_idle_s = load("res://assets/sprites/avatar_s_idle.png")
-	for rw in ["res://assets/sprites/avatar_work_1.png", "res://assets/sprites/avatar_work_2.png"]:
+	if ResourceLoader.exists("res://assets/sprites/avatar_s_blink.png"):
+		_tex_blink_s = load("res://assets/sprites/avatar_s_blink.png")
+	for rw in [
+		"res://assets/sprites/avatar_work_1.png",
+		"res://assets/sprites/avatar_work_2.png",
+		"res://assets/sprites/avatar_work_3.png",
+		"res://assets/sprites/avatar_work_4.png",
+	]:
 		if ResourceLoader.exists(rw):
 			_tex_work.append(load(rw))
 	for d_id in ["n", "s", "e", "o"]:
@@ -145,10 +153,8 @@ func _process(delta: float) -> void:
 		_tiempo_accion = maxf(0.0, _tiempo_accion - delta)
 		redibujar = true
 	elif not movimiento_reducido:
-		var prev_slot: int = int(_tiempo_idle / 1.9)
 		_tiempo_idle += delta
-		if int(_tiempo_idle / 1.9) != prev_slot:
-			redibujar = true
+		redibujar = true
 	if redibujar:
 		queue_redraw()
 
@@ -161,21 +167,30 @@ func cuadro_animacion() -> int:
 
 func _draw() -> void:
 	# Anclaje en (0, 0) a nivel de los pies sobre el centro de la baldosa (pivote 24,60 en 48x64).
-	var balanceo: float = 0.0 if movimiento_reducido else (absf(sin(fase_paso)) * -2.0 if esta_caminando() else 0.0)
+	var caminando: bool = esta_caminando()
+	var balanceo: float = 0.0 if movimiento_reducido else (absf(sin(fase_paso)) * -2.6 if caminando else 0.0)
+	var resp_y: float = 1.0 if (movimiento_reducido or caminando) else (1.0 + sin(_tiempo_idle * 2.6) * 0.024)
+	var resp_x: float = 1.0 if (movimiento_reducido or caminando) else (1.0 - sin(_tiempo_idle * 2.6) * 0.014)
 	var tex: Texture2D = null
 	if _tiempo_accion > 0.0 and not _tex_work.is_empty() and not movimiento_reducido:
-		var w_idx: int = int(_tiempo_accion * 7.5) % _tex_work.size()
+		var w_idx: int = int((1.0 - clampf(_tiempo_accion / 0.72, 0.0, 1.0)) * float(_tex_work.size()) * 2.0) % _tex_work.size()
 		tex = _tex_work[w_idx]
-	elif esta_caminando():
+	elif caminando:
 		var cuadros: Array = _tex_walk.get(direccion_cardinal, [])
 		var idx: int = cuadro_animacion()
 		tex = cuadros[idx] if idx < cuadros.size() and cuadros[idx] != null else _tex_dirs.get(direccion_cardinal, _tex_avatar)
 	else:
-		if not movimiento_reducido and direccion_cardinal == "s" and _tex_idle_s != null and (int(_tiempo_idle / 1.9) % 2 == 1):
+		var ciclo_parp: float = fmod(_tiempo_idle, 3.6)
+		if not movimiento_reducido and direccion_cardinal == "s" and _tex_blink_s != null and ciclo_parp >= 3.44:
+			tex = _tex_blink_s
+		elif not movimiento_reducido and direccion_cardinal == "s" and _tex_idle_s != null and (int(_tiempo_idle / 1.8) % 2 == 1):
 			tex = _tex_idle_s
 		else:
 			tex = _tex_dirs.get(direccion_cardinal, _tex_avatar)
 	if tex:
+		# Sombra suave dinámica bajo los pies (se estrecha al despegar el paso)
+		var s_fac: float = 1.0 - absf(balanceo) * 0.06
+		draw_circle(Vector2(0.0, 1.0), 7.5 * s_fac, Color(0.06, 0.11, 0.15, 0.20))
 		var tinte: Color = Color.WHITE
 		match color_camisa:
 			"terracota":
@@ -184,7 +199,9 @@ func _draw() -> void:
 				tinte = Color(0.84, 0.92, 1.0, 1.0)
 			"oliva":
 				tinte = Color(0.88, 1.0, 0.84, 1.0)
-		draw_texture_rect(tex, Rect2(-24.0, -60.0 + balanceo, 48.0, 64.0), false, tinte)
+		var dw: float = 48.0 * resp_x
+		var dh: float = 64.0 * resp_y
+		draw_texture_rect(tex, Rect2(-dw * 0.5, 4.0 - dh + balanceo, dw, dh), false, tinte)
 		if tipo_sombrero == "boina":
 			draw_circle(Vector2(0.0, -49.0 + balanceo), 7.5, Color("243b5a"))
 			draw_line(Vector2(-7.0, -48.0 + balanceo), Vector2(7.0, -48.0 + balanceo), Color("16263b"), 2.0)

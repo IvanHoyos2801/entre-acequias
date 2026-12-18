@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 4.1.0 (Edición Postal del Valle y Vida Viva · Bloques P0 + P1 + P2 Completos: Modo Postal PNG con Marcos y Luz, Ciclo Automático Opcional de Estaciones, Vecinos Físicos en Galería, Fauna Rara Patagónica con 129 Sprites PNG, Guardado v16, i18n ES/EN, Gamepad/Steam Deck, Batching GPU -84%, OGG/WebP -83%, Hardening D2 v1.2.0 · 49 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 4.2.0 (Edición Arte HD Ilustrado y Animaciones Profesionales · 19 Sprites HD Ilustrados —5 Retratos 160×160, 6 Edificios Heroicos Isométricos, 8 Árboles Estacionales— + 144 Sprites Base Multi-Frame: Parpadeo, Trabajo 4 Frames, Agua 4 Frames, Pampa 4 Frames, Equipo 4 Frames y Lavanda Orgánica · 50 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

@@ -361,11 +361,16 @@ func _construir_tab_equipo(tabs: TabContainer) -> void:
 		var hb_c := HBoxContainer.new()
 		hb_c.add_theme_constant_override("separation", 8)
 		card.add_child(hb_c)
+		var ruta_hd: String = "res://assets/sprites_hd/portrait_%s_hd.png" % tid
 		var ruta_p: String = "res://assets/sprites/portrait_%s.png" % tid
 		var tr_p := TextureRect.new()
 		tr_p.name = "Retrato_" + tid
-		if ResourceLoader.exists(ruta_p):
+		if ResourceLoader.exists(ruta_hd):
+			tr_p.texture = load(ruta_hd)
+			tr_p.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		elif ResourceLoader.exists(ruta_p):
 			tr_p.texture = load(ruta_p)
+			tr_p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		tr_p.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		tr_p.custom_minimum_size = Vector2(44.0, 44.0)
 		tr_p.expand_mode = TextureRect.EXPAND_IGNORE_SIZE

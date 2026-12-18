@@ -89,7 +89,7 @@ def gen_terrenos() -> None:
     piedra1, piedra2 = hex_rgba("bab09f"), hex_rgba("ded6c5")
     ag_prof, ag_med, ag_luz = hex_rgba("127394"), hex_rgba("20b0d4"), hex_rgba("59dcf2")
     esp = hex_rgba("d4f9ff")
-    for fname_w, fase_w in [("terrain_water.png", 0), ("terrain_water_2.png", 4)]:
+    for fname_w, fase_w in [("terrain_water.png", 0), ("terrain_water_2.png", 2), ("terrain_water_3.png", 4), ("terrain_water_4.png", 6)]:
         w = Canvas(64, 32)
         for y in range(32):
             for x in range(64):

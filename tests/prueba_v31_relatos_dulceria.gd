@@ -60,6 +60,7 @@ func probar() -> void:
 	assert(escena.mundo.edificio_en_celda(Vector2i(2, 8)) == "dulceria")
 
 	# Elaborar Dulce de Zapallo Anco (2 anco + 1 agua -> 2 dulce_anco en 900 s)
+	t0 = int(m.d["ultimo"])
 	var r_dul: Dictionary = m.iniciar_dulceria("dulce_anco", t0)
 	assert(bool(r_dul["ok"]), "Debe iniciar Dulce de Anco: " + str(r_dul))
 	assert(int(m.d["inv"]["anco"]) == 2)

@@ -47,7 +47,7 @@ func _initialize() -> void:
 	raiz.modelo.d["luz"] = false
 	raiz.actualizar()
 	assert(raiz.ico_estacion_hud.texture.resource_path.ends_with("icon_autumn.png"), "Emblema debe cambiar a icon_autumn")
-	assert(raiz.retrato_hud.texture.resource_path.ends_with("portrait_ramiro.png"), "Retrato en molino debe cambiar a Ramiro")
+	assert("portrait_ramiro" in raiz.retrato_hud.texture.resource_path, "Retrato en molino debe cambiar a Ramiro")
 
 	# Verificar respeto de movimiento_reducido en el shader
 	raiz.aplicar_ajustes(1.0, true, 70, false)

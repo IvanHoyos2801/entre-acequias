@@ -125,18 +125,24 @@ def gen_arboles_y_flora() -> None:
     bf.sel_out(dark_factor=0.44, alpha_thr=200)
     bf.save("bush_flowers.png")
 
-    # Lavanda patagónica (28x32)
+    # Lavanda patagónica orgánica en abanico (28x32 · v4.2.0 rediseñada sin forma cuadrada)
     lv = Canvas(28, 32)
-    lv.ellipse(15, 27, 9, 3, (18, 30, 38, 56))
-    for ox in range(-6, 7, 2):
-        h_s = 13 + (abs(ox) % 3) * 2
-        tx = 14 + ox - (1 if ox < 0 else -1)
-        lv.line(14 + ox, 25, tx, 25 - h_s, hex_rgba("3c752e"))
-        lv.line(14 + ox + 1, 25, tx + 1, 25 - h_s + 2, hex_rgba("63a845"))
-        for fy in range(25 - h_s, 25 - h_s + 7, 2):
-            lv.rect(tx - 1, fy, 2, 2, hex_rgba("844bc2") if fy % 4 == 0 else hex_rgba("b682ed"))
-            lv.p(tx - 1, fy, hex_rgba("ead4ff"))
-    lv.sel_out(dark_factor=0.44, alpha_thr=200)
+    lv.ellipse(14, 27, 9, 3, (18, 30, 38, 52))
+    lv.leaf_cluster(14, 24, 7.5, 4.0, [hex_rgba("264f28"), hex_rgba("356936"), hex_rgba("4f8a4b"), hex_rgba("74ad68"), hex_rgba("96c985")], seed=707)
+    espigas = [(-7, 11, -3), (-4, 15, -2), (-1, 17, 0), (2, 16, 1), (5, 13, 3), (7, 10, 4)]
+    for ox, h_s, inclin in espigas:
+        bx, by = 14 + ox // 2, 24
+        tx, ty = 14 + ox + inclin, 24 - h_s
+        lv.line(bx, by, tx, ty + 4, hex_rgba("447a42"))
+        # Racimo floral en punta arqueada con 3 tonos de lavanda
+        for k_f in range(5):
+            fx = tx - (inclin * k_f) // 10
+            fy = ty + k_f * 2
+            col_f = hex_rgba("f0dcff") if k_f == 0 else (hex_rgba("ba87ed") if k_f < 3 else hex_rgba("7d48b8"))
+            lv.p(fx, fy, col_f)
+            if k_f in (1, 2, 3):
+                lv.p(fx + (1 if k_f % 2 == 0 else -1), fy, hex_rgba("9c64d6"))
+    lv.sel_out(dark_factor=0.52, alpha_thr=210)
     lv.save("lavender_clump.png")
 
     # Margaritas blancas (32x24)
@@ -817,7 +823,37 @@ def gen_iconos_y_emblemas() -> None:
         "C": hex_rgba("3db8e8"),
         "S": hex_rgba("fff6d6"),
     }
-    for fname_pm, grid_pm in [("pet_pampa.png", pampa_g1), ("pet_pampa_2.png", pampa_g2)]:
+    pampa_g3 = [
+        "....BB............",
+        "...BTTB...........",
+        "..BTTTBB..........",
+        ".NTTBTTB..........",
+        "..BTTTTB.......B..",
+        "...BTTCC......BB..",
+        "....CCSCBBBBBBB...",
+        "....BTTTTTTTTBB...",
+        "....BTTTTTTTTB....",
+        "....BTTWWWWTTB....",
+        "....BTT....TTB....",
+        "....BT.....TB.....",
+        "...BWW....BWW.....",
+    ]
+    pampa_g4 = [
+        "....BB............",
+        "...BTTB...........",
+        "..BTTTBB..........",
+        ".NTTKTTB..........",
+        "..BTTTTB.........B",
+        "...BTTCC........BB",
+        "....CCSCBBBBB..BB.",
+        "....BTTTTTTTTBBB..",
+        "....BTTTTTTTTB....",
+        "....BTTWWWWTTB....",
+        "....BTT....TTB....",
+        "....BWW....BWW....",
+        "..................",
+    ]
+    for fname_pm, grid_pm in [("pet_pampa.png", pampa_g1), ("pet_pampa_2.png", pampa_g2), ("pet_pampa_3.png", pampa_g3), ("pet_pampa_4.png", pampa_g4)]:
         pm = Canvas(36, 36)
         pm.ellipse(18, 29, 10, 4, (18, 28, 40, 62))
         pm.pixel_grid(grid_pm, pal_pampa, ox=9, oy=16)

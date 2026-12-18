@@ -138,8 +138,13 @@ func mostrar_relato(relato: Dictionary) -> void:
 	lbl_oficio.text = "· %s" % str(relato_actual.get("oficio", "Alto Valle"))
 	lbl_titulo.text = str(relato_actual.get("titulo", ""))
 	var ret_id: String = str(relato_actual.get("retrato", "portrait_luz"))
+	var ruta_hd: String = "res://assets/sprites_hd/%s_hd.png" % ret_id
 	var ruta: String = "res://assets/sprites/%s.png" % ret_id
-	if ResourceLoader.exists(ruta):
+	if ResourceLoader.exists(ruta_hd):
+		retrato_rect.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+		retrato_rect.texture = load(ruta_hd)
+	elif ResourceLoader.exists(ruta):
+		retrato_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		retrato_rect.texture = load(ruta)
 	_cargar_pagina()
 	visible = true

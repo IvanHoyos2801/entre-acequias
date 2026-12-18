@@ -1075,6 +1075,11 @@ func _construir_interfaz() -> void:
 func _cargar_icono_hud(nombre: String) -> Texture2D:
 	if _iconos_hud.has(nombre):
 		return _iconos_hud[nombre]
+	var ruta_hd: String = "res://assets/sprites_hd/%s_hd.png" % nombre
+	if ResourceLoader.exists(ruta_hd):
+		var tex_hd: Texture2D = load(ruta_hd)
+		_iconos_hud[nombre] = tex_hd
+		return tex_hd
 	var ruta: String = "res://assets/sprites/%s.png" % nombre
 	if ResourceLoader.exists(ruta):
 		var tex: Texture2D = load(ruta)
@@ -1090,7 +1095,7 @@ func _crear_icono_rect(nombre: String, tam: float = 20.0) -> TextureRect:
 	var tr := TextureRect.new()
 	tr.name = "Ico_" + nombre
 	tr.texture = tex
-	tr.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	tr.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR if nombre.begins_with("portrait_") else CanvasItem.TEXTURE_FILTER_NEAREST
 	tr.custom_minimum_size = Vector2(tam, tam)
 	tr.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	tr.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
@@ -1570,7 +1575,6 @@ func cambiar_idioma(nuevo_idioma: String, guardar_disco: bool = true) -> void:
 		"eventos": "HUD_EVENTOS",
 		"conectado": "HUD_BOLSA",
 		"franja": "HUD_FRANJA",
-		"ayuda": "HUD_DIARIO",
 		"charlar_hud": "HUD_CHARLAR",
 	}
 	for k in mapa_botones.keys():
