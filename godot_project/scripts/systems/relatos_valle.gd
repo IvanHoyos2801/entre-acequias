@@ -610,11 +610,63 @@ static func obtener_visita(visita_id: String) -> Dictionary:
 	return {}
 
 
+static func visita_desbloqueada(visita_id: String, d: Dictionary) -> bool:
+	var ed_extra: Array = d.get("edificios_extra", [])
+	var puestos: Dictionary = d.get("regiones", {}).get("puestos", {})
+	var hay_region: bool = false
+	for pk in puestos.keys():
+		if bool((puestos[pk] as Dictionary).get("habilitado", false)):
+			hay_region = true
+			break
+	var entregas: Dictionary = d.get("entregas", {})
+	var hay_entrega: bool = not bool(d.get("pedido", true))
+	if not hay_entrega:
+		for ek in entregas.keys():
+			if bool(entregas[ek]):
+				hay_entrega = true
+				break
+	match visita_id:
+		"visita_mateada_luz":
+			return true
+		"visita_vivero_malena":
+			return hay_entrega or ed_extra.size() >= 1 or int(d.get("pesos", 0)) >= 40
+		"visita_feria_ramiro":
+			return ed_extra.size() >= 1
+		"visita_flete_nadia":
+			return hay_region or ed_extra.size() >= 2 or int(d.get("pesos", 0)) >= 120
+		"visita_brindis_regional":
+			if hay_region:
+				return true
+			for e in ed_extra:
+				var tid: String = str((e as Dictionary).get("id", ""))
+				if tid == "dulceria" or tid == "bodega":
+					return true
+			return false
+		_:
+			return true
+
+
+static func requisito_visita(visita_id: String) -> String:
+	match visita_id:
+		"visita_mateada_luz":
+			return "Disponible desde el inicio."
+		"visita_vivero_malena":
+			return "Completá tu 1.º pedido del Club o juntá $R 40."
+		"visita_feria_ramiro":
+			return "Construí tu 1.º edificio extra (Gallinero, Horno, Dulcería o Bodega)."
+		"visita_flete_nadia":
+			return "Habilitá 1 puesto regional, construí 2 edificios o juntá $R 120."
+		"visita_brindis_regional":
+			return "Habilitá 1 puesto regional o construí la Dulcería / Bodega."
+		_:
+			return ""
+
+
 static func siguiente_visita_pendiente(d: Dictionary) -> Dictionary:
 	var resueltas: Dictionary = d.get("relatos", {}).get("visitas_resueltas", {})
 	for v in VISITAS_VECINDARIO:
 		var vid: String = str(v["id"])
-		if not resueltas.has(vid):
+		if not resueltas.has(vid) and visita_desbloqueada(vid, d):
 			return obtener_visita(vid)
 	return {}
 
@@ -623,7 +675,8 @@ static func contar_visitas_pendientes(d: Dictionary) -> int:
 	var resueltas: Dictionary = d.get("relatos", {}).get("visitas_resueltas", {})
 	var n: int = 0
 	for v in VISITAS_VECINDARIO:
-		if not resueltas.has(str(v["id"])):
+		var vid: String = str(v["id"])
+		if not resueltas.has(vid) and visita_desbloqueada(vid, d):
 			n += 1
 	return n
 

@@ -456,6 +456,7 @@ func _construir_interfaz() -> void:
 	panel_inf.offset_top = -184.0
 	panel_inf.offset_right = -14.0
 	panel_inf.offset_bottom = -8.0
+	panel_inf.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	panel_inf.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel_inf.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.95), COLOR_RESALTADO, 10))
 	hud.add_child(panel_inf)
@@ -674,7 +675,7 @@ func _construir_interfaz() -> void:
 	panel_taller.offset_left = -430.0
 	panel_taller.offset_top = -208.0
 	panel_taller.offset_right = 430.0
-	panel_taller.offset_bottom = 166.0
+	panel_taller.offset_bottom = 156.0
 	panel_taller.visible = false
 	panel_taller.comando_ejecutado.connect(func() -> void:
 		error = not guardar()
@@ -717,7 +718,7 @@ func _construir_interfaz() -> void:
 	panel_conectado.offset_left = -445.0
 	panel_conectado.offset_top = -208.0
 	panel_conectado.offset_right = 445.0
-	panel_conectado.offset_bottom = 166.0
+	panel_conectado.offset_bottom = 156.0
 	panel_conectado.visible = false
 	panel_conectado.cerrar_solicitado.connect(func() -> void: alternar_panel_conectado(false))
 	hud.add_child(panel_conectado)
@@ -732,7 +733,7 @@ func _construir_interfaz() -> void:
 	panel_mapa.offset_left = -435.0
 	panel_mapa.offset_top = -208.0
 	panel_mapa.offset_right = 435.0
-	panel_mapa.offset_bottom = 166.0
+	panel_mapa.offset_bottom = 156.0
 	panel_mapa.visible = false
 	panel_mapa.comando_ejecutado.connect(func() -> void:
 		error = not guardar()
@@ -756,7 +757,7 @@ func _construir_interfaz() -> void:
 	panel_eventos.offset_left = -430.0
 	panel_eventos.offset_top = -208.0
 	panel_eventos.offset_right = 430.0
-	panel_eventos.offset_bottom = 166.0
+	panel_eventos.offset_bottom = 156.0
 	panel_eventos.visible = false
 	panel_eventos.comando_ejecutado.connect(func() -> void:
 		error = not guardar()
@@ -792,7 +793,7 @@ func _construir_interfaz() -> void:
 	panel_ayuda.offset_left = -430.0
 	panel_ayuda.offset_top = -208.0
 	panel_ayuda.offset_right = 430.0
-	panel_ayuda.offset_bottom = 166.0
+	panel_ayuda.offset_bottom = 156.0
 	panel_ayuda.visible = false
 	panel_ayuda.cerrar_solicitado.connect(func() -> void: alternar_panel_ayuda(false))
 	panel_ayuda.exportar_hito6_solicitado.connect(func() -> void:
@@ -1541,12 +1542,13 @@ func aplicar_ajustes(escala_ui: float, mov_reducido: bool, volumen_pct: int = 70
 	if panel_dialogo:
 		panel_dialogo.movimiento_reducido = mov_reducido
 	var factor: float = escala_ui_actual
-	encabezado_izq.add_theme_font_size_override("font_size", int(round(18.0 * factor)))
-	encabezado_der.add_theme_font_size_override("font_size", int(round(17.0 * factor)))
-	ficha_seleccion.add_theme_font_size_override("font_size", int(round(15.0 * factor)))
-	prevision_label.add_theme_font_size_override("font_size", int(round(13.0 * factor)))
-	estado.add_theme_font_size_override("font_size", int(round(13.0 * factor)))
-	ayuda.add_theme_font_size_override("font_size", int(round(12.0 * factor)))
+	var factor_hud: float = 1.0 + (factor - 1.0) * 0.60
+	encabezado_izq.add_theme_font_size_override("font_size", int(round(18.0 * factor_hud)))
+	encabezado_der.add_theme_font_size_override("font_size", int(round(17.0 * factor_hud)))
+	ficha_seleccion.add_theme_font_size_override("font_size", int(round(15.0 * factor_hud)))
+	prevision_label.add_theme_font_size_override("font_size", int(round(13.0 * factor_hud)))
+	estado.add_theme_font_size_override("font_size", int(round(13.0 * factor_hud)))
+	ayuda.add_theme_font_size_override("font_size", int(round(12.0 * factor_hud)))
 
 
 func _cerrar_otros_modales(excepto: Control = null) -> void:

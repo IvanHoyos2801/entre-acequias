@@ -10,29 +10,28 @@ func _initialize() -> void:
 
 
 func probar() -> void:
-	# 1. Verificar 20 archivos WAV en res://assets/audio
+	# 1. Verificar >= 20 archivos de audio (.ogg + .wav) en res://assets/audio
 	var dir := DirAccess.open("res://assets/audio")
 	assert(dir != null)
-	var wavs: int = 0
+	var audios: int = 0
 	dir.list_dir_begin()
 	var fn := dir.get_next()
 	while not fn.is_empty():
-		if fn.ends_with(".wav"):
-			wavs += 1
+		if fn.ends_with(".wav") or fn.ends_with(".ogg"):
+			audios += 1
 		fn = dir.get_next()
 	dir.list_dir_end()
-	assert(wavs >= 20, "Se esperaban >= 20 archivos WAV estéreo, hay %d" % wavs)
+	assert(audios >= 20, "Se esperaban >= 20 archivos de audio, hay %d" % audios)
 
-	# 2. Verificar formato estéreo 32 kHz en músicas y ambientes
+	# 2. Verificar músicas y ambientes comprimidos (OGG Vorbis) o WAV
 	for nom in ["musica_valle", "musica_primavera", "musica_verano", "musica_otono", "musica_invierno", "amb_valle_dia", "amb_lluvia"]:
-		var ruta := "res://assets/audio/%s.wav" % nom
-		assert(ResourceLoader.exists(ruta), "Falta audio: " + ruta)
-		var st := load(ruta)
-		assert(st is AudioStreamWAV, "Debe ser AudioStreamWAV: " + ruta)
-		var wav_st: AudioStreamWAV = st
-		assert(wav_st.stereo, "Debe ser estéreo: " + nom)
-		assert(wav_st.mix_rate == 32000, "Debe ser 32000 Hz: " + nom)
-		assert(wav_st.get_length() >= 9.5, "Duración muy corta en " + nom)
+		var r_ogg := "res://assets/audio/%s.ogg" % nom
+		var r_wav := "res://assets/audio/%s.wav" % nom
+		var ruta := r_ogg if ResourceLoader.exists(r_ogg) else r_wav
+		assert(ResourceLoader.exists(ruta), "Falta audio: " + nom)
+		var st: AudioStream = load(ruta)
+		assert(st != null, "No cargó audio: " + ruta)
+		assert(st.get_length() >= 9.5, "Duración muy corta en " + nom)
 
 	# 3. Probar AudioValle completo dentro de Inicio.tscn
 	var escena = load("res://Inicio.tscn").instantiate()

@@ -598,10 +598,30 @@ def gen_sfx() -> None:
     b.masterizar_y_guardar(OUT / "sfx_logro.wav", 0.84)
 
 
+def comprimir_pistas_largas_ogg() -> None:
+    """Comprime música y ambientes largos a OGG Vorbis (q=5) si ffmpeg está disponible."""
+    import shutil, subprocess
+    ff = shutil.which("ffmpeg")
+    if not ff:
+        return
+    largas = [
+        "musica_valle", "musica_primavera", "musica_verano", "musica_otono", "musica_invierno",
+        "amb_valle_dia", "amb_valle_noche", "amb_lluvia",
+    ]
+    for base in largas:
+        wav = OUT / f"{base}.wav"
+        ogg = OUT / f"{base}.ogg"
+        if wav.is_file():
+            r = subprocess.run([ff, "-y", "-hide_banner", "-loglevel", "error", "-i", str(wav), "-c:a", "libvorbis", "-q:a", "5", str(ogg)])
+            if r.returncode == 0 and ogg.is_file():
+                wav.unlink()
+
+
 if __name__ == "__main__":
     gen_banda_sonora()
     gen_ambientes()
     gen_sfx()
-    archivos = sorted(OUT.glob("*.wav"))
+    comprimir_pistas_largas_ogg()
+    archivos = sorted(list(OUT.glob("*.wav")) + list(OUT.glob("*.ogg")))
     total_kb = sum(p.stat().st_size for p in archivos) / 1024.0
-    print(f"Paisaje sonoro ambiental estéreo v3.6 generado: {len(archivos)} WAV ({total_kb:.1f} KB)")
+    print(f"Paisaje sonoro ambiental estéreo generado: {len(archivos)} pistas ({total_kb:.1f} KB)")

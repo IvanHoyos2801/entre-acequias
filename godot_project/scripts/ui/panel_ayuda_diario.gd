@@ -56,6 +56,18 @@ func _ready() -> void:
 	btn_cerrar.pressed.connect(func() -> void: cerrar_solicitado.emit())
 	cab.add_child(btn_cerrar)
 
+	var scroll := ScrollContainer.new()
+	scroll.name = "ScrollDiario"
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	raiz.add_child(scroll)
+
+	var cuerpo := VBoxContainer.new()
+	cuerpo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cuerpo.add_theme_constant_override("separation", 4)
+	scroll.add_child(cuerpo)
+
 	var lbl_atajos := Label.new()
 	lbl_atajos.text = (
 		"Atajos: [1/2] Parcela · [P] Plan · [Q/G] Girar 90° · [M] Mapa · [T] Taller · [E] Eventos · [L] Luz día\n"
@@ -64,44 +76,44 @@ func _ready() -> void:
 	lbl_atajos.add_theme_font_size_override("font_size", 12)
 	lbl_atajos.add_theme_color_override("font_color", COLOR_CREMA)
 	lbl_atajos.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	raiz.add_child(lbl_atajos)
+	cuerpo.add_child(lbl_atajos)
 
-	raiz.add_child(HSeparator.new())
+	cuerpo.add_child(HSeparator.new())
 
 	var sub := Label.new()
 	sub.text = "DIARIO RECIENTE DE LA VUELTA"
 	sub.add_theme_font_size_override("font_size", 13)
 	sub.add_theme_color_override("font_color", COLOR_RESALTADO)
-	raiz.add_child(sub)
+	cuerpo.add_child(sub)
 
 	_lbl_diario = Label.new()
 	_lbl_diario.text = "Todavía no registraste acciones en esta sesión."
 	_lbl_diario.add_theme_font_size_override("font_size", 13)
 	_lbl_diario.add_theme_color_override("font_color", Color("d7e8c5"))
 	_lbl_diario.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	raiz.add_child(_lbl_diario)
+	cuerpo.add_child(_lbl_diario)
 
-	raiz.add_child(HSeparator.new())
+	cuerpo.add_child(HSeparator.new())
 
 	_lbl_patrimonio = Label.new()
 	_lbl_patrimonio.text = "Patrimonio estimado: $R 20"
 	_lbl_patrimonio.add_theme_font_size_override("font_size", 11)
 	_lbl_patrimonio.add_theme_color_override("font_color", Color("7dffb8"))
 	_lbl_patrimonio.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	raiz.add_child(_lbl_patrimonio)
+	cuerpo.add_child(_lbl_patrimonio)
 
 	_lbl_fauna = Label.new()
 	_lbl_fauna.text = "LIBRETA DE CAMPO · FAUNA SILVESTRE (0/3)"
 	_lbl_fauna.add_theme_font_size_override("font_size", 12)
 	_lbl_fauna.add_theme_color_override("font_color", Color("bfe8ff"))
 	_lbl_fauna.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	raiz.add_child(_lbl_fauna)
+	cuerpo.add_child(_lbl_fauna)
 
 	# Nivel 5/5: Tarjetas visuales de la Libreta de Fauna (sprite real iluminado al avistar o silueta)
 	var fila_fauna := HBoxContainer.new()
 	fila_fauna.name = "TarjetasFaunaVisual"
 	fila_fauna.add_theme_constant_override("separation", 8)
-	raiz.add_child(fila_fauna)
+	cuerpo.add_child(fila_fauna)
 	for esp in SistemaFauna.ESPECIES:
 		var eid: String = str(esp["id"])
 		var cf := PanelContainer.new()
@@ -136,7 +148,7 @@ func _ready() -> void:
 	_lbl_logros.add_theme_font_size_override("font_size", 12)
 	_lbl_logros.add_theme_color_override("font_color", COLOR_CREMA)
 	_lbl_logros.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	raiz.add_child(_lbl_logros)
+	cuerpo.add_child(_lbl_logros)
 
 	# Nivel 5/5: Vitrina visual de los 10 Logros del Valle con medallas pixel art 22x22
 	if ResourceLoader.exists("res://assets/sprites/badge_trophy_gold.png"):
@@ -146,7 +158,7 @@ func _ready() -> void:
 	var fila_logros := HBoxContainer.new()
 	fila_logros.name = "VitrinaLogrosVisual"
 	fila_logros.add_theme_constant_override("separation", 6)
-	raiz.add_child(fila_logros)
+	cuerpo.add_child(fila_logros)
 	for def_l in SistemaLogros.DEFINICIONES:
 		var lid: String = str(def_l["id"])
 		var tr_l := TextureRect.new()
@@ -160,11 +172,11 @@ func _ready() -> void:
 		fila_logros.add_child(tr_l)
 		_medallas_logros[lid] = tr_l
 
-	raiz.add_child(HSeparator.new())
+	cuerpo.add_child(HSeparator.new())
 
 	var fila_h6 := HBoxContainer.new()
 	fila_h6.add_theme_constant_override("separation", 8)
-	raiz.add_child(fila_h6)
+	cuerpo.add_child(fila_h6)
 
 	_lbl_hito6 = Label.new()
 	_lbl_hito6.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -185,7 +197,7 @@ func refrescar(entradas: Array[String], resumen_h6: String = "", resumen_logros:
 	if entradas.is_empty():
 		_lbl_diario.text = "Todavía no registraste acciones en esta sesión. Sembrá en P1 o explorá el Mapa regional."
 	else:
-		var ultimas: Array[String] = entradas.slice(0, mini(1, entradas.size()))
+		var ultimas: Array[String] = entradas.slice(0, mini(4, entradas.size()))
 		_lbl_diario.text = "\n".join(ultimas)
 	if _lbl_patrimonio != null and not resumen_pat.is_empty():
 		_lbl_patrimonio.text = (resumen_pat + "\n" + resumen_col) if not resumen_col.is_empty() else resumen_pat

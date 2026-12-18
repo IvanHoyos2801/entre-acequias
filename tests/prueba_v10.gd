@@ -30,7 +30,7 @@ func probar() -> void:
 	assert((cfg.find("application/file_version=\"1.") != -1 or cfg.find("application/file_version=\"2.") != -1 or cfg.find("application/file_version=\"3.") != -1) and cfg.find("*.ico") != -1)
 
 	for est in ["primavera", "verano", "otono", "invierno"]:
-		assert(FileAccess.file_exists("res://assets/audio/musica_%s.wav" % est))
+		assert(FileAccess.file_exists("res://assets/audio/musica_%s.ogg" % est) or FileAccess.file_exists("res://assets/audio/musica_%s.wav" % est))
 
 	# 2. Instanciar juego y verificar audio estacional + botón Fijar de franja
 	var escena: PackedScene = load("res://Inicio.tscn")

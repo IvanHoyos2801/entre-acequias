@@ -24,8 +24,35 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
 
-VERSION_SERVIDOR = "1.1.0"
+VERSION_SERVIDOR = "1.2.0"
 PBKDF2_ITERACIONES = 100_000
+MAX_BODY_BYTES = 65_536
+TOKEN_TTL_DEFAULT = 7 * 86_400
+TOKENS_DEMO_PERMANENTES = {"tok_vuelta", "tok_sauzal", "tok_espiga"}
+
+
+class LimitadorTasa:
+    """Rate limiter en memoria por IP (ventana deslizante de 60 s)."""
+    def __init__(self, rpm_general: int = 120, rpm_auth: int = 20) -> None:
+        self._lock = threading.Lock()
+        self.rpm_general = max(10, int(rpm_general))
+        self.rpm_auth = max(5, int(rpm_auth))
+        self._hits_gen: dict[str, list[float]] = {}
+        self._hits_auth: dict[str, list[float]] = {}
+
+    def permitir(self, ip: str, es_auth: bool = False) -> bool:
+        ahora = time.monotonic()
+        corte = ahora - 60.0
+        with self._lock:
+            mapa = self._hits_auth if es_auth else self._hits_gen
+            limite = self.rpm_auth if es_auth else self.rpm_general
+            hist = [t for t in mapa.get(ip, []) if t > corte]
+            if len(hist) >= limite:
+                mapa[ip] = hist
+                return False
+            hist.append(ahora)
+            mapa[ip] = hist
+            return True
 
 
 def _hash_clave(clave: str, salt_hex: str) -> str:
@@ -33,12 +60,15 @@ def _hash_clave(clave: str, salt_hex: str) -> str:
 
 
 class EstadoServidorD2:
-    def __init__(self, db_path: str | None = None) -> None:
+    def __init__(self, db_path: str | None = None, token_ttl_sec: int = TOKEN_TTL_DEFAULT) -> None:
         self._lock = threading.Lock()
         self.db_path = db_path
+        self.token_ttl_sec = max(60, int(token_ttl_sec))
+        self.wal_activo = False
         self.seq = 0
         self.cuentas: dict[str, dict[str, Any]] = {}
         self.tokens: dict[str, str] = {}
+        self.tokens_expira: dict[str, int] = {}
         self.usuarios: dict[str, dict[str, Any]] = {}
         self.comprobantes: dict[str, dict[str, Any]] = {}
         self.publicaciones: dict[str, dict[str, Any]] = {}
@@ -58,17 +88,27 @@ class EstadoServidorD2:
         self.registrar_cuenta("el_sauzal", "tok_sauzal", "El Sauzal", 200, {"valle": {"harina": 6}})
         self.registrar_cuenta("la_espiga", "tok_espiga", "La Espiga", 180, {"valle": {"harina": 4}})
 
+    def _conectar_db(self) -> sqlite3.Connection:
+        assert self.db_path is not None
+        con = sqlite3.connect(self.db_path, timeout=5.0)
+        con.execute("PRAGMA busy_timeout=5000")
+        con.execute("PRAGMA journal_mode=WAL")
+        con.execute("PRAGMA synchronous=NORMAL")
+        return con
+
     def _init_db(self) -> None:
         assert self.db_path is not None
         Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
-        with closing(sqlite3.connect(self.db_path)) as con:
+        with closing(self._conectar_db()) as con:
+            modo = con.execute("PRAGMA journal_mode=WAL").fetchone()
+            self.wal_activo = bool(modo and str(modo[0]).lower() == "wal")
             con.execute("CREATE TABLE IF NOT EXISTS estado_kv (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)")
             con.commit()
 
     def _cargar_db(self) -> bool:
         if not self.db_path or not Path(self.db_path).is_file():
             return False
-        with closing(sqlite3.connect(self.db_path)) as con:
+        with closing(self._conectar_db()) as con:
             fila = con.execute("SELECT valor FROM estado_kv WHERE clave = 'snapshot'").fetchone()
             if not fila:
                 return False
@@ -76,6 +116,7 @@ class EstadoServidorD2:
             self.seq = int(snap["seq"])
             self.cuentas = snap["cuentas"]
             self.tokens = snap["tokens"]
+            self.tokens_expira = {str(k): int(v) for k, v in snap.get("tokens_expira", {}).items()}
             self.usuarios = snap.get("usuarios", {})
             self.comprobantes = snap["comprobantes"]
             self.publicaciones = snap["publicaciones"]
@@ -91,6 +132,7 @@ class EstadoServidorD2:
                 "seq": self.seq,
                 "cuentas": self.cuentas,
                 "tokens": self.tokens,
+                "tokens_expira": self.tokens_expira,
                 "usuarios": self.usuarios,
                 "comprobantes": self.comprobantes,
                 "publicaciones": self.publicaciones,
@@ -99,7 +141,7 @@ class EstadoServidorD2:
             },
             ensure_ascii=False,
         )
-        with closing(sqlite3.connect(self.db_path)) as con:
+        with closing(self._conectar_db()) as con:
             con.execute(
                 "INSERT INTO estado_kv (clave, valor) VALUES ('snapshot', ?) "
                 "ON CONFLICT(clave) DO UPDATE SET valor = excluded.valor",
@@ -140,14 +182,17 @@ class EstadoServidorD2:
                 token_nuevo = "tok_" + secrets.token_hex(16)
                 # Economía D2 siempre nace aislada, nunca importa saldos locales.
                 self.registrar_cuenta(usuario, token_nuevo, alias or usuario, 120, {"valle": {"harina": 10}})
+                ahora_ts = int(time.time())
+                self.tokens_expira[token_nuevo] = ahora_ts + self.token_ttl_sec
                 self.usuarios[usuario] = {"cuenta_id": usuario, "salt": salt_hex, "hash": _hash_clave(clave, salt_hex)}
                 res_reg = {
                     "ok": True,
                     "token": token_nuevo,
+                    "token_expira": self.tokens_expira[token_nuevo],
                     "cuenta": dict(self.cuentas[usuario]),
                     "revision": 1,
                     "request_id": req_id,
-                    "timestamp": int(time.time()),
+                    "timestamp": ahora_ts,
                 }
                 if req_id:
                     self.comprobantes[req_id] = dict(res_reg)
@@ -162,22 +207,34 @@ class EstadoServidorD2:
                     return {"ok": False, "codigo": "LOGIN_INVALIDO", "mensaje": "Usuario o contraseña incorrectos."}
                 token_nuevo = "tok_" + secrets.token_hex(16)
                 cid_u = str(rec["cuenta_id"])
+                ahora_ts = int(time.time())
                 self.tokens[token_nuevo] = cid_u
+                self.tokens_expira[token_nuevo] = ahora_ts + self.token_ttl_sec
                 self._guardar_db()
                 return {
                     "ok": True,
                     "token": token_nuevo,
+                    "token_expira": self.tokens_expira[token_nuevo],
                     "cuenta": dict(self.cuentas[cid_u]),
                     "revision": int(self.cuentas[cid_u]["revision"]),
                     "request_id": req_id,
-                    "timestamp": int(time.time()),
+                    "timestamp": ahora_ts,
                 }
 
             token = str(payload.get("token", ""))
             cid = self.tokens.get(token)
             if not cid:
                 return {"ok": False, "codigo": "NO_AUTENTICADO"}
-            cuenta = self.cuentas[cid]
+            if token not in TOKENS_DEMO_PERMANENTES:
+                exp_ts = int(self.tokens_expira.get(token, 0))
+                if exp_ts > 0 and int(time.time()) > exp_ts:
+                    self.tokens.pop(token, None)
+                    self.tokens_expira.pop(token, None)
+                    self._guardar_db()
+                    return {"ok": False, "codigo": "TOKEN_EXPIRADO", "mensaje": "Tu sesión venció. Iniciá sesión nuevamente."}
+            cuenta = self.cuentas.get(cid)
+            if not cuenta:
+                return {"ok": False, "codigo": "NO_AUTENTICADO"}
             expected_rev = int(payload.get("expected_revision", -1))
             if expected_rev >= 0 and cuenta["revision"] != expected_rev:
                 return {"ok": False, "codigo": "REVISION_OBSOLETA", "revision_actual": cuenta["revision"]}
@@ -331,6 +388,21 @@ class EstadoServidorD2:
                     self.cuentas[serv["proveedor"]]["pesos"] += precio
                     serv["estado"] = "devuelto"
                     res = {"ok": True, "servicio_id": sid, "estado": "devuelto", "pagado": precio}
+            elif accion == "eliminar_cuenta":
+                # Estándar comercial de privacidad: permite al jugador eliminar su cuenta D2.
+                if cid in ("la_vuelta", "el_sauzal", "la_espiga"):
+                    res = {"ok": False, "codigo": "CUENTA_DEMO_PROTEGIDA"}
+                else:
+                    for tk in [k for k, v in self.tokens.items() if v == cid]:
+                        self.tokens.pop(tk, None)
+                        self.tokens_expira.pop(tk, None)
+                    self.usuarios.pop(cid, None)
+                    self.cuentas.pop(cid, None)
+                    for pub in self.publicaciones.values():
+                        if pub.get("vendedor") == cid:
+                            pub["activa"] = False
+                    self._guardar_db()
+                    return {"ok": True, "eliminada": cid, "request_id": req_id, "timestamp": int(time.time())}
             else:
                 res = {"ok": False, "codigo": "ACCION_DESCONOCIDA"}
 
@@ -345,13 +417,36 @@ class EstadoServidorD2:
             return res
 
 
-def crear_handler(estado: EstadoServidorD2, tls_activo: bool = False, cors_origin: str = "*"):
+def crear_handler(
+    estado: EstadoServidorD2,
+    tls_activo: bool = False,
+    cors_origin: str = "*",
+    limitador: LimitadorTasa | None = None,
+):
+    origenes_permitidos = [o.strip() for o in str(cors_origin or "*").split(",") if o.strip()]
+    limiter = limitador or LimitadorTasa()
+
     class Handler(BaseHTTPRequestHandler):
+        def _resolver_cors(self) -> str:
+            if "*" in origenes_permitidos or not origenes_permitidos:
+                return "*"
+            req_orig = str(self.headers.get("Origin", "")).strip()
+            if req_orig and req_orig in origenes_permitidos:
+                return req_orig
+            return origenes_permitidos[0]
+
         def _enviar_cors(self) -> None:
-            self.send_header("Access-Control-Allow-Origin", cors_origin)
+            self.send_header("Access-Control-Allow-Origin", self._resolver_cors())
             self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
             self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
             self.send_header("Access-Control-Max-Age", "86400")
+            self.send_header("Vary", "Origin")
+
+        def _ip_cliente(self) -> str:
+            xff = str(self.headers.get("X-Forwarded-For", "")).split(",")[0].strip()
+            if xff:
+                return xff
+            return str(self.client_address[0]) if self.client_address else "unknown"
 
         def do_OPTIONS(self) -> None:
             self.send_response(204)
@@ -377,6 +472,9 @@ def crear_handler(estado: EstadoServidorD2, tls_activo: bool = False, cors_origi
                         "publicaciones": len(estado.publicaciones),
                         "tls": tls_activo,
                         "cors": True,
+                        "wal": estado.wal_activo,
+                        "rate_limit": True,
+                        "token_ttl": estado.token_ttl_sec,
                     }).encode("utf-8")
             else:
                 self.send_error(404)
@@ -392,12 +490,43 @@ def crear_handler(estado: EstadoServidorD2, tls_activo: bool = False, cors_origi
             if self.path != "/comando":
                 self.send_error(404)
                 return
-            largo = int(self.headers.get("Content-Length", "0"))
+            ip = self._ip_cliente()
+            if not limiter.permitir(ip, es_auth=False):
+                cuerpo_429 = json.dumps({"ok": False, "codigo": "RATE_LIMIT", "mensaje": "Demasiadas solicitudes. Esperá un momento."}).encode("utf-8")
+                self.send_response(429)
+                self._enviar_cors()
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Retry-After", "15")
+                self.send_header("Content-Length", str(len(cuerpo_429)))
+                self.end_headers()
+                self.wfile.write(cuerpo_429)
+                return
+            try:
+                largo = int(self.headers.get("Content-Length", "0"))
+            except ValueError:
+                self.send_error(400)
+                return
+            if largo <= 0 or largo > MAX_BODY_BYTES:
+                self.send_error(413 if largo > MAX_BODY_BYTES else 400)
+                return
             raw = self.rfile.read(largo)
             try:
                 data = json.loads(raw.decode("utf-8"))
+                if not isinstance(data, dict):
+                    raise ValueError("JSON debe ser objeto")
             except Exception:
                 self.send_error(400)
+                return
+            accion = str(data.get("action", ""))
+            if accion in ("registrar_usuario", "iniciar_sesion") and not limiter.permitir(ip, es_auth=True):
+                cuerpo_429 = json.dumps({"ok": False, "codigo": "RATE_LIMIT_AUTH", "mensaje": "Demasiados intentos de autenticación."}).encode("utf-8")
+                self.send_response(429)
+                self._enviar_cors()
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Retry-After", "30")
+                self.send_header("Content-Length", str(len(cuerpo_429)))
+                self.end_headers()
+                self.wfile.write(cuerpo_429)
                 return
             resp = estado.procesar(data)
             cuerpo = json.dumps(resp).encode("utf-8")
@@ -415,16 +544,21 @@ def crear_handler(estado: EstadoServidorD2, tls_activo: bool = False, cors_origi
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Servidor D2 aislado de Entre Acequias (SQLite + Auth PBKDF2 + TLS + CORS)")
+    parser = argparse.ArgumentParser(description="Servidor D2 aislado de Entre Acequias (SQLite WAL + Auth PBKDF2 + Rate Limit + TLS + CORS)")
     parser.add_argument("--host", default=os.environ.get("HOST", "127.0.0.1"))
     parser.add_argument("--port", type=int, default=int(os.environ.get("PORT", "8765")))
     parser.add_argument("--db", default=os.environ.get("DB_PATH", ""), help="Ruta al archivo SQLite de persistencia")
-    parser.add_argument("--cors", default=os.environ.get("CORS_ORIGIN", "*"), help="Origen permitido para CORS (ej. * o https://ivanhoyos2801.github.io)")
+    parser.add_argument("--cors", default=os.environ.get("CORS_ORIGIN", "*"), help="Origen(es) CORS separados por coma o *")
+    parser.add_argument("--rpm", type=int, default=int(os.environ.get("RATE_LIMIT_RPM", "120")), help="Máx. solicitudes/min por IP")
+    parser.add_argument("--rpm-auth", type=int, default=int(os.environ.get("RATE_LIMIT_AUTH_RPM", "20")), help="Máx. intentos de login/registro por min por IP")
+    parser.add_argument("--token-ttl", type=int, default=int(os.environ.get("TOKEN_TTL_SEC", str(TOKEN_TTL_DEFAULT))), help="TTL de tokens de sesión en segundos")
     parser.add_argument("--cert", default=os.environ.get("TLS_CERT", ""), help="Certificado PEM opcional para activar HTTPS/TLS")
     parser.add_argument("--key", default=os.environ.get("TLS_KEY", ""), help="Clave privada PEM opcional para activar HTTPS/TLS")
     ns = parser.parse_args()
     tls_activo = bool(ns.cert and ns.key)
-    srv = ThreadingHTTPServer((ns.host, ns.port), crear_handler(EstadoServidorD2(ns.db or None), tls_activo, ns.cors))
+    estado = EstadoServidorD2(ns.db or None, token_ttl_sec=ns.token_ttl)
+    limiter = LimitadorTasa(rpm_general=ns.rpm, rpm_auth=ns.rpm_auth)
+    srv = ThreadingHTTPServer((ns.host, ns.port), crear_handler(estado, tls_activo, ns.cors, limiter))
     if tls_activo:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(certfile=ns.cert, keyfile=ns.key)

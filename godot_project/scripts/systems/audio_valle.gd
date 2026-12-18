@@ -83,16 +83,16 @@ func _ready() -> void:
 		_pool_sfx.append(p)
 	_reproductor_sfx = _pool_sfx[0]
 
-	_stream_menu = load("res://assets/audio/musica_valle.wav") if ResourceLoader.exists("res://assets/audio/musica_valle.wav") else null
+	_stream_menu = _cargar_pista_preferida("musica_valle")
 	for est in ["primavera", "verano", "otono", "invierno"]:
-		var r_est: String = "res://assets/audio/musica_%s.wav" % est
-		_streams_musica[est] = load(r_est) if ResourceLoader.exists(r_est) else _stream_menu
+		var st_e: AudioStream = _cargar_pista_preferida("musica_%s" % est)
+		_streams_musica[est] = st_e if st_e != null else _stream_menu
 	_reproductor_musica.stream = _streams_musica.get(estacion_actual, _stream_menu)
 
 	for amb_k in ["valle_dia", "valle_noche", "lluvia"]:
-		var r_amb: String = "res://assets/audio/amb_%s.wav" % amb_k
-		if ResourceLoader.exists(r_amb):
-			_streams_ambiente[amb_k] = load(r_amb)
+		var st_a: AudioStream = _cargar_pista_preferida("amb_%s" % amb_k)
+		if st_a != null:
+			_streams_ambiente[amb_k] = st_a
 	_reproductor_ambiente.stream = _streams_ambiente.get("valle_dia", null)
 
 	for clave in CLAVES_SFX:
@@ -107,6 +107,16 @@ func _ready() -> void:
 			_reproductor_musica.play()
 		if _reproductor_ambiente.stream != null:
 			_reproductor_ambiente.play()
+
+
+func _cargar_pista_preferida(nombre_base: String) -> AudioStream:
+	var r_ogg: String = "res://assets/audio/%s.ogg" % nombre_base
+	if ResourceLoader.exists(r_ogg):
+		return load(r_ogg)
+	var r_wav: String = "res://assets/audio/%s.wav" % nombre_base
+	if ResourceLoader.exists(r_wav):
+		return load(r_wav)
+	return null
 
 
 func _asegurar_bus_musica() -> void:

@@ -2625,6 +2625,8 @@ func resolver_visita_vecindario(visita_id: String, opcion_id: String, t: int) ->
 	var resueltas: Dictionary = d["relatos"]["visitas_resueltas"]
 	if resueltas.has(visita_id):
 		return {"ok": false, "motivo": "Ya compartiste esta visita con el vecindario."}
+	if not SistemaRelatos.visita_desbloqueada(visita_id, d):
+		return {"ok": false, "motivo": "Visita aún bloqueada: %s" % SistemaRelatos.requisito_visita(visita_id)}
 	var op_valida: Dictionary = {}
 	for op in visita.get("opciones", []):
 		if str((op as Dictionary).get("id", "")) == opcion_id:

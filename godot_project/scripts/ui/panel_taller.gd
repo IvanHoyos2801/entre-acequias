@@ -324,10 +324,16 @@ func _construir_tab_pedidos(tabs: TabContainer) -> void:
 
 
 func _construir_tab_equipo(tabs: TabContainer) -> void:
+	var scroll := ScrollContainer.new()
+	scroll.name = "Equipo"
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	tabs.add_child(scroll)
+
 	var box := VBoxContainer.new()
-	box.name = "Equipo"
+	box.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	box.add_theme_constant_override("separation", 6)
-	tabs.add_child(box)
+	scroll.add_child(box)
 
 	# Nivel 4/5: Galería de 4 tarjetas con retratos pixel art 44x44 (Luz, Malena, Ramiro, Nadia)
 	var fila_ret := HBoxContainer.new()

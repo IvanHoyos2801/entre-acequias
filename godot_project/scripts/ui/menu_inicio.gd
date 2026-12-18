@@ -45,7 +45,9 @@ func _ready() -> void:
 
 	fondo_portada = TextureRect.new()
 	fondo_portada.name = "PortadaFondo"
-	if ResourceLoader.exists("res://portada.png"):
+	if ResourceLoader.exists("res://portada.webp"):
+		fondo_portada.texture = load("res://portada.webp")
+	elif ResourceLoader.exists("res://portada.png"):
 		fondo_portada.texture = load("res://portada.png")
 	fondo_portada.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	fondo_portada.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED

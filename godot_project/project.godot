@@ -1,12 +1,14 @@
 config_version=5
 [application]
-config/name="Entre Acequias - Semilla"
+config/name="Entre Acequias"
+config/description="Juego cozy isométrico de gestión agropecuaria argentina en el Alto Valle de Río Negro."
 config/icon="res://assets/icon.png"
 run/main_scene="res://Inicio.tscn"
 [display]
 window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
 [rendering]
 textures/canvas_textures/default_texture_filter=0
 textures/vram_compression/import_etc2_astc=true
