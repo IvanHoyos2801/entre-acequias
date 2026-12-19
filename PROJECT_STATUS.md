@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 4.7.0 (Edición Identidad Coherente, Fauna Patagónica HD Articulada y Cielo de Lluvia y Arcoíris · Unificación Total del Protagonista en Reposo y Movimiento, Fix Pivotes Espejados, 14 Rigs 2D / 94 Capas PNG, 50 Sprites HD y Lluvia en 2 Planos + Charquitos + Arcoíris sobre las Bardas · 56 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 4.8.0 (Edición Expresiones en Diálogos, Acequia Estacional Viva y Transiciones Cinematográficas · 4 Estados Emocionales con Retrato Animado y Badge en `PanelDialogo`, Acequia Estacional con Pétalos/Destellos/Hojas/Hielo, Placa Poética de Estación y Cortinilla de Transición Suave · 57 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

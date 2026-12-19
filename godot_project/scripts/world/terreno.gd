@@ -1488,6 +1488,7 @@ func _dibujar_grilla() -> void:
 			draw_texture(tex_agua, _cm(ca) - Vector2(32.0, 16.0))
 	for ca2 in celdas_agua:
 		_dibujar_reflejos_acequia(ca2, _rc(ca2), tex_agua != null)
+	_dibujar_acequia_estacional(celdas_agua)
 	for c_p in celdas_puente:
 		_dibujar_puente(c_p)
 	var cel_comp := Vector2i(ACEQUIA_COLUMNA, PUENTE_CELDA.y + 1)
@@ -1547,6 +1548,70 @@ func _dibujar_reflejos_acequia(celda: Vector2i, poly: PackedVector2Array, ya_dib
 			pts[k] = Vector2(c.x + _OVAL_COS[k] * rx, c.y + _OVAL_SIN[k] * ry)
 		pts[12] = pts[0]
 		draw_polyline(pts, Color(0.84, 0.96, 1.0, alfa_o), 1.3)
+
+
+func _dibujar_acequia_estacional(celdas_agua: Array[Vector2i]) -> void:
+	# v4.8.0: Acequia viva adaptada a cada estación (pétalos en primavera, destellos solares en verano,
+	# hojas doradas flotando río abajo en otoño, y orillas escarchadas con placas de hielo en invierno).
+	var t_ac: float = 0.0 if movimiento_reducido else anim_tiempo
+	match estacion_actual:
+		"primavera":
+			# 7 pétalos rosados y blancos flotando río abajo por la acequia (col ACEQUIA_COLUMNA)
+			var p_ini: Vector2 = _cm(Vector2i(ACEQUIA_COLUMNA, -1))
+			var p_fin: Vector2 = _cm(Vector2i(ACEQUIA_COLUMNA, Grilla.ALTO + 1))
+			for pi in range(7):
+				var u: float = fmod(float(pi) / 7.0 + t_ac * 0.075, 1.0)
+				var pos_p: Vector2 = p_ini.lerp(p_fin, u) + Vector2(sin(t_ac * 2.4 + float(pi) * 1.9) * 5.5, cos(t_ac * 2.0 + float(pi)) * 2.2)
+				var col_p: Color = Color(1.0, 0.80, 0.88, 0.88) if (pi % 2 == 0) else Color(1.0, 0.97, 0.90, 0.86)
+				draw_circle(pos_p, 2.2, col_p)
+				draw_circle(pos_p + Vector2(1.4, -0.8), 1.3, Color(1.0, 0.95, 0.98, 0.75))
+		"verano":
+			# Destellos solares chispeantes sobre el agua cristalina (o reflejos lunares de noche)
+			var col_ch: Color = Color(0.84, 0.93, 1.0, 0.72) if franja_horaria == "noche" else (Color(1.0, 0.86, 0.50, 0.82) if franja_horaria == "atardecer" else Color(1.0, 0.99, 0.84, 0.88))
+			for ca in celdas_agua:
+				if ca == PUENTE_CELDA:
+					continue
+				var cv: Vector2 = _cm(ca)
+				var br: float = 0.75 if movimiento_reducido else maxf(0.0, sin(t_ac * 4.4 + float(ca.y) * 1.7))
+				if br > 0.35:
+					var r_c: float = 2.6 * br
+					var ox: float = float(((ca.y * 11) % 13) - 6)
+					var oy: float = float(((ca.y * 7) % 7) - 3)
+					var p_br := cv + Vector2(ox, oy)
+					draw_line(p_br + Vector2(-r_c, 0.0), p_br + Vector2(r_c, 0.0), col_ch, 1.3)
+					draw_line(p_br + Vector2(0.0, -r_c * 0.7), p_br + Vector2(0.0, r_c * 0.7), col_ch, 1.2)
+		"otono":
+			# 7 hojas doradas y cobrizas flotando río abajo y rotando con la corriente
+			var o_ini: Vector2 = _cm(Vector2i(ACEQUIA_COLUMNA, -1))
+			var o_fin: Vector2 = _cm(Vector2i(ACEQUIA_COLUMNA, Grilla.ALTO + 1))
+			for oi in range(7):
+				var uo: float = fmod(float(oi) / 7.0 + t_ac * 0.068, 1.0)
+				var pos_o: Vector2 = o_ini.lerp(o_fin, uo) + Vector2(sin(t_ac * 1.9 + float(oi) * 2.2) * 5.0, cos(t_ac * 1.7 + float(oi)) * 2.0)
+				var col_o: Color = Color("f0a629") if (oi % 2 == 0) else Color("c95a22")
+				draw_set_transform(pos_o, t_ac * 1.6 + float(oi), Vector2.ONE)
+				draw_rect(Rect2(-2.6, -1.4, 5.2, 2.8), Color(col_o.r, col_o.g, col_o.b, 0.90), true)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		"invierno":
+			# Orillas escarchadas y finas placas translúcidas de hielo en los bordes de la acequia
+			for cai in celdas_agua:
+				if cai == PUENTE_CELDA:
+					continue
+				var ci: Vector2 = _cm(cai)
+				var placa_izq := PackedVector2Array([
+					ci + Vector2(-22.0, -1.0),
+					ci + Vector2(-7.0, -9.0),
+					ci + Vector2(-1.0, -6.0),
+					ci + Vector2(-14.0, 2.0),
+				])
+				var placa_der := PackedVector2Array([
+					ci + Vector2(22.0, 1.0),
+					ci + Vector2(7.0, 9.0),
+					ci + Vector2(2.0, 6.0),
+					ci + Vector2(15.0, -2.0),
+				])
+				draw_colored_polygon(placa_izq, Color(0.84, 0.94, 1.0, 0.58))
+				draw_colored_polygon(placa_der, Color(0.80, 0.92, 1.0, 0.52))
+				draw_polyline(placa_izq, Color(0.95, 0.99, 1.0, 0.72), 1.0)
 
 
 func _dibujar_detalles_pasto_batched(celdas_pasto: Array[Vector2i]) -> void:

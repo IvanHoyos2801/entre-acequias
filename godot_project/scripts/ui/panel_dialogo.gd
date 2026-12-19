@@ -12,15 +12,27 @@ const COLOR_CREMA: Color = Color("f6eedc")
 const COLOR_RESALTADO: Color = Color("f6b94b")
 const COLOR_SELECCION: Color = Color("006b60")
 
+const EMOCIONES_CONFIG: Dictionary = {
+	"alegre": {"etiqueta": "Alegre", "simbolo": "✦", "color": Color("f6b94b")},
+	"sorprendido": {"etiqueta": "Entusiasmado", "simbolo": "!", "color": Color("ff8c61")},
+	"pensativo": {"etiqueta": "Reflexivo", "simbolo": "···", "color": Color("7bc8f6")},
+	"calido": {"etiqueta": "Cálido", "simbolo": "♥", "color": Color("9be3a8")},
+}
+
 var movimiento_reducido: bool = false
 var relato_actual: Dictionary = {}
 var pagina_idx: int = 0
+var emocion_actual: String = "calido"
 var _texto_objetivo: String = ""
 var _chars_visibles: float = 0.0
+var _tiempo_anim: float = 0.0
 
+var marco_retrato: PanelContainer
 var retrato_rect: TextureRect
+var badge_emocion: Label
 var lbl_nombre: Label
 var lbl_oficio: Label
+var lbl_emocion: Label
 var lbl_titulo: Label
 var lbl_texto: RichTextLabel
 var lbl_pagina: Label
@@ -48,20 +60,44 @@ func _ready() -> void:
 	hb.add_theme_constant_override("separation", 14)
 	add_child(hb)
 
-	# Marco de retrato pixel art 84x84
-	var marco := PanelContainer.new()
-	marco.custom_minimum_size = Vector2(92.0, 92.0)
-	marco.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	marco.add_theme_stylebox_override("panel", _estilo(Color("16181c"), COLOR_RESALTADO, 8, 2))
-	hb.add_child(marco)
+	# Marco de retrato HD 92x92 con badge emocional vivo (v4.8.0)
+	marco_retrato = PanelContainer.new()
+	marco_retrato.name = "MarcoRetratoDialogo"
+	marco_retrato.custom_minimum_size = Vector2(92.0, 92.0)
+	marco_retrato.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	marco_retrato.add_theme_stylebox_override("panel", _estilo(Color("16181c"), COLOR_RESALTADO, 8, 2))
+	hb.add_child(marco_retrato)
+
+	var cont_ret := Control.new()
+	cont_ret.custom_minimum_size = Vector2(82.0, 82.0)
+	marco_retrato.add_child(cont_ret)
 
 	retrato_rect = TextureRect.new()
 	retrato_rect.name = "RetratoDialogo"
 	retrato_rect.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	retrato_rect.custom_minimum_size = Vector2(82.0, 82.0)
+	retrato_rect.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	retrato_rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	retrato_rect.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	marco.add_child(retrato_rect)
+	retrato_rect.pivot_offset = Vector2(41.0, 41.0)
+	cont_ret.add_child(retrato_rect)
+
+	badge_emocion = Label.new()
+	badge_emocion.name = "BadgeEmocionDialogo"
+	badge_emocion.text = "♥"
+	badge_emocion.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	badge_emocion.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	badge_emocion.anchor_left = 1.0
+	badge_emocion.anchor_top = 0.0
+	badge_emocion.anchor_right = 1.0
+	badge_emocion.anchor_bottom = 0.0
+	badge_emocion.offset_left = -24.0
+	badge_emocion.offset_top = -4.0
+	badge_emocion.offset_right = 4.0
+	badge_emocion.offset_bottom = 20.0
+	badge_emocion.add_theme_font_size_override("font_size", 13)
+	badge_emocion.add_theme_color_override("font_color", COLOR_RESALTADO)
+	badge_emocion.add_theme_stylebox_override("normal", _estilo(Color(0.10, 0.11, 0.14, 0.94), COLOR_RESALTADO, 10, 1))
+	cont_ret.add_child(badge_emocion)
 
 	var vb := VBoxContainer.new()
 	vb.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -80,8 +116,14 @@ func _ready() -> void:
 	lbl_oficio = Label.new()
 	lbl_oficio.add_theme_font_size_override("font_size", 12)
 	lbl_oficio.add_theme_color_override("font_color", Color("b8c4cc"))
-	lbl_oficio.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	fila_cab.add_child(lbl_oficio)
+
+	lbl_emocion = Label.new()
+	lbl_emocion.name = "EtiquetaEmocionDialogo"
+	lbl_emocion.add_theme_font_size_override("font_size", 11)
+	lbl_emocion.add_theme_color_override("font_color", COLOR_RESALTADO)
+	lbl_emocion.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	fila_cab.add_child(lbl_emocion)
 
 	lbl_titulo = Label.new()
 	lbl_titulo.add_theme_font_size_override("font_size", 12)
@@ -156,6 +198,56 @@ func mostrar_relato(relato: Dictionary) -> void:
 		modulate.a = 1.0
 
 
+static func inferir_emocion(texto: String, relato: Dictionary = {}, idx_pag: int = 0) -> String:
+	var lista_em: Array = relato.get("emociones", [])
+	if idx_pag >= 0 and idx_pag < lista_em.size():
+		var e_ex: String = str(lista_em[idx_pag])
+		if EMOCIONES_CONFIG.has(e_ex):
+			return e_ex
+	var e_uni: String = str(relato.get("emocion", ""))
+	if EMOCIONES_CONFIG.has(e_uni):
+		return e_uni
+	var low: String = texto.to_lower()
+	if low.contains("!?") or low.contains("¡¿") or low.contains("impecable") or low.contains("fauna") or low.contains("guau") or low.contains("estreno") or low.contains("increíble") or low.contains("mirá"):
+		return "sorprendido"
+	if low.contains("?") or low.contains("¿") or low.contains("secreto") or low.contains("conviene") or low.contains("ahorr") or low.contains("recordá") or low.contains("si después"):
+		return "pensativo"
+	if low.contains("!") or low.contains("¡") or low.contains("alegría") or low.contains("brindis") or low.contains("gracias") or low.contains("bienven"):
+		return "alegre"
+	return "calido"
+
+
+func _aplicar_expresion(emocion: String) -> void:
+	emocion_actual = emocion if EMOCIONES_CONFIG.has(emocion) else "calido"
+	var cfg: Dictionary = EMOCIONES_CONFIG[emocion_actual]
+	var col_e: Color = cfg["color"]
+	var sim_e: String = str(cfg["simbolo"])
+	var etq_e: String = str(cfg["etiqueta"])
+	if badge_emocion:
+		badge_emocion.text = sim_e
+		badge_emocion.add_theme_color_override("font_color", col_e)
+		var st_b := _estilo(Color(0.10, 0.11, 0.14, 0.94), col_e, 10, 1)
+		st_b.content_margin_left = 4.0
+		st_b.content_margin_right = 4.0
+		st_b.content_margin_top = 1.0
+		st_b.content_margin_bottom = 1.0
+		badge_emocion.add_theme_stylebox_override("normal", st_b)
+	if lbl_emocion:
+		lbl_emocion.text = "%s %s" % [sim_e, etq_e]
+		lbl_emocion.add_theme_color_override("font_color", col_e)
+	if marco_retrato:
+		marco_retrato.add_theme_stylebox_override("panel", _estilo(Color("16181c"), col_e, 8, 2))
+	if retrato_rect:
+		retrato_rect.rotation = 0.0
+		if not movimiento_reducido:
+			retrato_rect.scale = Vector2(0.93, 0.93)
+			var tw_r := create_tween()
+			tw_r.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
+			tw_r.tween_property(retrato_rect, "scale", Vector2.ONE, 0.18)
+		else:
+			retrato_rect.scale = Vector2.ONE
+
+
 func _cargar_pagina() -> void:
 	var pags: Array = relato_actual.get("paginas", [])
 	if pags.is_empty():
@@ -163,6 +255,8 @@ func _cargar_pagina() -> void:
 		return
 	pagina_idx = clampi(pagina_idx, 0, pags.size() - 1)
 	_texto_objetivo = str(pags[pagina_idx])
+	_tiempo_anim = 0.0
+	_aplicar_expresion(inferir_emocion(_texto_objetivo, relato_actual, pagina_idx))
 	lbl_texto.text = _texto_objetivo
 	if movimiento_reducido:
 		_chars_visibles = float(_texto_objetivo.length())
@@ -233,15 +327,47 @@ func cerrar() -> void:
 
 
 func _process(delta: float) -> void:
-	if not visible or movimiento_reducido:
+	if not visible:
 		return
-	if lbl_texto.visible_characters >= 0 and lbl_texto.visible_characters < _texto_objetivo.length():
+	if movimiento_reducido:
+		if retrato_rect:
+			retrato_rect.rotation = 0.0
+			retrato_rect.scale = Vector2.ONE
+		return
+	_tiempo_anim += delta
+	var escribiendo: bool = lbl_texto.visible_characters >= 0 and lbl_texto.visible_characters < _texto_objetivo.length()
+	if escribiendo:
 		_chars_visibles += delta * 42.0
 		var n: int = int(_chars_visibles)
 		if n >= _texto_objetivo.length():
 			lbl_texto.visible_characters = -1
 		else:
 			lbl_texto.visible_characters = n
+	# Expresión orgánica del retrato al hablar y respirar (v4.8.0)
+	if retrato_rect:
+		retrato_rect.pivot_offset = retrato_rect.size * 0.5
+		if escribiendo:
+			match emocion_actual:
+				"alegre":
+					retrato_rect.rotation = sin(_tiempo_anim * 7.5) * 0.042
+					retrato_rect.scale = Vector2(1.0 + absf(sin(_tiempo_anim * 7.5)) * 0.025, 1.0 + absf(sin(_tiempo_anim * 7.5)) * 0.032)
+				"sorprendido":
+					retrato_rect.rotation = sin(_tiempo_anim * 10.5) * 0.055
+					retrato_rect.scale = Vector2(1.03, 1.03 + absf(sin(_tiempo_anim * 9.0)) * 0.03)
+				"pensativo":
+					retrato_rect.rotation = -0.025 + sin(_tiempo_anim * 2.8) * 0.024
+					retrato_rect.scale = Vector2(1.0, 1.0 + sin(_tiempo_anim * 2.8) * 0.015)
+				_:
+					retrato_rect.rotation = sin(_tiempo_anim * 5.2) * 0.024
+					retrato_rect.scale = Vector2(1.0, 1.0 + sin(_tiempo_anim * 5.2) * 0.02)
+		else:
+			var resp_d: float = sin(_tiempo_anim * 2.2)
+			retrato_rect.rotation = lerpf(retrato_rect.rotation, resp_d * 0.012, minf(1.0, delta * 6.0))
+			retrato_rect.scale = retrato_rect.scale.lerp(Vector2(1.0, 1.0 + resp_d * 0.012), minf(1.0, delta * 6.0))
+	if badge_emocion:
+		var pulso_b: float = 0.0 if movimiento_reducido else sin(_tiempo_anim * 4.2) * 1.8
+		badge_emocion.offset_top = -4.0 + pulso_b
+		badge_emocion.offset_bottom = 20.0 + pulso_b
 
 
 func _crear_btn(nom: String, txt: String, fondo: Color, borde: Color) -> Button:

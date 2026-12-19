@@ -68,6 +68,12 @@ var lbl_guia: Label
 var panel_toast: PanelContainer
 var lbl_toast: Label
 var toast_restante: float = 0.0
+var capa_transicion: ColorRect = null
+var banner_estacion: PanelContainer = null
+var lbl_banner_estacion: Label = null
+var lbl_banner_sub: Label = null
+var banner_estacion_restante: float = 0.0
+var _transicion_activa_dur: float = 0.0
 var panel_bienvenida: PanelContainer
 var lbl_bienvenida: Label
 var _resumen_regreso_pendiente: String = ""
@@ -773,6 +779,7 @@ func _construir_interfaz() -> void:
 	panel_mapa.estacion_cambiada.connect(func(est: String) -> void:
 		if mundo:
 			mundo.configurar_estacion(est)
+		mostrar_banner_estacion(est)
 		mostrar_relato("estacion_" + est)
 	)
 	panel_mapa.cerrar_solicitado.connect(func() -> void: alternar_panel_mapa(false))
@@ -976,6 +983,51 @@ func _construir_interfaz() -> void:
 	)
 	panel_postal.cerrar_solicitado.connect(func() -> void: alternar_modo_postal(false))
 	interfaz.add_child(panel_postal)
+
+	# v4.8.0: Placa poética no bloqueante para cambios de estación + cortinilla de transición suave
+	banner_estacion = PanelContainer.new()
+	banner_estacion.name = "BannerEstacionValle"
+	banner_estacion.visible = false
+	banner_estacion.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	banner_estacion.anchor_left = 0.5
+	banner_estacion.anchor_top = 0.0
+	banner_estacion.anchor_right = 0.5
+	banner_estacion.anchor_bottom = 0.0
+	banner_estacion.offset_left = -220.0
+	banner_estacion.offset_top = 114.0
+	banner_estacion.offset_right = 220.0
+	banner_estacion.offset_bottom = 172.0
+	banner_estacion.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(0.11, 0.12, 0.15, 0.90), COLOR_RESALTADO, 12, 2))
+	interfaz.add_child(banner_estacion)
+
+	var vb_ban := VBoxContainer.new()
+	vb_ban.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	vb_ban.add_theme_constant_override("separation", 2)
+	banner_estacion.add_child(vb_ban)
+
+	lbl_banner_estacion = Label.new()
+	lbl_banner_estacion.name = "LblBannerEstacion"
+	lbl_banner_estacion.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl_banner_estacion.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_banner_estacion.add_theme_font_size_override("font_size", 17)
+	lbl_banner_estacion.add_theme_color_override("font_color", COLOR_RESALTADO)
+	vb_ban.add_child(lbl_banner_estacion)
+
+	lbl_banner_sub = Label.new()
+	lbl_banner_sub.name = "LblBannerSubtitulo"
+	lbl_banner_sub.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lbl_banner_sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_banner_sub.add_theme_font_size_override("font_size", 12)
+	lbl_banner_sub.add_theme_color_override("font_color", COLOR_CREMA)
+	vb_ban.add_child(lbl_banner_sub)
+
+	capa_transicion = ColorRect.new()
+	capa_transicion.name = "CapaTransicionValle"
+	capa_transicion.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	capa_transicion.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	capa_transicion.color = Color(0.08, 0.09, 0.11, 0.0)
+	capa_transicion.visible = false
+	interfaz.add_child(capa_transicion)
 
 	# Píldora discreta de Guía interactiva ("Primeros Pasos en La Vuelta" · v1.4.0)
 	panel_guia = PanelContainer.new()
@@ -1489,6 +1541,7 @@ func mostrar_menu_inicio() -> void:
 	var hay_bak: bool = FileAccess.file_exists(Guardado.RUTA_RESPALDO)
 	menu_inicio.visible = true
 	menu_inicio.configurar_estado(hay_partida, hay_bak)
+	reproducir_transicion_suave(0.24)
 	if audio_valle:
 		audio_valle.cambiar_modo_menu(true)
 
@@ -1499,6 +1552,7 @@ func ocultar_menu_inicio() -> void:
 	if audio_valle:
 		audio_valle.cambiar_modo_menu(false)
 	_hud_visibilidad_para_menu(false)
+	reproducir_transicion_suave(0.28)
 	if mundo and mundo.camara:
 		mundo.camara.position = _camara_menu_base_pos
 	if OS.has_feature("web") and audio_valle:
@@ -2425,6 +2479,49 @@ func _pulsar_vender_uno() -> void:
 	actualizar()
 
 
+func reproducir_transicion_suave(duracion: float = 0.26) -> void:
+	if capa_transicion == null:
+		return
+	if movimiento_reducido_actual:
+		capa_transicion.visible = false
+		capa_transicion.color.a = 0.0
+		_transicion_activa_dur = 0.0
+		return
+	_transicion_activa_dur = maxf(0.12, duracion)
+	capa_transicion.color = Color(0.08, 0.09, 0.11, 0.52)
+	capa_transicion.visible = true
+	var tw := create_tween()
+	tw.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
+	tw.tween_property(capa_transicion, "color:a", 0.0, _transicion_activa_dur)
+	tw.tween_callback(func() -> void:
+		if capa_transicion:
+			capa_transicion.visible = false
+	)
+
+
+func mostrar_banner_estacion(estacion: String, duracion: float = 2.6) -> void:
+	if banner_estacion == null or lbl_banner_estacion == null or lbl_banner_sub == null:
+		return
+	var textos: Dictionary = {
+		"primavera": ["Primavera en La Vuelta", "Deshielo en la acequia y manzanos en flor"],
+		"verano": ["Verano en el Alto Valle", "Sol alto, girasoles dorados y brisa tibia"],
+		"otono": ["Otoño de Álamos Dorados", "Hojas sobre la acequia y cosecha serena"],
+		"invierno": ["Invierno en la Barda", "Escarcha en las orillas y humo en el horno"],
+	}
+	var par: Array = textos.get(estacion, textos["primavera"])
+	lbl_banner_estacion.text = str(par[0])
+	lbl_banner_sub.text = str(par[1])
+	banner_estacion.visible = true
+	banner_estacion_restante = maxf(0.5, duracion)
+	if not movimiento_reducido_actual:
+		banner_estacion.modulate.a = 0.0
+		var tw := create_tween()
+		tw.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_CUBIC)
+		tw.tween_property(banner_estacion, "modulate:a", 1.0, 0.24)
+	else:
+		banner_estacion.modulate.a = 1.0
+
+
 func _process(delta: float) -> void:
 	if menu_inicio and menu_inicio.visible and menu_inicio.modo_chacra_viva and not movimiento_reducido_actual and mundo and mundo.camara:
 		_tiempo_menu_paneo += delta
@@ -2433,6 +2530,12 @@ func _process(delta: float) -> void:
 		toast_restante -= delta
 		if toast_restante <= 0.0 and panel_toast:
 			panel_toast.visible = false
+	if banner_estacion_restante > 0.0:
+		banner_estacion_restante -= delta
+		if banner_estacion_restante <= 0.0 and banner_estacion:
+			banner_estacion.visible = false
+		elif banner_estacion_restante < 0.45 and banner_estacion and not movimiento_reducido_actual:
+			banner_estacion.modulate.a = clampf(banner_estacion_restante / 0.45, 0.0, 1.0)
 	if int(Time.get_unix_time_from_system()) != reloj:
 		actualizar()
 
@@ -2664,6 +2767,8 @@ func actualizar() -> void:
 			ico_estacion_hud.texture = tex_est
 	if mundo and mundo.estacion_actual != est_actual:
 		mundo.configurar_estacion(est_actual)
+		if menu_inicio == null or not menu_inicio.visible:
+			mostrar_banner_estacion(est_actual)
 	if mundo and mundo.clima_actual != clima_actual:
 		mundo.configurar_clima(clima_actual)
 	if audio_valle and audio_valle.estacion_actual != est_actual:
