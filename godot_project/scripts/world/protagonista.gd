@@ -63,7 +63,7 @@ func _ready() -> void:
 		var t1: Texture2D = load(r1) if ResourceLoader.exists(r1) else base_tex
 		var t2: Texture2D = load(r2) if ResourceLoader.exists(r2) else base_tex
 		_tex_walk[d_id] = [base_tex, t1, base_tex, t2]
-	if not _tex_dirs_hd.is_empty():
+	if not _tex_dirs_hd.is_empty() or RigPersonaje.asegurar_cargado():
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
@@ -152,6 +152,8 @@ func avanzar_paso(delta: float) -> void:
 
 func _process(delta: float) -> void:
 	var redibujar: bool = false
+	if not movimiento_reducido:
+		_tiempo_idle += delta
 	if not ruta.is_empty():
 		avanzar_paso(delta)
 		return
@@ -159,7 +161,6 @@ func _process(delta: float) -> void:
 		_tiempo_accion = maxf(0.0, _tiempo_accion - delta)
 		redibujar = true
 	elif not movimiento_reducido:
-		_tiempo_idle += delta
 		redibujar = true
 	if redibujar:
 		queue_redraw()
@@ -204,7 +205,35 @@ func _draw() -> void:
 		"oliva":
 			tinte = Color(0.89, 1.0, 0.86, 1.0)
 
-	# Prioridad v4.3.0: sprite HD ilustrado de cuerpo entero con animación procedural fluida
+	# Prioridad v4.5.0: Rig 2D articulado por capas a 60 FPS (piernas, brazos, torso, cabeza y parpadeo real)
+	var rig_id: String = "avatar_" + direccion_cardinal
+	if RigPersonaje.tiene_rig(rig_id):
+		var s_fac_r: float = 1.0 - (absf(sin(fase_paso)) * 0.14 if (caminando and not movimiento_reducido) else 0.0)
+		draw_set_transform(Vector2(0.0, 2.0), 0.0, Vector2(1.0, 0.45))
+		draw_circle(Vector2.ZERO, 12.5 * s_fac_r, Color(0.06, 0.11, 0.14, 0.25))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		var prog_acc: float = 1.0 - clampf(_tiempo_accion / 0.72, 0.0, 1.0) if actuando else 0.0
+		RigPersonaje.dibujar_humano(self, rig_id, Vector2(0.0, 4.0), 68.0, {
+			"tiempo": _tiempo_idle,
+			"caminando": caminando,
+			"fase_paso": fase_paso,
+			"actuando": actuando,
+			"prog_accion": prog_acc,
+			"oficio": "granjero",
+			"tinte": tinte,
+			"movimiento_reducido": movimiento_reducido,
+			"fase_parpadeo": 0.0,
+		})
+		var bob_som: float = 0.0 if movimiento_reducido else (-absf(sin(fase_paso)) * 1.9 if caminando else -sin(_tiempo_idle * 2.15 - 0.55) * 0.85)
+		if tipo_sombrero == "boina":
+			draw_circle(Vector2(0.0, -57.0 + bob_som), 9.5, Color("243b5a"))
+			draw_line(Vector2(-9.0, -56.0 + bob_som), Vector2(9.0, -56.0 + bob_som), Color("16263b"), 2.2)
+		elif tipo_sombrero == "gorra":
+			draw_rect(Rect2(-9.0, -61.0 + bob_som, 18.0, 5.5), Color("006b60"), true)
+			draw_line(Vector2(-3.0, -56.0 + bob_som), Vector2(12.0, -56.0 + bob_som), Color("f6b94b"), 2.2)
+		return
+
+	# Fallback v4.3.0: sprite HD único de cuerpo entero
 	var tex_hd: Texture2D = _tex_dirs_hd.get(direccion_cardinal, _tex_dirs_hd.get("s", null))
 	if tex_hd:
 		var s_fac: float = 1.0 - absf(balanceo) * 0.055

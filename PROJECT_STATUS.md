@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 4.4.0 (Edición Cultivos, Plaza Criolla HD y Test de Jugabilidad E2E · 45 Sprites HD Ilustrados + 144 Sprites Base Multi-Frame = 189 PNG · Fix de Colisión del Cartel de Entrada (2,7) · Crecimiento Progresivo en los 4 Cultivos · 52 suites Godot con Simulación Completa de Jugador E2E)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 4.5.0 (Edición Animaciones Esqueletales 2D a 60 FPS · 9 Rigs HD Articulados con 61 Capas PNG en assets/rigs_hd/: Piernas, Brazos, Torso, Cabeza con Seguimiento Secundario, Parpadeo Real de Ojos, Oficios Propios del Equipo y Cola/Patas Cuadrúpedas de Pampa + 45 Sprites HD + 144 Base · 53 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

@@ -158,6 +158,7 @@ var estado_vista: Dictionary = {
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_cargar_sprites()
+	RigPersonaje.asegurar_cargado()
 	if not _sprites_hd.is_empty():
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if protagonista:
@@ -2011,26 +2012,29 @@ func _dibujar_visitante_galeria() -> void:
 	var t_v: float = 0.0 if movimiento_reducido else anim_tiempo
 	var c_v: Vector2 = _cm(VISITANTE_CELDA)
 	var esc_v: Vector2 = _escala_rebote(VISITANTE_CELDA)
-	var resp_v: float = 1.0 if movimiento_reducido else (1.0 + sin(t_v * 2.5) * 0.024)
-	var resp_vx: float = 1.0 if movimiento_reducido else (1.0 - sin(t_v * 2.5) * 0.014)
-	var tilt_v: float = 0.0 if movimiento_reducido else sin(t_v * 1.9) * 0.032
 	var flote: float = 0.0 if movimiento_reducido else sin(t_v * 3.0) * 2.2
 	_dibujar_sombra_proyectada(c_v + Vector2(0.0, 2.0), 12.5, 5.2)
-	var tex_v_hd := _spr_hd("worker_" + pid + "_hd")
-	if tex_v_hd:
-		var alto_vh: float = 64.0
-		var sz_vt: Vector2 = tex_v_hd.get_size()
-		var ancho_vh: float = alto_vh * (sz_vt.x / maxf(1.0, sz_vt.y))
-		draw_set_transform(c_v + Vector2(0.0, 6.0), tilt_v, Vector2(esc_v.x * resp_vx, esc_v.y * resp_v))
-		draw_texture_rect(tex_v_hd, Rect2(-ancho_vh * 0.5, -alto_vh, ancho_vh, alto_vh), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var rig_vis: String = "worker_" + pid
+	if RigPersonaje.tiene_rig(rig_vis):
+		RigPersonaje.dibujar_humano(self, rig_vis, c_v + Vector2(0.0, 6.0), 64.0, {
+			"tiempo": t_v,
+			"caminando": false,
+			"oficio": pid,
+			"escala_extra": esc_v,
+			"movimiento_reducido": movimiento_reducido,
+			"fase_parpadeo": 0.9,
+		})
 	else:
-		var fv_i: int = 0 if movimiento_reducido else (int(t_v * 2.6) % 4)
-		var clv_v: String = ("worker_" + pid) if fv_i == 0 else ("worker_%s_%d" % [pid, fv_i + 1])
-		var tex_v := _spr(clv_v) if _spr(clv_v) else _spr("worker_" + pid)
-		if tex_v:
-			var sz_v := Vector2(tex_v.get_size().x * esc_v.x, tex_v.get_size().y * esc_v.y * resp_v)
-			draw_texture_rect(tex_v, Rect2(c_v + Vector2(-sz_v.x * 0.5, 8.0 - sz_v.y), sz_v), false)
+		var tex_v_hd := _spr_hd("worker_" + pid + "_hd")
+		if tex_v_hd:
+			var alto_vh: float = 64.0
+			var sz_vt: Vector2 = tex_v_hd.get_size()
+			var ancho_vh: float = alto_vh * (sz_vt.x / maxf(1.0, sz_vt.y))
+			draw_texture_rect(tex_v_hd, Rect2(c_v + Vector2(-ancho_vh * 0.5, 6.0 - alto_vh), Vector2(ancho_vh, alto_vh)), false)
+		else:
+			var tex_v := _spr("worker_" + pid)
+			if tex_v:
+				draw_texture(tex_v, c_v + Vector2(-tex_v.get_size().x * 0.5, 8.0 - tex_v.get_size().y))
 	# Globito flotante dorado indicando que el vecino te visita en la galería
 	var g_pos := c_v + Vector2(0.0, -68.0 + flote)
 	draw_rect(Rect2(g_pos - Vector2(11.0, 8.0), Vector2(22.0, 14.0)), Color("fff1d2"), true)
@@ -2046,31 +2050,51 @@ func _dibujar_mascota_pampa() -> void:
 		return
 	var c_p: Vector2 = _cm(PAMPA_CELDA)
 	var esc_p: Vector2 = _escala_rebote(PAMPA_CELDA)
-	var resp_p: float = 1.0 if movimiento_reducido else (1.0 + sin(anim_tiempo * 3.2) * 0.030)
-	var resp_px: float = 1.0 if movimiento_reducido else (1.0 - sin(anim_tiempo * 3.2) * 0.018)
-	var paso_x: float = 0.0 if movimiento_reducido else sin(anim_tiempo * 0.85) * 4.5
-	var salto_y: float = 0.0 if movimiento_reducido else (-absf(sin(anim_tiempo * 2.4)) * 2.2)
-	var mira_der: float = 1.0 if (movimiento_reducido or cos(anim_tiempo * 0.85) >= 0.0) else -1.0
-	var tilt_p: float = 0.0 if movimiento_reducido else sin(anim_tiempo * 4.8) * 0.045
-	_dibujar_sombra_proyectada(c_p + Vector2(paso_x, 4.0), 13.0, 5.5)
-	var tex_p_hd := _spr_hd("pet_pampa_hd")
-	if tex_p_hd:
-		draw_set_transform(c_p + Vector2(paso_x, 8.0 + salto_y), tilt_p, Vector2(mira_der * esc_p.x * resp_px, esc_p.y * resp_p))
-		draw_texture_rect(tex_p_hd, Rect2(-22.0, -45.0, 44.0, 46.0), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var feliz_p: bool = rebotes_celda.has(PAMPA_CELDA)
+	# Ciclo natural de comportamiento: trota 3.2 s de un lado a otro, luego descansa 3.8 s respirando y meneando la cola
+	var ciclo_p: float = 0.0 if movimiento_reducido else fmod(anim_tiempo, 14.0)
+	var paso_x: float = 0.0
+	var mira_der: float = 1.0
+	var trotando: bool = false
+	if not movimiento_reducido:
+		if ciclo_p < 3.2:
+			var u_id: float = ciclo_p / 3.2
+			paso_x = lerpf(-7.0, 7.0, u_id)
+			mira_der = 1.0
+			trotando = true
+		elif ciclo_p < 7.0:
+			paso_x = 7.0
+			mira_der = 1.0
+			trotando = false
+		elif ciclo_p < 10.2:
+			var u_vu: float = (ciclo_p - 7.0) / 3.2
+			paso_x = lerpf(7.0, -7.0, u_vu)
+			mira_der = -1.0
+			trotando = true
+		else:
+			paso_x = -7.0
+			mira_der = -1.0
+			trotando = false
+	_dibujar_sombra_proyectada(c_p + Vector2(paso_x, 4.0), 14.0, 5.5)
+	if RigPersonaje.tiene_rig("pet_pampa"):
+		RigPersonaje.dibujar_pampa(self, c_p + Vector2(paso_x, 8.0), 46.0, {
+			"tiempo": anim_tiempo,
+			"flip_x": mira_der,
+			"trotando": trotando,
+			"feliz": feliz_p,
+			"escala_extra": esc_p,
+			"movimiento_reducido": movimiento_reducido,
+		})
 	else:
-		var f_idx: int = 0 if movimiento_reducido else (int(anim_tiempo * 4.4) % 4)
-		var clv_p: String = "pet_pampa" if f_idx == 0 else ("pet_pampa_%d" % (f_idx + 1))
-		var tex_p := _spr(clv_p) if _spr(clv_p) else _spr("pet_pampa")
-		if tex_p:
-			var sz_p := Vector2(tex_p.get_size().x * esc_p.x, tex_p.get_size().y * esc_p.y * resp_p)
-			draw_texture_rect(tex_p, Rect2(c_p + Vector2(paso_x - sz_p.x * 0.5, 10.0 + salto_y - sz_p.y), sz_p), false)
+		var tex_p_hd := _spr_hd("pet_pampa_hd")
+		if tex_p_hd:
+			draw_texture_rect(tex_p_hd, Rect2(c_p + Vector2(paso_x - 22.0, -37.0), Vector2(44.0, 46.0)), false)
 	if _celda_en_foco(PAMPA_CELDA) and textos_flotantes.is_empty():
-		_dibujar_etiqueta_mundo(c_p + Vector2(paso_x, -42.0), "Pampa ♥ (clic para acariciar)", Color("ffbad2"))
+		_dibujar_etiqueta_mundo(c_p + Vector2(paso_x, -44.0), "Pampa ♥ (clic para acariciar)", Color("ffbad2"))
 
 
 func _dibujar_equipo_chacra() -> void:
-	# v4.3.0: integrantes del equipo en cuerpo entero HD con animación procedural fluida
+	# v4.5.0: integrantes del equipo con Rig 2D articulado a 60 FPS (oficio real, pasos y parpadeo)
 	var lista: Array = estado_vista.get("equipo_visibles", [])
 	if lista.is_empty():
 		return
@@ -2087,30 +2111,44 @@ func _dibujar_equipo_chacra() -> void:
 		var cel: Vector2i = puestos[tid]
 		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
 			continue
-		var fase_id: float = 0.0 if tid == "malena" else (2.1 if tid == "ramiro" else 4.2)
+		var fase_id: float = 0.0 if tid == "malena" else (2.3 if tid == "ramiro" else 4.7)
 		var c: Vector2 = _cm(cel)
-		var dx: float = 0.0 if movimiento_reducido else sin(t_e * 1.3 + fase_id) * 6.5
-		var dy: float = 0.0 if movimiento_reducido else -absf(cos(t_e * 2.6 + fase_id)) * 2.2
-		var resp_w: float = 1.0 if movimiento_reducido else (1.0 + sin(t_e * 2.4 + fase_id) * 0.024)
-		var resp_wx: float = 1.0 if movimiento_reducido else (1.0 - sin(t_e * 2.4 + fase_id) * 0.014)
-		var tilt_w: float = 0.0 if movimiento_reducido else cos(t_e * 2.6 + fase_id) * 0.042
-		var pos_w: Vector2 = c + Vector2(dx, dy)
-		_dibujar_sombra_proyectada(Vector2(pos_w.x, c.y + 3.0), 11.5, 5.0)
-		var tex_w_hd := _spr_hd("worker_" + tid + "_hd")
-		if tex_w_hd:
-			var alto_wh: float = 64.0 if tid == "ramiro" else 61.0
-			var sz_wt: Vector2 = tex_w_hd.get_size()
-			var ancho_wh: float = alto_wh * (sz_wt.x / maxf(1.0, sz_wt.y))
-			draw_set_transform(pos_w + Vector2(0.0, 5.0), tilt_w, Vector2(resp_wx, resp_w))
-			draw_texture_rect(tex_w_hd, Rect2(-ancho_wh * 0.5, -alto_wh, ancho_wh, alto_wh), false)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		# Comportamiento natural: trabaja quieto en su oficio 5.5 s (pies plantados), luego da un breve paseo de 2.5 s
+		var cic_w: float = 0.0 if movimiento_reducido else fmod(t_e + fase_id, 12.0)
+		var dx: float = 0.0
+		var cam_w: bool = false
+		if not movimiento_reducido:
+			if cic_w < 5.5:
+				dx = -4.5
+				cam_w = false
+			elif cic_w < 7.5:
+				dx = lerpf(-4.5, 4.5, (cic_w - 5.5) / 2.0)
+				cam_w = true
+			elif cic_w < 10.0:
+				dx = 4.5
+				cam_w = false
+			else:
+				dx = lerpf(4.5, -4.5, (cic_w - 10.0) / 2.0)
+				cam_w = true
+		var pos_w: Vector2 = c + Vector2(dx, 0.0)
+		_dibujar_sombra_proyectada(pos_w + Vector2(0.0, 3.0), 11.5, 5.0)
+		var rig_w: String = "worker_" + tid
+		var alto_wh: float = 64.0 if tid == "ramiro" else 61.0
+		if RigPersonaje.tiene_rig(rig_w):
+			RigPersonaje.dibujar_humano(self, rig_w, pos_w + Vector2(0.0, 5.0), alto_wh, {
+				"tiempo": t_e,
+				"caminando": cam_w,
+				"fase_paso": (t_e + fase_id) * 8.5,
+				"oficio": tid,
+				"movimiento_reducido": movimiento_reducido,
+				"fase_parpadeo": fase_id,
+			})
 		else:
-			var fw_i: int = 0 if movimiento_reducido else (int(t_e * 2.6 + fase_id) % 4)
-			var clv_w: String = ("worker_" + tid) if fw_i == 0 else ("worker_%s_%d" % [tid, fw_i + 1])
-			var tex_w := _spr(clv_w) if _spr(clv_w) else _spr("worker_" + tid)
-			if not tex_w:
-				continue
-			draw_texture_rect(tex_w, Rect2(pos_w - Vector2(24.0, 56.0 * resp_w), Vector2(48.0, 64.0 * resp_w)), false)
+			var tex_w_hd := _spr_hd("worker_" + tid + "_hd")
+			if tex_w_hd:
+				var sz_wt: Vector2 = tex_w_hd.get_size()
+				var ancho_wh: float = alto_wh * (sz_wt.x / maxf(1.0, sz_wt.y))
+				draw_texture_rect(tex_w_hd, Rect2(pos_w + Vector2(-ancho_wh * 0.5, 5.0 - alto_wh), Vector2(ancho_wh, alto_wh)), false)
 		if bool(item.get("feliz", false)):
 			var bp: float = 0.0 if movimiento_reducido else sin(t_e * 3.0 + fase_id) * 1.6
 			draw_circle(pos_w + Vector2(11.0, -56.0 + bp), 2.3, COLOR_RESALTADO)
@@ -2131,25 +2169,38 @@ func _dibujar_vinculo_luz() -> void:
 	var p_molino: Vector2 = _cm(Vector2i(7, 1)) + Vector2(0.0, -10.0)
 	draw_dashed_line(p_origen, p_molino, COLOR_RESALTADO, 2.2, 6.0)
 	var medio: Vector2 = p_origen.lerp(p_molino, 0.5)
-	var vaiven_luz: Vector2 = Vector2.ZERO if movimiento_reducido else Vector2(sin(anim_tiempo * 2.2) * 5.0, -absf(cos(anim_tiempo * 4.4)) * 2.2)
-	var tilt_luz: float = 0.0 if movimiento_reducido else cos(anim_tiempo * 4.4) * 0.055
-	var pos_luz: Vector2 = medio + vaiven_luz
-	_dibujar_sombra_proyectada(Vector2(pos_luz.x, medio.y + 4.0), 11.5, 4.8)
-	var tex_luz_hd := _spr_hd("worker_luz_hd")
-	if tex_luz_hd:
-		var alto_lh: float = 61.0
-		var sz_lt: Vector2 = tex_luz_hd.get_size()
-		var ancho_lh: float = alto_lh * (sz_lt.x / maxf(1.0, sz_lt.y))
-		draw_set_transform(pos_luz + Vector2(0.0, 5.0), tilt_luz, Vector2.ONE)
-		draw_texture_rect(tex_luz_hd, Rect2(-ancho_lh * 0.5, -alto_lh, ancho_lh, alto_lh), false)
-		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	var ciclo_l: float = 0.0 if movimiento_reducido else fmod(anim_tiempo, 8.0)
+	var cam_l: bool = (not movimiento_reducido) and (ciclo_l < 3.0 or (ciclo_l >= 4.5 and ciclo_l < 7.5))
+	var off_l: float = 0.0
+	if not movimiento_reducido:
+		if ciclo_l < 3.0:
+			off_l = lerpf(-10.0, 10.0, ciclo_l / 3.0)
+		elif ciclo_l < 4.5:
+			off_l = 10.0
+		elif ciclo_l < 7.5:
+			off_l = lerpf(10.0, -10.0, (ciclo_l - 4.5) / 3.0)
+		else:
+			off_l = -10.0
+	var pos_luz: Vector2 = medio + Vector2(off_l, 0.0)
+	_dibujar_sombra_proyectada(pos_luz + Vector2(0.0, 4.0), 11.5, 4.8)
+	if RigPersonaje.tiene_rig("worker_luz"):
+		RigPersonaje.dibujar_humano(self, "worker_luz", pos_luz + Vector2(0.0, 5.0), 61.0, {
+			"tiempo": anim_tiempo,
+			"caminando": cam_l,
+			"fase_paso": anim_tiempo * 9.0,
+			"oficio": "luz",
+			"movimiento_reducido": movimiento_reducido,
+			"fase_parpadeo": 1.6,
+		})
 	else:
-		var f2_l: bool = not movimiento_reducido and (int(anim_tiempo * 1.8) % 2 == 1)
-		var tex_luz := _spr("worker_luz_2") if (f2_l and _spr("worker_luz_2")) else _spr("worker_luz")
-		if tex_luz:
-			draw_texture(tex_luz, pos_luz - Vector2(24.0, 56.0))
+		var tex_luz_hd := _spr_hd("worker_luz_hd")
+		if tex_luz_hd:
+			var alto_lh: float = 61.0
+			var sz_lt: Vector2 = tex_luz_hd.get_size()
+			var ancho_lh: float = alto_lh * (sz_lt.x / maxf(1.0, sz_lt.y))
+			draw_texture_rect(tex_luz_hd, Rect2(pos_luz + Vector2(-ancho_lh * 0.5, 5.0 - alto_lh), Vector2(ancho_lh, alto_lh)), false)
 	var txt_luz: String = "Luz · espera molino ($R 3)" if est_luz == "esperando_molino" else "Luz P%d ($R 3)" % (idx + 1)
-	_dibujar_etiqueta_mundo(medio + Vector2(0.0, -64.0), txt_luz, COLOR_RESALTADO)
+	_dibujar_etiqueta_mundo(pos_luz + Vector2(0.0, -66.0), txt_luz, COLOR_RESALTADO)
 
 
 func _texto_tooltip_celda(celda: Vector2i) -> String:
