@@ -31,10 +31,10 @@ func probar() -> void:
 	assert(escena.confirmar_construccion(), "Debe construir gallinero en (10,4)")
 	assert(escena.mundo.es_celda_transitable(escena.mundo.protagonista.celda_actual), "Protagonista debe ser desplazado fuera del edificio nuevo")
 
-	# 3. Validación de construcción bloquea Cartel (2,6), Compostera (1,4) y Colmenar (6,7)
+	# 3. Validación de construcción bloquea Cartel (2,7), Compostera (1,4) y Colmenar (6,7)
 	escena.modelo.d["pedido"] = false
 	escena.modelo.d["entregas"]["club_pan"] = true
-	var val_cartel: Dictionary = escena.modelo.validar_construccion("horno", 2, 6, 0, false)
+	var val_cartel: Dictionary = escena.modelo.validar_construccion("horno", 2, 7, 0, false)
 	assert(not bool(val_cartel["ok"]), "No debe permitir construir encima del cartel")
 	var t_now: int = int(escena.modelo.d["ultimo"])
 	assert(escena.modelo.habilitar_compostera(t_now))

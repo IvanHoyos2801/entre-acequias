@@ -200,8 +200,10 @@ func _cargar_sprites() -> void:
 			_sprites[n] = load(ruta)
 	var nombres_hd: Array[String] = [
 		"house_hd", "shed_hd", "cistern_hd", "coop_hd", "jam_house_hd", "winery_hd",
-		"oven_hd", "oven_lit_hd", "windmill_hd", "tractor_hd", "apiary_hd",
+		"oven_hd", "oven_lit_hd", "windmill_hd", "tractor_hd", "apiary_hd", "composter_hd", "sign_post_hd",
 		"pet_pampa_hd", "worker_luz_hd", "worker_malena_hd", "worker_ramiro_hd", "worker_nadia_hd",
+		"crop_wheat_1_hd", "crop_wheat_2_hd", "crop_wheat_3_hd", "crop_pea_hd", "crop_sunflower_hd", "crop_pumpkin_hd",
+		"decor_lamp_hd", "decor_bench_hd", "decor_fountain_hd", "decor_flowerbox_hd",
 		"tree_primavera_hd", "tree_verano_hd", "tree_otono_hd", "tree_invierno_hd",
 		"apple_tree_primavera_hd", "apple_tree_verano_hd", "apple_tree_otono_hd", "apple_tree_invierno_hd",
 	]
@@ -1711,6 +1713,7 @@ func _dibujar_parcela_individual(idx: int, celda: Vector2i, info: Dictionary) ->
 
 func _dibujar_cultivo_parcela(c: Vector2, cultivo: String, progreso: float, escala: Vector2 = Vector2.ONE) -> void:
 	var clave := "crop_wheat_1"
+	var es_trigo: bool = false
 	match cultivo:
 		"arveja":
 			clave = "crop_pea"
@@ -1719,13 +1722,20 @@ func _dibujar_cultivo_parcela(c: Vector2, cultivo: String, progreso: float, esca
 		"anco":
 			clave = "crop_pumpkin"
 		_:
+			es_trigo = true
 			clave = "crop_wheat_1" if progreso < 0.33 else ("crop_wheat_2" if progreso < 0.85 else "crop_wheat_3")
-	var tex := _spr(clave)
+	var tex_hd := _spr_hd(clave + "_hd")
+	var tex := tex_hd if tex_hd else _spr(clave)
 	if tex:
-		var brisa: float = 0.0 if movimiento_reducido else sin(anim_tiempo * 2.3 + c.x * 0.05) * (1.8 if clima_actual == "brisa" else 0.7)
-		var tam := Vector2(64.0 * escala.x, 64.0 * escala.y)
-		var pos_d := c + Vector2(-tam.x * 0.5 + brisa, 16.0 - tam.y)
-		draw_texture_rect(tex, Rect2(pos_d, tam), false)
+		# Crecimiento progresivo visible en todos los cultivos (0.58x brote -> 1.0x maduro)
+		var fac_crec: float = 1.0 if es_trigo else lerpf(0.58, 1.04, clampf(progreso, 0.0, 1.0))
+		var fase_v: float = anim_tiempo * 2.3 + c.x * 0.05 + c.y * 0.03
+		var brisa_ang: float = 0.0 if movimiento_reducido else sin(fase_v) * (0.055 if clima_actual == "brisa" else 0.022)
+		var base_tam: float = 68.0 if tex_hd else 64.0
+		var tam := Vector2(base_tam * escala.x * fac_crec, base_tam * escala.y * fac_crec)
+		draw_set_transform(c + Vector2(0.0, 14.0), brisa_ang, Vector2.ONE)
+		draw_texture_rect(tex, Rect2(-tam.x * 0.5, -tam.y + 4.0, tam.x, tam.y), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		return
 	var alto: float = 5.0 if progreso < 0.33 else (10.0 if progreso < 0.85 else 14.0)
 	draw_line(c, c + Vector2(0.0, -alto), Color("f4c44e"), 2.5)
@@ -1868,14 +1878,18 @@ func _dibujar_instalaciones_agro() -> void:
 	var t_a: float = 0.0 if movimiento_reducido else anim_tiempo
 	if bool(estado_vista.get("agro_compostera", false)):
 		var cc: Vector2 = _cm(Vector2i(1, 4))
-		_dibujar_sombra_proyectada(cc + Vector2(0.0, 2.0), 16.0, 7.0)
-		var tex_cp := _spr("composter")
-		if tex_cp:
-			draw_texture(tex_cp, cc - Vector2(24.0, 30.0))
+		_dibujar_sombra_proyectada(cc + Vector2(0.0, 3.0), 19.0, 8.0)
+		var tex_cp_hd := _spr_hd("composter_hd")
+		if tex_cp_hd:
+			draw_texture_rect(tex_cp_hd, Rect2(cc - Vector2(27.0, 44.0), Vector2(54.0, 54.0)), false)
 		else:
-			draw_rect(Rect2(cc.x - 14.0, cc.y - 16.0, 28.0, 14.0), Color("6e4a2c"), true)
+			var tex_cp := _spr("composter")
+			if tex_cp:
+				draw_texture(tex_cp, cc - Vector2(24.0, 30.0))
+			else:
+				draw_rect(Rect2(cc.x - 14.0, cc.y - 16.0, 28.0, 14.0), Color("6e4a2c"), true)
 		if _celda_en_foco(Vector2i(1, 4)):
-			_dibujar_etiqueta_mundo(cc + Vector2(0.0, -28.0), "Compostera", Color("b5e89a"))
+			_dibujar_etiqueta_mundo(cc + Vector2(0.0, -34.0), "Compostera", Color("b5e89a"))
 	if bool(estado_vista.get("agro_colmenar", false)):
 		var cb: Vector2 = _cm(Vector2i(6, 7))
 		_dibujar_sombra_proyectada(cb + Vector2(0.0, 3.0), 22.0, 9.5)
@@ -1908,11 +1922,14 @@ func _dibujar_decoraciones() -> void:
 		var c: Vector2 = _cm(cel)
 		var esc: Vector2 = _escala_rebote(cel)
 		var def_d: Dictionary = SistemaRelatos.DECORACIONES_CATALOGO.get(did, {})
-		var tex := _spr(str(def_d.get("sprite", did)))
-		_dibujar_sombra_proyectada(c + Vector2(0.0, 2.0), 15.0, 6.5)
+		var clv_spr: String = str(def_d.get("sprite", did))
+		var tex_d_hd := _spr_hd(clv_spr + "_hd")
+		var tex := tex_d_hd if tex_d_hd else _spr(clv_spr)
+		_dibujar_sombra_proyectada(c + Vector2(0.0, 2.0), 16.0, 7.0)
 		if tex:
-			var sz := tex.get_size() * esc
-			var off_y: float = 14.0 if did == "decor_willow" else (11.0 if did == "decor_fountain" else (10.0 if did == "decor_pergola" else 8.0))
+			var fac_hd: float = 0.5 if tex_d_hd else 1.0
+			var sz := tex.get_size() * fac_hd * esc
+			var off_y: float = 14.0 if did == "decor_willow" else (12.0 if did == "decor_fountain" else (10.0 if did == "decor_pergola" else 8.0))
 			draw_texture_rect(tex, Rect2(c + Vector2(-sz.x * 0.5, off_y - sz.y), sz), false)
 		if did == "decor_lamp" and (franja_horaria == "atardecer" or franja_horaria == "noche"):
 			var pulso_l: float = 0.24 if franja_horaria == "noche" else 0.14
@@ -1928,19 +1945,23 @@ func _dibujar_decoraciones() -> void:
 
 
 func _dibujar_cartel_entrada() -> void:
-	# GDD §18: Cartel de entrada editable con sprite artesanal pixel art
+	# GDD §18: Cartel de entrada editable con sprite HD ilustrado
 	var c: Vector2 = _cm(CARTEL_CELDA)
-	_dibujar_sombra_proyectada(c + Vector2(0.0, 2.0), 14.0, 6.0)
-	var tex_sg := _spr("sign_post")
-	if tex_sg:
-		draw_texture(tex_sg, c - Vector2(24.0, 36.0))
+	_dibujar_sombra_proyectada(c + Vector2(0.0, 2.0), 16.0, 6.5)
+	var tex_sg_hd := _spr_hd("sign_post_hd")
+	if tex_sg_hd:
+		draw_texture_rect(tex_sg_hd, Rect2(c - Vector2(26.0, 48.0), Vector2(52.0, 56.0)), false)
 	else:
-		draw_line(c + Vector2(-11.0, 2.0), c + Vector2(-11.0, -18.0), Color("5b3b1e"), 2.5)
-		draw_line(c + Vector2(11.0, 2.0), c + Vector2(11.0, -18.0), Color("5b3b1e"), 2.5)
-		draw_rect(Rect2(c.x - 16.0, c.y - 26.0, 32.0, 13.0), Color("8a5a32"), true)
+		var tex_sg := _spr("sign_post")
+		if tex_sg:
+			draw_texture(tex_sg, c - Vector2(24.0, 36.0))
+		else:
+			draw_line(c + Vector2(-11.0, 2.0), c + Vector2(-11.0, -18.0), Color("5b3b1e"), 2.5)
+			draw_line(c + Vector2(11.0, 2.0), c + Vector2(11.0, -18.0), Color("5b3b1e"), 2.5)
+			draw_rect(Rect2(c.x - 16.0, c.y - 26.0, 32.0, 13.0), Color("8a5a32"), true)
 	if _celda_en_foco(CARTEL_CELDA):
 		var nom: String = str(estado_vista.get("nombre_chacra", SistemaFauna.NOMBRE_CHACRA_DEFECTO))
-		_dibujar_etiqueta_mundo(c + Vector2(0.0, -36.0), nom, COLOR_CREMA)
+		_dibujar_etiqueta_mundo(c + Vector2(0.0, -48.0), nom, COLOR_CREMA)
 
 
 func _dibujar_fauna_silvestre() -> void:

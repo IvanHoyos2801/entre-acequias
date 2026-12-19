@@ -50,7 +50,7 @@ func probar() -> void:
 	assert(not bool(m.validar_construccion("decor_lamp", 3, 6, 0, false)["ok"]), "No debe superponerse a otro adorno")
 	assert(m.construir_edificio("decor_lamp", 5, 6, 0, t0))
 	assert(m.construir_edificio("decor_bench", 4, 6, 0, t0))
-	assert(m.construir_edificio("decor_pergola", 2, 7, 0, t0))
+	assert(m.construir_edificio("decor_pergola", 2, 6, 0, t0))
 	assert(m.construir_edificio("decor_fountain", 5, 7, 0, t0))
 	escena.actualizar()
 

@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 4.3.0 (Edición Arte HD Completo · 33 Sprites HD Ilustrados —Todos los Edificios Heroicos, Horno Encendido, Torre del Molino + Rueda Multipala 12 Palas, Tractor Surco 65, Colmenar, 5 Retratos 160×160, Protagonista en 4 Direcciones, Equipo Completo Cuerpo Entero y Pampa HD + 8 Árboles Estacionales— + 144 Sprites Base Multi-Frame + Filtrado Sedoso LINEAR y Animaciones Procedurales Fluidas · 51 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 4.4.0 (Edición Cultivos, Plaza Criolla HD y Test de Jugabilidad E2E · 45 Sprites HD Ilustrados + 144 Sprites Base Multi-Frame = 189 PNG · Fix de Colisión del Cartel de Entrada (2,7) · Crecimiento Progresivo en los 4 Cultivos · 52 suites Godot con Simulación Completa de Jugador E2E)**.
 
 ## Alcance completado en v1.5.0
 

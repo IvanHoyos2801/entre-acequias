@@ -1637,7 +1637,7 @@ func _causa_bloqueo_celda_construccion(c: Vector2i, ignorar_edificio_id: String)
 		return "Fuera de los límites de la chacra."
 	if c.x == ACEQUIA_COLUMNA:
 		return "Invade la acequia o el puente."
-	if c == Vector2i(2, 6):
+	if c == Vector2i(2, 7):
 		return "Superposición con el cartel de entrada."
 	if bool(d.get("agro", {}).get("compostera", false)) and c == Vector2i(1, 4):
 		return "Superposición con la compostera."
