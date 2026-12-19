@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 4.5.1 (Auditoría y Debugging de Animaciones Esqueletales · 0 Manos Duplicadas, 0 Islas Sueltas, Blend Tree Continuo sin Snaps, Smoothstep en Pampa/Equipo/Luz y Retorno Suave de Perfil a Frente · 54 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 4.6.0 (Edición Mundo Vivo, Interacción Táctil y Atmósfera Patagónica · Nubes Volumétricas, Bruma de Perspectiva Aérea, Libélulas y Fauna Viva, Protagonista Interactivo, Micro Screen-Shake, Botón Rápido Mute `N`, Tooltips de Recursos y Badge `★+1` de Rotación · 55 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

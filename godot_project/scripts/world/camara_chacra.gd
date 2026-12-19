@@ -18,6 +18,18 @@ const VELOCIDAD_PAN: float = 360.0
 var zoom_entero: int = 1
 var siguiendo: Node2D = null
 var arrastrando: bool = false
+var movimiento_reducido: bool = false
+var _shake_tiempo: float = 0.0
+var _shake_duracion: float = 0.0
+var _shake_intensidad: float = 0.0
+
+
+func sacudir(intensidad: float = 2.6, duracion: float = 0.14) -> void:
+	if movimiento_reducido or intensidad <= 0.0 or duracion <= 0.0:
+		return
+	_shake_intensidad = maxf(_shake_intensidad, intensidad)
+	_shake_duracion = maxf(0.05, duracion)
+	_shake_tiempo = _shake_duracion
 
 
 func _ready() -> void:
@@ -104,6 +116,15 @@ func _acotar_posicion(pos: Vector2) -> Vector2:
 
 
 func _process(delta: float) -> void:
+	if _shake_tiempo > 0.0:
+		_shake_tiempo = maxf(0.0, _shake_tiempo - delta)
+		if movimiento_reducido or _shake_tiempo <= 0.0:
+			offset = Vector2.ZERO
+			_shake_intensidad = 0.0
+		else:
+			var fac_s: float = _shake_tiempo / maxf(0.01, _shake_duracion)
+			var amp_s: float = (_shake_intensidad * fac_s) / float(maxi(1, zoom_entero))
+			offset = Vector2(sin(_shake_tiempo * 95.0) * amp_s, cos(_shake_tiempo * 112.0) * amp_s * 0.75)
 	var vp := get_viewport()
 	var foco := vp.gui_get_focus_owner() if vp else null
 	if foco is LineEdit or foco is TextEdit:

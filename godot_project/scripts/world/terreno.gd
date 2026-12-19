@@ -426,6 +426,29 @@ func mover_protagonista_a(destino: Vector2i) -> bool:
 	return ok
 
 
+func acercar_protagonista_a(objetivo: Vector2i) -> bool:
+	# v4.6.0: desplazamiento visual natural hacia la parcela, edificio o mascota con la que interactuás (nunca altera relojes).
+	if not protagonista:
+		return false
+	if protagonista.celda_actual == objetivo:
+		return true
+	if es_celda_transitable(objetivo):
+		return mover_protagonista_a(objetivo)
+	var mejor_cel := Grilla.CELDA_INVALIDA
+	var mejor_dist: int = 999
+	var vecinos_ord: Array[Vector2i] = [Vector2i(0, 1), Vector2i(-1, 0), Vector2i(1, 0), Vector2i(0, -1), Vector2i(-1, 1), Vector2i(1, 1)]
+	for d_vec in vecinos_ord:
+		var cand: Vector2i = objetivo + d_vec
+		if es_celda_transitable(cand):
+			var dist: int = abs(cand.x - protagonista.celda_actual.x) + abs(cand.y - protagonista.celda_actual.y)
+			if dist < mejor_dist:
+				mejor_dist = dist
+				mejor_cel = cand
+	if mejor_cel != Grilla.CELDA_INVALIDA and mejor_cel != protagonista.celda_actual:
+		return mover_protagonista_a(mejor_cel)
+	return false
+
+
 func es_acequia(celda: Vector2i) -> bool:
 	return celda.x == ACEQUIA_COLUMNA and celda != PUENTE_CELDA
 
@@ -743,6 +766,15 @@ func _dibujar_fauna_aerea() -> void:
 			var ala: float = sin(t_a * 7.5 + float(pi) * 2.0) * 2.5
 			draw_line(Vector2(px - 4.5, py + ala), Vector2(px, py), Color(0.18, 0.20, 0.24, 0.65), 1.4)
 			draw_line(Vector2(px, py), Vector2(px + 4.5, py + ala), Color(0.18, 0.20, 0.24, 0.65), 1.4)
+		# v4.6.0: libélulas turquesas revoloteando sobre la acequia en primavera y verano
+		if estacion_actual == "primavera" or estacion_actual == "verano":
+			for li in range(3):
+				var base_a: Vector2 = _cm(Vector2i(ACEQUIA_COLUMNA, 2 + li * 3))
+				var lx: float = base_a.x + sin(t_a * (2.6 + float(li) * 0.4) + float(li) * 1.9) * 18.0
+				var ly: float = base_a.y - 10.0 + cos(t_a * (3.8 + float(li) * 0.3)) * 8.0
+				var ala_l: float = 2.6 + absf(sin(t_a * 22.0 + float(li))) * 1.6
+				draw_line(Vector2(lx - 3.5, ly), Vector2(lx + 3.5, ly), Color("28c9db"), 1.8)
+				draw_line(Vector2(lx, ly - ala_l), Vector2(lx, ly + ala_l), Color(0.82, 0.98, 1.0, 0.72), 1.2)
 
 
 func _dibujar_maquinaria() -> void:
@@ -859,6 +891,22 @@ func _dibujar_horizonte_patagonico() -> void:
 		draw_circle(Vector2(ORIGEN_GRILLA.x - 290.0, y_h - 36.0), 21.0, Color(1.0, 0.88, 0.56, 0.82))
 	else:
 		draw_circle(Vector2(ORIGEN_GRILLA.x - 310.0, y_h - 64.0), 42.0, Color(1.0, 0.98, 0.86, 0.24))
+	# v4.6.0: nubes patagónicas volumétricas lentas derivando por el cielo
+	var t_nube: float = 0.0 if movimiento_reducido else anim_tiempo
+	var col_nube: Color = Color(1.0, 0.97, 0.92, 0.62)
+	if franja_horaria == "atardecer":
+		col_nube = Color(1.0, 0.76, 0.56, 0.56)
+	elif franja_horaria == "noche":
+		col_nube = Color(0.28, 0.36, 0.54, 0.26)
+	elif franja_horaria == "manana":
+		col_nube = Color(1.0, 0.95, 0.88, 0.55)
+	for ni in range(6):
+		var nx: float = ORIGEN_GRILLA.x - 760.0 + fmod(float(ni * 270) + t_nube * (5.5 + float(ni % 3) * 2.2), 1560.0)
+		var ny: float = y_h - 54.0 - float((ni * 19) % 34)
+		var esc_n: float = 0.82 + float(ni % 3) * 0.22
+		draw_circle(Vector2(nx - 22.0 * esc_n, ny + 4.0), 14.0 * esc_n, col_nube)
+		draw_circle(Vector2(nx, ny - 3.0), 19.0 * esc_n, col_nube)
+		draw_circle(Vector2(nx + 24.0 * esc_n, ny + 3.0), 15.0 * esc_n, col_nube)
 	# Capa 1: mesetas patagónicas lejanas (perfil horizontal clásico de barda del Alto Valle)
 	var poly_b1 := PackedVector2Array([
 		Vector2(-1400.0, y_h + 36.0),
@@ -873,6 +921,9 @@ func _dibujar_horizonte_patagonico() -> void:
 		Vector2(2400.0, y_h + 36.0),
 	])
 	draw_colored_polygon(poly_b1, barda_lejana)
+	# Bruma cálida de perspectiva aérea suavizando el plano lejano antes de las terrazas medias
+	var col_neblina: Color = Color(1.0, 0.88, 0.72, 0.16) if franja_horaria == "atardecer" else (Color(0.14, 0.22, 0.38, 0.18) if franja_horaria == "noche" else Color(0.92, 0.96, 0.98, 0.15))
+	draw_rect(Rect2(-1400.0, y_h - 12.0, 3800.0, 32.0), col_neblina, true)
 	# Capa 2: terrazas intermedias suavizando el paso hacia el prado verde
 	var poly_b2 := PackedVector2Array([
 		Vector2(-1400.0, y_h + 44.0),
@@ -959,14 +1010,17 @@ func _dibujar_clima_estacional() -> void:
 		var py: float = ORIGEN_GRILLA.y + fmod(seed_y + t_ef * vel_y + 40.0, 420.0) - 40.0
 		match estacion_actual:
 			"primavera":
-				draw_circle(Vector2(px, py), 1.8, Color(1.0, 0.96, 0.84, alfa_base * 0.75))
+				var col_pet: Color = Color(1.0, 0.84, 0.88, alfa_base * 0.82) if (i % 3 == 0) else Color(1.0, 0.97, 0.86, alfa_base * 0.78)
+				draw_circle(Vector2(px, py), 2.1 if (i % 3 == 0) else 1.6, col_pet)
 			"verano":
-				draw_circle(Vector2(px, py), 1.5, Color(1.0, 0.90, 0.45, alfa_base * 0.55))
+				draw_circle(Vector2(px, py), 1.6, Color(1.0, 0.92, 0.50, alfa_base * 0.58))
 			"otono":
 				var col_h: Color = Color(0.95, 0.68, 0.20, alfa_base) if (i % 2 == 0) else Color(0.84, 0.44, 0.16, alfa_base)
-				draw_rect(Rect2(px, py, 4.0, 2.5), col_h, true)
+				draw_set_transform(Vector2(px, py), t_ef * 1.8 + float(i), Vector2.ONE)
+				draw_rect(Rect2(-2.2, -1.3, 4.4, 2.6), col_h, true)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"invierno":
-				draw_circle(Vector2(px, py), 2.0, Color(0.90, 0.95, 1.0, alfa_base * 0.85))
+				draw_circle(Vector2(px, py), 2.1, Color(0.92, 0.96, 1.0, alfa_base * 0.88))
 	# Efecto climático adicional del día (lluvia mansa / brisa / helada)
 	if clima_actual == "lluvia":
 		for r in range(28):
@@ -1966,7 +2020,8 @@ func _dibujar_cartel_entrada() -> void:
 
 
 func _dibujar_fauna_silvestre() -> void:
-	# GDD §18 + v4.1.0: Tero, horneros, choiques + fauna rara (Zorro gris y Carpintero patagónico)
+	# GDD §18 + v4.6.0: Fauna patagónica con micro-comportamientos vivos (pasos del Tero, picoteo y astillas del Carpintero,
+	# canto del Hornero, respiración/giro curioso del Zorro y pastoreo del Choique).
 	var libreta: Dictionary = estado_vista.get("libreta_fauna", {})
 	var t_f: float = 0.0 if movimiento_reducido else anim_tiempo
 	for esp in SistemaFauna.todas_las_especies():
@@ -1976,10 +2031,30 @@ func _dibujar_fauna_silvestre() -> void:
 			continue
 		var c: Vector2 = _cm(cel)
 		var avistado: bool = bool(libreta.get(eid, false))
-		var vel_f: float = 2.0 if eid == "tero" else (2.4 if eid == "carpintero" else (1.5 if eid == "hornero" else 1.2))
+		var vel_f: float = 2.0 if eid == "tero" else (2.8 if eid == "carpintero" else (1.5 if eid == "hornero" else 1.2))
 		var f2: bool = not movimiento_reducido and (int(t_f * vel_f) % 2 == 1)
 		var tex_f := _spr("fauna_" + eid + "_2") if (f2 and _spr("fauna_" + eid + "_2")) else _spr("fauna_" + eid)
-		var salto: float = 0.0 if movimiento_reducido else (absf(sin(t_f * 2.6)) * -2.0 if eid == "tero" else 0.0)
+		var paso_dx: float = 0.0
+		var salto: float = 0.0
+		var flip_fa: float = 1.0
+		var tilt_fa: float = 0.0
+		var resp_fa: float = 1.0
+		if not movimiento_reducido:
+			match eid:
+				"tero":
+					paso_dx = sin(t_f * 1.1) * 5.0
+					flip_fa = 1.0 if cos(t_f * 1.1) >= 0.0 else -1.0
+					salto = -absf(sin(t_f * 3.2)) * 2.2
+				"zorro":
+					resp_fa = 1.0 + sin(t_f * 2.4) * 0.03
+					flip_fa = 1.0 if fmod(t_f, 9.0) < 4.8 else -1.0
+				"carpintero":
+					var picando: bool = fmod(t_f, 3.6) < 1.4
+					tilt_fa = (sin(t_f * 26.0) * 0.14) if picando else 0.0
+				"choique":
+					tilt_fa = 0.08 if fmod(t_f + 1.5, 6.0) < 2.2 else sin(t_f * 1.4) * 0.03
+				"hornero":
+					resp_fa = 1.0 + sin(t_f * 3.0) * 0.025
 		if tex_f:
 			var piv := Vector2(16.0, 26.0)
 			match eid:
@@ -1991,15 +2066,22 @@ func _dibujar_fauna_silvestre() -> void:
 					piv = Vector2(18.0, 26.0)
 				"carpintero":
 					piv = Vector2(16.0, 31.0)
-			draw_texture(tex_f, c - piv + Vector2(0.0, salto))
+			var pos_fa := c + Vector2(paso_dx, salto)
+			draw_set_transform(pos_fa, tilt_fa, Vector2(flip_fa, resp_fa))
+			draw_texture(tex_f, -piv)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 		else:
 			draw_circle(c + Vector2(0.0, -6.0), 5.0, COLOR_CREMA)
 		if eid == "hornero" and f2 and not movimiento_reducido:
 			var fy_n: float = fmod(t_f * 1.5, 1.0)
-			draw_circle(c + Vector2(10.0 + fy_n * 4.0, -34.0 - fy_n * 8.0), 1.8, Color(1.0, 0.92, 0.56, (1.0 - fy_n) * 0.9))
+			draw_circle(c + Vector2(10.0 + fy_n * 5.0, -34.0 - fy_n * 10.0), 1.9, Color(1.0, 0.92, 0.56, (1.0 - fy_n) * 0.9))
+			draw_circle(c + Vector2(15.0 + fy_n * 3.0, -30.0 - fy_n * 12.0), 1.4, Color(1.0, 0.96, 0.72, (1.0 - fy_n) * 0.75))
+		elif eid == "carpintero" and not movimiento_reducido and fmod(t_f, 3.6) < 1.4:
+			var fa_c: float = fmod(t_f * 3.8, 1.0)
+			draw_circle(c + Vector2(-4.0 - fa_c * 8.0, -24.0 + fa_c * 10.0), 1.4, Color(0.84, 0.66, 0.42, (1.0 - fa_c) * 0.9))
 		var marca_col: Color = Color("7dffb8") if avistado else (Color("80e8ff") if bool(esp.get("rara", false)) else COLOR_RESALTADO)
 		var pulso_f: float = 1.0 if (movimiento_reducido or avistado) else (0.75 + 0.25 * sin(t_f * 4.0))
-		draw_circle(c + Vector2(0.0, -38.0 if (eid == "hornero" or eid == "carpintero") else -24.0), 3.0 * pulso_f, marca_col)
+		draw_circle(c + Vector2(paso_dx, -38.0 if (eid == "hornero" or eid == "carpintero") else -26.0), 3.0 * pulso_f, marca_col)
 
 
 func _dibujar_visitante_galeria() -> void:

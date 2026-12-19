@@ -76,6 +76,8 @@ var contenedor_hud_principal: Control
 var escala_ui_actual: float = 1.0
 var movimiento_reducido_actual: bool = false
 var volumen_audio_actual: int = 70
+var audio_silenciado: bool = false
+var _volumen_previo_mute: int = 70
 var camara_guardada_pos: Vector2 = CamaraChacra.POSICION_INICIAL
 var camara_guardada_zoom: int = 1
 var _camara_menu_base_pos: Vector2 = CamaraChacra.POSICION_INICIAL
@@ -407,6 +409,16 @@ func _construir_interfaz() -> void:
 	btn_postal.pressed.connect(func() -> void: alternar_modo_postal(true))
 	hbox_cam.add_child(btn_postal)
 	botones["postal"] = btn_postal
+
+	var btn_mute := Button.new()
+	btn_mute.name = "BtnMute"
+	btn_mute.text = "♪"
+	btn_mute.tooltip_text = "Silenciar o activar música y efectos (N)"
+	btn_mute.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	btn_mute.custom_minimum_size = Vector2(26.0, 26.0)
+	btn_mute.pressed.connect(alternar_silencio_rapido)
+	hbox_cam.add_child(btn_mute)
+	botones["mute"] = btn_mute
 
 	var btn_ayuda := Button.new()
 	btn_ayuda.name = "BtnAyuda"
@@ -1343,6 +1355,9 @@ func confirmar_construccion() -> bool:
 		if mundo:
 			mundo.lanzar_particulas(construccion_celda, "construir")
 			mundo.animar_rebote_celda(construccion_celda)
+			mundo.acercar_protagonista_a(construccion_celda)
+			if mundo.camara:
+				mundo.camara.sacudir(2.6, 0.14)
 			if mundo.protagonista:
 				mundo.protagonista.iniciar_accion(0.65)
 		if construccion_es_movimiento:
@@ -1591,10 +1606,14 @@ func aplicar_ajustes(escala_ui: float, mov_reducido: bool, volumen_pct: int = 70
 		AjustesUsuario.guardar(escala_ui_actual, movimiento_reducido_actual, volumen_audio_actual)
 	if audio_valle:
 		audio_valle.aplicar_volumen(volumen_audio_actual)
+	audio_silenciado = (volumen_audio_actual == 0)
+	_actualizar_boton_mute_hud()
 	if mundo:
 		mundo.movimiento_reducido = mov_reducido
 		if mundo.protagonista:
 			mundo.protagonista.movimiento_reducido = mov_reducido
+		if mundo.camara:
+			mundo.camara.movimiento_reducido = mov_reducido
 	_sincronizar_atmosfera_shader()
 	if franja:
 		franja.movimiento_reducido = mov_reducido
@@ -1794,6 +1813,7 @@ func _al_acariciar_pampa() -> void:
 	if audio_valle:
 		audio_valle.reproducir_sfx("pampa")
 	if mundo:
+		mundo.acercar_protagonista_a(Terreno.PAMPA_CELDA)
 		mundo.lanzar_texto_flotante(Terreno.PAMPA_CELDA, "♥ ¡Guau!", Color("ff9eb5"))
 		mundo.lanzar_particulas(Terreno.PAMPA_CELDA, "cosecha")
 	mostrar_toast(frase, 3.6)
@@ -2030,7 +2050,36 @@ func procesar_accion_control(accion: String) -> bool:
 	return false
 
 
+func alternar_silencio_rapido() -> bool:
+	audio_silenciado = not audio_silenciado
+	if audio_silenciado:
+		if volumen_audio_actual > 0:
+			_volumen_previo_mute = volumen_audio_actual
+		if audio_valle:
+			audio_valle.aplicar_volumen(0)
+		mostrar_toast("Audio silenciado (tecla N para reactivar)", 2.2)
+	else:
+		var vol_rec: int = maxi(20, _volumen_previo_mute)
+		volumen_audio_actual = vol_rec
+		if audio_valle:
+			audio_valle.aplicar_volumen(vol_rec)
+		mostrar_toast("Audio activo (%d%%)" % vol_rec, 2.2)
+	_actualizar_boton_mute_hud()
+	return audio_silenciado
+
+
+func _actualizar_boton_mute_hud() -> void:
+	if botones.has("mute"):
+		var bm: Button = botones["mute"]
+		bm.text = "×" if audio_silenciado else "♪"
+		bm.modulate = Color(0.95, 0.55, 0.50, 1.0) if audio_silenciado else Color.WHITE
+		bm.tooltip_text = "Activar música y efectos (N)" if audio_silenciado else "Silenciar música y efectos (N)"
+
+
 func procesar_atajo_tecla(keycode: int) -> bool:
+	if keycode == KEY_N:
+		alternar_silencio_rapido()
+		return true
 	var accion: String = ControlesValle.accion_para_tecla(keycode)
 	if not accion.is_empty():
 		return procesar_accion_control(accion)
@@ -2317,6 +2366,7 @@ func _pulsar_siembra_ui() -> void:
 		if mundo:
 			var p_c: Dictionary = modelo.d["parcelas"][parcela_activa_idx]
 			var cel_sem := Vector2i(int(p_c["celda_x"]), int(p_c["celda_y"]))
+			mundo.acercar_protagonista_a(cel_sem)
 			mundo.lanzar_texto_flotante(cel_sem, "Sembrado", Color("7dffb8"))
 			mundo.lanzar_particulas(cel_sem, "sembrar")
 			mundo.animar_rebote_celda(cel_sem)
@@ -2635,9 +2685,16 @@ func actualizar() -> void:
 		modelo.capacidad_actual(),
 	]
 	lbl_hud_pesos.text = "$R %d%s" % [modelo.disponible(), texto_reserva]
+	lbl_hud_pesos.mouse_filter = Control.MOUSE_FILTER_PASS
+	lbl_hud_pesos.tooltip_text = "Pesos del Valle disponibles%s · Vendé en Galpón o Feria Artesanal" % texto_reserva
 	lbl_hud_agua.text = "%d/%d%s" % [int(d["agua"]), modelo.agua_max_actual(), texto_rec]
+	lbl_hud_agua.mouse_filter = Control.MOUSE_FILTER_PASS
+	lbl_hud_agua.tooltip_text = "Agua en cisterna (%d/%d) · Se recarga +1 cada %d min" % [int(d["agua"]), modelo.agua_max_actual(), int(modelo.seg_recarga / 60)]
 	lbl_hud_galpon.text = "%d/%d" % [modelo.espacio(), modelo.capacidad_actual()]
+	lbl_hud_galpon.mouse_filter = Control.MOUSE_FILTER_PASS
+	lbl_hud_galpon.tooltip_text = "Espacio del galpón: %d ocupados, %d libres" % [modelo.espacio(), maxi(0, modelo.capacidad_actual() - modelo.espacio())]
 	_actualizar_boton_luz_hud()
+	_actualizar_boton_mute_hud()
 
 	var inv: Dictionary = d["inv"]
 	var lista_sem: Array[String] = []
@@ -2667,12 +2724,14 @@ func actualizar() -> void:
 		botones["sembrar"].disabled = not puede_sembrar
 		var prev := modelo.prever_siembra(parcela_activa_idx, rec_id)
 		var nom_rec: String = str(modelo.catalogo.obtener("recipes", rec_id)["name"])
+		var bono_rot: bool = modelo.tiene_bono_rotacion(parcela_activa_idx, modelo.cultivo_de_receta(rec_id))
+		var suf_rot: String = " ★+1" if bono_rot else ""
 		if bool(prev["es_recuperacion"]):
 			botones["sembrar"].text = "Trigo de recuperación (P%d)" % [parcela_activa_idx + 1]
 		elif int(d["agua"]) < int(prev["agua_req"]):
 			botones["sembrar"].text = "Programar %s en P%d (espera)" % [nom_rec, parcela_activa_idx + 1]
 		else:
-			botones["sembrar"].text = "Sembrar %s en P%d" % [nom_rec, parcela_activa_idx + 1]
+			botones["sembrar"].text = "Sembrar %s en P%d%s" % [nom_rec, parcela_activa_idx + 1, suf_rot]
 
 	var prueba_comp = preload("res://chacra.gd").new(modelo.catalogo)
 	prueba_comp.d = d.duplicate(true)
