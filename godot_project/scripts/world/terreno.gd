@@ -2045,42 +2045,50 @@ func _dibujar_visitante_galeria() -> void:
 		_dibujar_etiqueta_mundo(c_v + Vector2(0.0, -86.0), "★ %s" % str(vis.get("titulo", "Visita")), COLOR_RESALTADO)
 
 
+func _tramo_suave(u: float) -> Dictionary:
+	var uc: float = clampf(u, 0.0, 1.0)
+	var pos_t: float = smoothstep(0.0, 1.0, uc)
+	var peso: float = clampf(minf(uc / 0.18, (1.0 - uc) / 0.18), 0.0, 1.0)
+	return {"pos_t": pos_t, "peso": peso}
+
+
 func _dibujar_mascota_pampa() -> void:
 	if edificio_en_celda(PAMPA_CELDA) != "" or not decoracion_en_celda(PAMPA_CELDA).is_empty():
 		return
 	var c_p: Vector2 = _cm(PAMPA_CELDA)
 	var esc_p: Vector2 = _escala_rebote(PAMPA_CELDA)
 	var feliz_p: bool = rebotes_celda.has(PAMPA_CELDA)
-	# Ciclo natural de comportamiento: trota 3.2 s de un lado a otro, luego descansa 3.8 s respirando y meneando la cola
+	# Ciclo natural con smoothstep + blend de trote (0 snaps al arrancar/frenar ni al girar!)
 	var ciclo_p: float = 0.0 if movimiento_reducido else fmod(anim_tiempo, 14.0)
 	var paso_x: float = 0.0
 	var mira_der: float = 1.0
-	var trotando: bool = false
+	var peso_trote: float = 0.0
 	if not movimiento_reducido:
-		if ciclo_p < 3.2:
-			var u_id: float = ciclo_p / 3.2
-			paso_x = lerpf(-7.0, 7.0, u_id)
+		if ciclo_p < 3.4:
+			var tr1: Dictionary = _tramo_suave(ciclo_p / 3.4)
+			paso_x = lerpf(-7.5, 7.5, float(tr1["pos_t"]))
 			mira_der = 1.0
-			trotando = true
+			peso_trote = float(tr1["peso"])
 		elif ciclo_p < 7.0:
-			paso_x = 7.0
-			mira_der = 1.0
-			trotando = false
-		elif ciclo_p < 10.2:
-			var u_vu: float = (ciclo_p - 7.0) / 3.2
-			paso_x = lerpf(7.0, -7.0, u_vu)
+			paso_x = 7.5
+			mira_der = 1.0 if ciclo_p < 6.4 else -1.0 # Gira tranquilo antes de arrancar la vuelta
+			peso_trote = 0.0
+		elif ciclo_p < 10.4:
+			var tr2: Dictionary = _tramo_suave((ciclo_p - 7.0) / 3.4)
+			paso_x = lerpf(7.5, -7.5, float(tr2["pos_t"]))
 			mira_der = -1.0
-			trotando = true
+			peso_trote = float(tr2["peso"])
 		else:
-			paso_x = -7.0
-			mira_der = -1.0
-			trotando = false
+			paso_x = -7.5
+			mira_der = -1.0 if ciclo_p < 13.4 else 1.0
+			peso_trote = 0.0
 	_dibujar_sombra_proyectada(c_p + Vector2(paso_x, 4.0), 14.0, 5.5)
 	if RigPersonaje.tiene_rig("pet_pampa"):
 		RigPersonaje.dibujar_pampa(self, c_p + Vector2(paso_x, 8.0), 46.0, {
 			"tiempo": anim_tiempo,
 			"flip_x": mira_der,
-			"trotando": trotando,
+			"trotando": peso_trote > 0.05,
+			"peso_trote": peso_trote,
 			"feliz": feliz_p,
 			"escala_extra": esc_p,
 			"movimiento_reducido": movimiento_reducido,
@@ -2094,7 +2102,7 @@ func _dibujar_mascota_pampa() -> void:
 
 
 func _dibujar_equipo_chacra() -> void:
-	# v4.5.0: integrantes del equipo con Rig 2D articulado a 60 FPS (oficio real, pasos y parpadeo)
+	# v4.5.1: integrantes del equipo con Rig 2D articulado + Blend Tree suave (0 snaps)
 	var lista: Array = estado_vista.get("equipo_visibles", [])
 	if lista.is_empty():
 		return
@@ -2113,23 +2121,24 @@ func _dibujar_equipo_chacra() -> void:
 			continue
 		var fase_id: float = 0.0 if tid == "malena" else (2.3 if tid == "ramiro" else 4.7)
 		var c: Vector2 = _cm(cel)
-		# Comportamiento natural: trabaja quieto en su oficio 5.5 s (pies plantados), luego da un breve paseo de 2.5 s
 		var cic_w: float = 0.0 if movimiento_reducido else fmod(t_e + fase_id, 12.0)
 		var dx: float = 0.0
-		var cam_w: bool = false
+		var peso_cam: float = 0.0
 		if not movimiento_reducido:
 			if cic_w < 5.5:
 				dx = -4.5
-				cam_w = false
-			elif cic_w < 7.5:
-				dx = lerpf(-4.5, 4.5, (cic_w - 5.5) / 2.0)
-				cam_w = true
-			elif cic_w < 10.0:
+				peso_cam = 0.0
+			elif cic_w < 7.7:
+				var tw1: Dictionary = _tramo_suave((cic_w - 5.5) / 2.2)
+				dx = lerpf(-4.5, 4.5, float(tw1["pos_t"]))
+				peso_cam = float(tw1["peso"])
+			elif cic_w < 9.8:
 				dx = 4.5
-				cam_w = false
+				peso_cam = 0.0
 			else:
-				dx = lerpf(4.5, -4.5, (cic_w - 10.0) / 2.0)
-				cam_w = true
+				var tw2: Dictionary = _tramo_suave((cic_w - 9.8) / 2.2)
+				dx = lerpf(4.5, -4.5, float(tw2["pos_t"]))
+				peso_cam = float(tw2["peso"])
 		var pos_w: Vector2 = c + Vector2(dx, 0.0)
 		_dibujar_sombra_proyectada(pos_w + Vector2(0.0, 3.0), 11.5, 5.0)
 		var rig_w: String = "worker_" + tid
@@ -2137,8 +2146,9 @@ func _dibujar_equipo_chacra() -> void:
 		if RigPersonaje.tiene_rig(rig_w):
 			RigPersonaje.dibujar_humano(self, rig_w, pos_w + Vector2(0.0, 5.0), alto_wh, {
 				"tiempo": t_e,
-				"caminando": cam_w,
-				"fase_paso": (t_e + fase_id) * 8.5,
+				"caminando": peso_cam > 0.05,
+				"peso_caminar": peso_cam,
+				"fase_paso": (t_e + fase_id) * 8.2,
 				"oficio": tid,
 				"movimiento_reducido": movimiento_reducido,
 				"fase_parpadeo": fase_id,
@@ -2169,25 +2179,32 @@ func _dibujar_vinculo_luz() -> void:
 	var p_molino: Vector2 = _cm(Vector2i(7, 1)) + Vector2(0.0, -10.0)
 	draw_dashed_line(p_origen, p_molino, COLOR_RESALTADO, 2.2, 6.0)
 	var medio: Vector2 = p_origen.lerp(p_molino, 0.5)
-	var ciclo_l: float = 0.0 if movimiento_reducido else fmod(anim_tiempo, 8.0)
-	var cam_l: bool = (not movimiento_reducido) and (ciclo_l < 3.0 or (ciclo_l >= 4.5 and ciclo_l < 7.5))
+	var ciclo_l: float = 0.0 if movimiento_reducido else fmod(anim_tiempo, 8.4)
+	var peso_l: float = 0.0
 	var off_l: float = 0.0
 	if not movimiento_reducido:
 		if ciclo_l < 3.0:
-			off_l = lerpf(-10.0, 10.0, ciclo_l / 3.0)
-		elif ciclo_l < 4.5:
+			var tl1: Dictionary = _tramo_suave(ciclo_l / 3.0)
+			off_l = lerpf(-10.0, 10.0, float(tl1["pos_t"]))
+			peso_l = float(tl1["peso"])
+		elif ciclo_l < 4.2:
 			off_l = 10.0
-		elif ciclo_l < 7.5:
-			off_l = lerpf(10.0, -10.0, (ciclo_l - 4.5) / 3.0)
+			peso_l = 0.0
+		elif ciclo_l < 7.2:
+			var tl2: Dictionary = _tramo_suave((ciclo_l - 4.2) / 3.0)
+			off_l = lerpf(10.0, -10.0, float(tl2["pos_t"]))
+			peso_l = float(tl2["peso"])
 		else:
 			off_l = -10.0
+			peso_l = 0.0
 	var pos_luz: Vector2 = medio + Vector2(off_l, 0.0)
 	_dibujar_sombra_proyectada(pos_luz + Vector2(0.0, 4.0), 11.5, 4.8)
 	if RigPersonaje.tiene_rig("worker_luz"):
 		RigPersonaje.dibujar_humano(self, "worker_luz", pos_luz + Vector2(0.0, 5.0), 61.0, {
 			"tiempo": anim_tiempo,
-			"caminando": cam_l,
-			"fase_paso": anim_tiempo * 9.0,
+			"caminando": peso_l > 0.05,
+			"peso_caminar": peso_l,
+			"fase_paso": anim_tiempo * 8.6,
 			"oficio": "luz",
 			"movimiento_reducido": movimiento_reducido,
 			"fase_parpadeo": 1.6,

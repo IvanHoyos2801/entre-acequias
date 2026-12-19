@@ -24,6 +24,9 @@ var nombre_granjero: String = "Granjero"
 var fase_paso: float = 0.0
 var _tiempo_idle: float = 0.0
 var _tiempo_accion: float = 0.0
+var _peso_caminar: float = 0.0
+var _peso_accion: float = 0.0
+var _tiempo_quieto_perfil: float = 0.0
 var _ultimo_paso_polvo: int = -1
 var _tex_avatar: Texture2D = null
 var _tex_idle_s: Texture2D = null
@@ -154,13 +157,30 @@ func _process(delta: float) -> void:
 	var redibujar: bool = false
 	if not movimiento_reducido:
 		_tiempo_idle += delta
-	if not ruta.is_empty():
+	var caminando_ahora: bool = not ruta.is_empty()
+	var obj_walk: float = 1.0 if (caminando_ahora and not movimiento_reducido) else 0.0
+	var obj_act: float = 1.0 if (_tiempo_accion > 0.0 and not movimiento_reducido) else 0.0
+	_peso_caminar = move_toward(_peso_caminar, obj_walk, delta * 7.5)
+	_peso_accion = move_toward(_peso_accion, obj_act, delta * 8.5)
+
+	if caminando_ahora:
+		_tiempo_quieto_perfil = 0.0
 		avanzar_paso(delta)
 		return
+	if _peso_caminar > 0.01 and not movimiento_reducido:
+		# Frenado sedoso sin snap al llegar a destino
+		fase_paso += delta * 4.5 * _peso_caminar
+		redibujar = true
 	if _tiempo_accion > 0.0:
 		_tiempo_accion = maxf(0.0, _tiempo_accion - delta)
 		redibujar = true
 	elif not movimiento_reducido:
+		# Al detenerse mirando de perfil (e/o), volver amablemente de frente tras 0.38 s
+		if direccion_cardinal == "e" or direccion_cardinal == "o":
+			_tiempo_quieto_perfil += delta
+			if _tiempo_quieto_perfil >= 0.38 and _peso_caminar <= 0.02:
+				direccion_cardinal = "s"
+				_tiempo_quieto_perfil = 0.0
 		redibujar = true
 	if redibujar:
 		queue_redraw()
@@ -205,26 +225,30 @@ func _draw() -> void:
 		"oliva":
 			tinte = Color(0.89, 1.0, 0.86, 1.0)
 
-	# Prioridad v4.5.0: Rig 2D articulado por capas a 60 FPS (piernas, brazos, torso, cabeza y parpadeo real)
+	# Prioridad v4.5.1: Rig 2D articulado a 60 FPS con Blend Tree suave (peso_caminar / peso_accion)
 	var rig_id: String = "avatar_" + direccion_cardinal
 	if RigPersonaje.tiene_rig(rig_id):
-		var s_fac_r: float = 1.0 - (absf(sin(fase_paso)) * 0.14 if (caminando and not movimiento_reducido) else 0.0)
+		var w_cam_ef: float = maxf(_peso_caminar, 1.0 if caminando else 0.0) if not movimiento_reducido else 0.0
+		var w_act_ef: float = maxf(_peso_accion, 1.0 if actuando else 0.0) if not movimiento_reducido else 0.0
+		var s_fac_r: float = 1.0 - (absf(sin(fase_paso)) * 0.14 * w_cam_ef)
 		draw_set_transform(Vector2(0.0, 2.0), 0.0, Vector2(1.0, 0.45))
 		draw_circle(Vector2.ZERO, 12.5 * s_fac_r, Color(0.06, 0.11, 0.14, 0.25))
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-		var prog_acc: float = 1.0 - clampf(_tiempo_accion / 0.72, 0.0, 1.0) if actuando else 0.0
+		var prog_acc: float = 1.0 - clampf(_tiempo_accion / 0.72, 0.0, 1.0) if actuando else 1.0
 		RigPersonaje.dibujar_humano(self, rig_id, Vector2(0.0, 4.0), 68.0, {
 			"tiempo": _tiempo_idle,
 			"caminando": caminando,
+			"peso_caminar": w_cam_ef,
 			"fase_paso": fase_paso,
 			"actuando": actuando,
+			"peso_accion": w_act_ef,
 			"prog_accion": prog_acc,
 			"oficio": "granjero",
 			"tinte": tinte,
 			"movimiento_reducido": movimiento_reducido,
 			"fase_parpadeo": 0.0,
 		})
-		var bob_som: float = 0.0 if movimiento_reducido else (-absf(sin(fase_paso)) * 1.9 if caminando else -sin(_tiempo_idle * 2.15 - 0.55) * 0.85)
+		var bob_som: float = 0.0 if movimiento_reducido else lerpf(-sin(_tiempo_idle * 2.15 - 0.55) * 0.85, -absf(sin(fase_paso)) * 1.9, w_cam_ef)
 		if tipo_sombrero == "boina":
 			draw_circle(Vector2(0.0, -57.0 + bob_som), 9.5, Color("243b5a"))
 			draw_line(Vector2(-9.0, -56.0 + bob_som), Vector2(9.0, -56.0 + bob_som), Color("16263b"), 2.2)

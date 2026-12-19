@@ -88,6 +88,50 @@ def _crear_parpadeo_en_cabeza(rgba: np.ndarray, ojos: list[tuple[float, float, f
     return out
 
 
+def _solo_componente_principal(mask: np.ndarray, alpha_src: np.ndarray) -> np.ndarray:
+    """Conserva únicamente el componente conexo más grande de píxeles visibles (elimina islas/manos sueltas)."""
+    vis = mask & (alpha_src > 32)
+    h, w = vis.shape
+    ys, xs = np.where(vis)
+    if len(ys) == 0:
+        return mask
+    visited = np.zeros((h, w), dtype=bool)
+    mejor_pts: list[tuple[int, int]] = []
+    for sy, sx in zip(ys, xs):
+        if visited[sy, sx]:
+            continue
+        stack = [(int(sy), int(sx))]
+        visited[sy, sx] = True
+        pts: list[tuple[int, int]] = []
+        while stack:
+            cy, cx = stack.pop()
+            pts.append((cy, cx))
+            for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+                if 0 <= ny < h and 0 <= nx < w and vis[ny, nx] and not visited[ny, nx]:
+                    visited[ny, nx] = True
+                    stack.append((ny, nx))
+        if len(pts) > len(mejor_pts):
+            mejor_pts = pts
+    limpia = np.zeros((h, w), dtype=bool)
+    for py, px in mejor_pts:
+        limpia[py, px] = True
+    return limpia
+
+
+def _rellenar_pantalon_tras_mano(rgba: np.ndarray, mask_mano_en_pierna: np.ndarray, mask_pierna: np.ndarray) -> np.ndarray:
+    """Rellena con color vecino del pantalón el área detrás de una mano pegada al muslo para evitar huecos."""
+    if not np.any(mask_mano_en_pierna):
+        return rgba
+    out = rgba.copy()
+    # Tomar color mediano de los píxeles de la pierna vecinos a la mano
+    borde_p = _dilatar_bool(mask_mano_en_pierna, 12) & mask_pierna & (~mask_mano_en_pierna) & (out[:, :, 3] > 200)
+    if np.any(borde_p):
+        med = np.median(out[borde_p, :3], axis=0).astype(np.uint8)
+        out[mask_mano_en_pierna, :3] = med
+        out[mask_mano_en_pierna, 3] = 255
+    return out
+
+
 def _recortar_y_exportar_pieza(
     rgba_hi: np.ndarray,
     mask_hi: np.ndarray,
@@ -180,7 +224,7 @@ def _construir_rig_humano(
         if espejar:
             m_leg_l, m_leg_r = m_leg_r, m_leg_l
 
-    # 3. Brazos (o bloque frontal de herramienta/canasto/pan/libreta)
+    # 3. Brazos (o bloque frontal de herramienta/canasto/pan/libreta) — ANTES de finalizar piernas para restarlos!
     arm_mode = cfg.get("arm_mode", "sides")
     if arm_mode == "sides":
         al_lim = _fx(arm_l_x)
@@ -188,34 +232,55 @@ def _construir_rig_humano(
         if not espejar:
             m_arm_l = (v >= neck_y - ov * 0.4) & (v <= cfg.get("arm_bot", 0.78)) & (u <= al_lim + ov * 0.7)
             m_arm_r = (v >= neck_y - ov * 0.4) & (v <= cfg.get("arm_bot", 0.78)) & (u >= ar_lim - ov * 0.7)
+            m_torso = (v >= neck_y - ov * 0.9) & (v <= waist_y + ov * 1.1) & (u >= al_lim - ov * 0.6) & (u <= ar_lim + ov * 0.6)
         else:
             m_arm_r = (v >= neck_y - ov * 0.4) & (v <= cfg.get("arm_bot", 0.78)) & (u >= al_lim - ov * 0.7)
             m_arm_l = (v >= neck_y - ov * 0.4) & (v <= cfg.get("arm_bot", 0.78)) & (u <= ar_lim + ov * 0.7)
-        # Torso central: incluye un poco detrás de los hombros/cuello/cintura para sellar juntas!
-        m_torso = (v >= neck_y - ov * 0.9) & (v <= waist_y + ov * 1.1) & (~(m_arm_l & (u < (al_lim - ov * 0.5 if not espejar else 1.0)))) & (~(m_arm_r & (u > (ar_lim + ov * 0.5 if not espejar else 0.0))))
-        if espejar:
             m_torso = (v >= neck_y - ov * 0.9) & (v <= waist_y + ov * 1.1) & (u >= ar_lim - ov * 0.6) & (u <= al_lim + ov * 0.6)
-        else:
-            m_torso = (v >= neck_y - ov * 0.9) & (v <= waist_y + ov * 1.1) & (u >= al_lim - ov * 0.6) & (u <= ar_lim + ov * 0.6)
+        # CRÍTICO (Audit v4.5.1): excluir brazos y manos de las piernas para CERO manos duplicadas!
+        m_leg_l = m_leg_l & (~m_arm_l) & (~m_arm_r)
+        m_leg_r = m_leg_r & (~m_arm_l) & (~m_arm_r)
     elif arm_mode == "ramiro":
-        # Ramiro: brazo izq + llave inglesa sube hasta y=0.18 en x < 0.43!
+        # Ramiro: brazo izq + llave inglesa en x <= 0.43; brazo der + mano sobre muslo derecho en x >= 0.74
         m_arm_l = (v >= 0.18) & (v <= 0.56) & (u <= 0.43) & ((u <= 0.36) | (v <= 0.31))
-        m_arm_r = (v >= neck_y) & (v <= 0.70) & (u >= arm_r_x - ov)
+        # Incluir la mano derecha entera (incluso donde toca ligeramente el borde derecho del mameluco)
+        rr = rec[:, :, 0].astype(np.int16)
+        gg = rec[:, :, 1].astype(np.int16)
+        bb = rec[:, :, 2].astype(np.int16)
+        es_piel = (rec[:, :, 3] > 180) & (rr > 135) & (rr > bb + 28) & (gg > bb + 12)
+        mano_der = es_piel & (u >= 0.68) & (v >= 0.54) & (v <= 0.72)
+        m_arm_r = ((v >= neck_y) & (v <= 0.72) & (u >= arm_r_x - ov)) | _dilatar_bool(mano_der, 3)
         m_head = (v <= neck_y + ov * 0.7) & (~m_arm_l)
         m_torso = (v >= neck_y - ov) & (v <= waist_y + ov * 1.1) & (u >= arm_l_x - ov * 0.6) & (u <= arm_r_x + ov * 0.6)
+        m_leg_l = m_leg_l & (~m_arm_l) & (~m_arm_r)
+        m_leg_r = m_leg_r & (~m_arm_l) & (~m_arm_r)
     elif arm_mode == "luz":
-        # Luz: brazo izquierdo con canasto en x < 0.50, y=0.28..0.64; brazo derecho colgando en x > 0.78
+        # Luz: brazo izquierdo con canasto; brazo derecho colgando en x >= 0.76
         m_arm_l = (v >= 0.27) & (v <= 0.65) & (u <= 0.52) & ((u <= 0.38) | (v >= 0.43))
-        m_arm_r = (v >= 0.27) & (v <= 0.67) & (u >= 0.76)
+        m_arm_r = (v >= 0.27) & (v <= 0.68) & (u >= 0.76)
         m_torso = (v >= neck_y - ov) & (v <= waist_y + ov * 1.1) & (~(m_arm_l & (u < 0.32))) & (u <= 0.84)
-        # Sacar canasto de la pierna izquierda
-        m_leg_l = m_leg_l & (~(m_arm_l & (v < 0.63)))
+        m_leg_l = m_leg_l & (~m_arm_l) & (~m_arm_r)
+        m_leg_r = m_leg_r & (~m_arm_l) & (~m_arm_r)
     else:
-        # Malena (pan) / Nadia (libreta): bloque frontal de brazos + objeto que mece delante del torso!
+        # Malena (pan) / Nadia (libreta): recortar SOLO el objeto + antebrazos en forma ovalada/compacta (sin duplicar pecho!)
         prop_y0, prop_y1 = cfg["prop_y"]
-        m_arm_l = (v >= prop_y0) & (v <= prop_y1) # bloque de brazos+objeto (se renderiza encima del torso)
+        px0, px1 = cfg.get("prop_x", (0.04, 0.86))
+        cy_p = (prop_y0 + prop_y1) * 0.5
+        ry_p = (prop_y1 - prop_y0) * 0.52
+        cx_p = (px0 + px1) * 0.5
+        rx_p = (px1 - px0) * 0.52
+        m_arm_l = (((u - cx_p) / max(0.05, rx_p)) ** 2 + ((v - cy_p) / max(0.05, ry_p)) ** 2) <= 1.0
         m_arm_r = np.zeros_like(m_arm_l, dtype=bool)
         m_torso = (v >= neck_y - ov) & (v <= waist_y + ov * 1.1)
+
+    # Eliminar cualquier islita suelta desconectada en piernas y brazos!
+    alpha_src = rec[:, :, 3]
+    m_leg_l = _solo_componente_principal(m_leg_l, alpha_src)
+    m_leg_r = _solo_componente_principal(m_leg_r, alpha_src)
+    if np.any(m_arm_l):
+        m_arm_l = _solo_componente_principal(m_arm_l, alpha_src)
+    if np.any(m_arm_r):
+        m_arm_r = _solo_componente_principal(m_arm_r, alpha_src)
 
     # Suavizar ligeramente los bordes de corte internos para transiciones invisibles
     def _suav(m_bool: np.ndarray) -> np.ndarray:
@@ -226,9 +291,16 @@ def _construir_rig_humano(
         px, py = pivs[nombre]
         return (_fx(px) * w, py * h)
 
+    # Rellenar borde del pantalón detrás de una mano pegada al muslo (ej. Ramiro) para que no quede muesca al mover el brazo
+    rec_legs = rec
+    if arm_mode == "ramiro":
+        m_leg_r_orig = (v >= waist_y - ov) & (u >= leg_split - ov * 0.45)
+        rec_legs = _rellenar_pantalon_tras_mano(rec, mano_der & m_leg_r_orig, m_leg_r_orig)
+        m_leg_r = _solo_componente_principal(m_leg_r | (mano_der & m_leg_r_orig), rec_legs[:, :, 3])
+
     partes: dict[str, dict] = {}
-    partes["leg_l"] = _recortar_y_exportar_pieza(rec, _suav(m_leg_l), escala, _piv("leg_r" if espejar else "leg_l"), OUT_RIGS / f"{rig_id}_leg_l.png")
-    partes["leg_r"] = _recortar_y_exportar_pieza(rec, _suav(m_leg_r), escala, _piv("leg_l" if espejar else "leg_r"), OUT_RIGS / f"{rig_id}_leg_r.png")
+    partes["leg_l"] = _recortar_y_exportar_pieza(rec_legs, _suav(m_leg_l), escala, _piv("leg_r" if espejar else "leg_l"), OUT_RIGS / f"{rig_id}_leg_l.png")
+    partes["leg_r"] = _recortar_y_exportar_pieza(rec_legs, _suav(m_leg_r), escala, _piv("leg_l" if espejar else "leg_r"), OUT_RIGS / f"{rig_id}_leg_r.png")
     partes["torso"] = _recortar_y_exportar_pieza(rec, _suav(m_torso), escala, _piv("torso"), OUT_RIGS / f"{rig_id}_torso.png")
     partes["arm_l"] = _recortar_y_exportar_pieza(rec, _suav(m_arm_l), escala, _piv("arm_r" if espejar else "arm_l"), OUT_RIGS / f"{rig_id}_arm_l.png")
     if np.any(m_arm_r):
@@ -322,8 +394,8 @@ def main() -> None:
         "eyes": [(0.585, 0.155, 0.082, 0.028), (0.800, 0.153, 0.072, 0.028)],
     }
     cfg_malena = {
-        "arm_mode": "front_prop", "prop_y": (0.42, 0.64), "neck_y": 0.342, "waist_y": 0.795, "leg_split": 0.505, "arm_l_x": 0.22, "arm_r_x": 0.78,
-        "pivots": {"head": (0.50, 0.335), "torso": (0.50, 0.76), "arm_l": (0.44, 0.49), "arm_r": (0.68, 0.49), "leg_l": (0.38, 0.80), "leg_r": (0.64, 0.80)},
+        "arm_mode": "front_prop", "prop_y": (0.45, 0.62), "prop_x": (0.04, 0.78), "neck_y": 0.342, "waist_y": 0.795, "leg_split": 0.505, "arm_l_x": 0.22, "arm_r_x": 0.78,
+        "pivots": {"head": (0.50, 0.335), "torso": (0.50, 0.76), "arm_l": (0.40, 0.53), "arm_r": (0.68, 0.53), "leg_l": (0.38, 0.80), "leg_r": (0.64, 0.80)},
         "eyes": [(0.338, 0.225, 0.072, 0.028), (0.568, 0.228, 0.070, 0.028)],
     }
     cfg_ramiro = {
@@ -332,8 +404,8 @@ def main() -> None:
         "eyes": [(0.488, 0.172, 0.048, 0.022), (0.635, 0.172, 0.048, 0.022)],
     }
     cfg_nadia = {
-        "arm_mode": "front_prop", "prop_y": (0.38, 0.63), "neck_y": 0.312, "waist_y": 0.595, "leg_split": 0.555, "arm_l_x": 0.22, "arm_r_x": 0.80,
-        "pivots": {"head": (0.50, 0.305), "torso": (0.52, 0.58), "arm_l": (0.45, 0.48), "arm_r": (0.75, 0.48), "leg_l": (0.43, 0.60), "leg_r": (0.66, 0.60)},
+        "arm_mode": "front_prop", "prop_y": (0.40, 0.61), "prop_x": (0.02, 0.72), "neck_y": 0.312, "waist_y": 0.595, "leg_split": 0.555, "arm_l_x": 0.22, "arm_r_x": 0.80,
+        "pivots": {"head": (0.50, 0.305), "torso": (0.52, 0.58), "arm_l": (0.36, 0.50), "arm_r": (0.75, 0.50), "leg_l": (0.43, 0.60), "leg_r": (0.66, 0.60)},
         "eyes": [(0.372, 0.190, 0.056, 0.026), (0.605, 0.192, 0.056, 0.026)],
     }
 

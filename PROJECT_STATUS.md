@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 4.5.0 (Edición Animaciones Esqueletales 2D a 60 FPS · 9 Rigs HD Articulados con 61 Capas PNG en assets/rigs_hd/: Piernas, Brazos, Torso, Cabeza con Seguimiento Secundario, Parpadeo Real de Ojos, Oficios Propios del Equipo y Cola/Patas Cuadrúpedas de Pampa + 45 Sprites HD + 144 Base · 53 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 4.5.1 (Auditoría y Debugging de Animaciones Esqueletales · 0 Manos Duplicadas, 0 Islas Sueltas, Blend Tree Continuo sin Snaps, Smoothstep en Pampa/Equipo/Luz y Retorno Suave de Perfil a Frente · 54 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 
