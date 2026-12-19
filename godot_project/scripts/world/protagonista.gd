@@ -30,6 +30,7 @@ var _tex_idle_s: Texture2D = null
 var _tex_blink_s: Texture2D = null
 var _tex_work: Array[Texture2D] = []
 var _tex_dirs: Dictionary = {}
+var _tex_dirs_hd: Dictionary = {}
 var _tex_walk: Dictionary = {}
 
 
@@ -54,11 +55,16 @@ func _ready() -> void:
 		var base_tex: Texture2D = load(r) if ResourceLoader.exists(r) else _tex_avatar
 		if base_tex:
 			_tex_dirs[d_id] = base_tex
+		var r_hd: String = "res://assets/sprites_hd/avatar_%s_hd.png" % d_id
+		if ResourceLoader.exists(r_hd):
+			_tex_dirs_hd[d_id] = load(r_hd)
 		var r1: String = "res://assets/sprites/avatar_%s_1.png" % d_id
 		var r2: String = "res://assets/sprites/avatar_%s_2.png" % d_id
 		var t1: Texture2D = load(r1) if ResourceLoader.exists(r1) else base_tex
 		var t2: Texture2D = load(r2) if ResourceLoader.exists(r2) else base_tex
 		_tex_walk[d_id] = [base_tex, t1, base_tex, t2]
+	if not _tex_dirs_hd.is_empty():
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 
 
 func configurar(celda_inicial: Vector2i, origen: Vector2) -> void:
@@ -166,13 +172,65 @@ func cuadro_animacion() -> int:
 
 
 func _draw() -> void:
-	# Anclaje en (0, 0) a nivel de los pies sobre el centro de la baldosa (pivote 24,60 en 48x64).
+	# Anclaje en (0, 0) a nivel de los pies sobre el centro de la baldosa.
 	var caminando: bool = esta_caminando()
-	var balanceo: float = 0.0 if movimiento_reducido else (absf(sin(fase_paso)) * -2.6 if caminando else 0.0)
-	var resp_y: float = 1.0 if (movimiento_reducido or caminando) else (1.0 + sin(_tiempo_idle * 2.6) * 0.024)
-	var resp_x: float = 1.0 if (movimiento_reducido or caminando) else (1.0 - sin(_tiempo_idle * 2.6) * 0.014)
+	var actuando: bool = _tiempo_accion > 0.0 and not movimiento_reducido
+	var balanceo: float = 0.0 if movimiento_reducido else (absf(sin(fase_paso)) * -4.2 if caminando else 0.0)
+	var resp_y: float = 1.0
+	var resp_x: float = 1.0
+	var inclinacion: float = 0.0
+	if not movimiento_reducido:
+		if actuando:
+			var prog_a: float = 1.0 - clampf(_tiempo_accion / 0.72, 0.0, 1.0)
+			var golpe: float = sin(prog_a * PI * 4.0)
+			inclinacion = golpe * 0.14
+			resp_y = 1.0 - absf(golpe) * 0.06
+			resp_x = 1.0 + absf(golpe) * 0.045
+		elif caminando:
+			var paso_s: float = sin(fase_paso)
+			inclinacion = paso_s * 0.085
+			resp_y = 1.0 + absf(paso_s) * 0.042
+			resp_x = 1.0 - absf(paso_s) * 0.028
+		else:
+			resp_y = 1.0 + sin(_tiempo_idle * 2.5) * 0.025
+			resp_x = 1.0 - sin(_tiempo_idle * 2.5) * 0.015
+
+	var tinte: Color = Color.WHITE
+	match color_camisa:
+		"terracota":
+			tinte = Color(1.0, 0.87, 0.80, 1.0)
+		"azul":
+			tinte = Color(0.86, 0.93, 1.0, 1.0)
+		"oliva":
+			tinte = Color(0.89, 1.0, 0.86, 1.0)
+
+	# Prioridad v4.3.0: sprite HD ilustrado de cuerpo entero con animación procedural fluida
+	var tex_hd: Texture2D = _tex_dirs_hd.get(direccion_cardinal, _tex_dirs_hd.get("s", null))
+	if tex_hd:
+		var s_fac: float = 1.0 - absf(balanceo) * 0.055
+		# Sombra elíptica suave bajo las botas
+		draw_set_transform(Vector2(0.0, 2.0), 0.0, Vector2(1.0, 0.45))
+		draw_circle(Vector2.ZERO, 12.5 * s_fac, Color(0.06, 0.11, 0.14, 0.24))
+		draw_set_transform(Vector2(0.0, balanceo), inclinacion, Vector2(resp_x, resp_y))
+		var alto_hd: float = 68.0
+		var sz_tex: Vector2 = tex_hd.get_size()
+		var ancho_hd: float = alto_hd * (sz_tex.x / maxf(1.0, sz_tex.y))
+		draw_texture_rect(tex_hd, Rect2(-ancho_hd * 0.5, 4.0 - alto_hd, ancho_hd, alto_hd), false, tinte)
+		if tipo_sombrero == "boina":
+			draw_circle(Vector2(0.0, -56.0), 9.5, Color("243b5a"))
+			draw_line(Vector2(-9.0, -55.0), Vector2(9.0, -55.0), Color("16263b"), 2.2)
+		elif tipo_sombrero == "gorra":
+			draw_rect(Rect2(-9.0, -60.0, 18.0, 5.5), Color("006b60"), true)
+			draw_line(Vector2(-3.0, -55.0), Vector2(12.0, -55.0), Color("f6b94b"), 2.2)
+		if actuando:
+			var prog_b: float = 1.0 - clampf(_tiempo_accion / 0.72, 0.0, 1.0)
+			var ang_b: float = -0.6 + sin(prog_b * PI * 4.0) * 0.7
+			draw_arc(Vector2(10.0, -24.0), 14.0, ang_b - 0.55, ang_b + 0.55, 8, Color(1.0, 0.93, 0.62, 0.75 * (1.0 - prog_b * 0.5)), 2.2)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		return
+
 	var tex: Texture2D = null
-	if _tiempo_accion > 0.0 and not _tex_work.is_empty() and not movimiento_reducido:
+	if actuando and not _tex_work.is_empty():
 		var w_idx: int = int((1.0 - clampf(_tiempo_accion / 0.72, 0.0, 1.0)) * float(_tex_work.size()) * 2.0) % _tex_work.size()
 		tex = _tex_work[w_idx]
 	elif caminando:
@@ -188,17 +246,8 @@ func _draw() -> void:
 		else:
 			tex = _tex_dirs.get(direccion_cardinal, _tex_avatar)
 	if tex:
-		# Sombra suave dinámica bajo los pies (se estrecha al despegar el paso)
-		var s_fac: float = 1.0 - absf(balanceo) * 0.06
-		draw_circle(Vector2(0.0, 1.0), 7.5 * s_fac, Color(0.06, 0.11, 0.15, 0.20))
-		var tinte: Color = Color.WHITE
-		match color_camisa:
-			"terracota":
-				tinte = Color(1.0, 0.86, 0.78, 1.0)
-			"azul":
-				tinte = Color(0.84, 0.92, 1.0, 1.0)
-			"oliva":
-				tinte = Color(0.88, 1.0, 0.84, 1.0)
+		var s_fac2: float = 1.0 - absf(balanceo) * 0.06
+		draw_circle(Vector2(0.0, 1.0), 7.5 * s_fac2, Color(0.06, 0.11, 0.15, 0.20))
 		var dw: float = 48.0 * resp_x
 		var dh: float = 64.0 * resp_y
 		draw_texture_rect(tex, Rect2(-dw * 0.5, 4.0 - dh + balanceo, dw, dh), false, tinte)

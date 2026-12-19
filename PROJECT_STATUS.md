@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 4.2.0 (Edición Arte HD Ilustrado y Animaciones Profesionales · 19 Sprites HD Ilustrados —5 Retratos 160×160, 6 Edificios Heroicos Isométricos, 8 Árboles Estacionales— + 144 Sprites Base Multi-Frame: Parpadeo, Trabajo 4 Frames, Agua 4 Frames, Pampa 4 Frames, Equipo 4 Frames y Lavanda Orgánica · 50 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 4.3.0 (Edición Arte HD Completo · 33 Sprites HD Ilustrados —Todos los Edificios Heroicos, Horno Encendido, Torre del Molino + Rueda Multipala 12 Palas, Tractor Surco 65, Colmenar, 5 Retratos 160×160, Protagonista en 4 Direcciones, Equipo Completo Cuerpo Entero y Pampa HD + 8 Árboles Estacionales— + 144 Sprites Base Multi-Frame + Filtrado Sedoso LINEAR y Animaciones Procedurales Fluidas · 51 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

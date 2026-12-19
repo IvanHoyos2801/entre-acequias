@@ -158,6 +158,8 @@ var estado_vista: Dictionary = {
 func _ready() -> void:
 	texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	_cargar_sprites()
+	if not _sprites_hd.is_empty():
+		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if protagonista:
 		protagonista.configurar(CELDA_INICIAL_PROTAGONISTA, ORIGEN_GRILLA)
 		protagonista.paso_a_celda.connect(func(_c: Vector2i) -> void: queue_redraw())
@@ -198,6 +200,8 @@ func _cargar_sprites() -> void:
 			_sprites[n] = load(ruta)
 	var nombres_hd: Array[String] = [
 		"house_hd", "shed_hd", "cistern_hd", "coop_hd", "jam_house_hd", "winery_hd",
+		"oven_hd", "oven_lit_hd", "windmill_hd", "tractor_hd", "apiary_hd",
+		"pet_pampa_hd", "worker_luz_hd", "worker_malena_hd", "worker_ramiro_hd", "worker_nadia_hd",
 		"tree_primavera_hd", "tree_verano_hd", "tree_otono_hd", "tree_invierno_hd",
 		"apple_tree_primavera_hd", "apple_tree_verano_hd", "apple_tree_otono_hd", "apple_tree_invierno_hd",
 	]
@@ -243,8 +247,11 @@ func _process(delta: float) -> void:
 	anim_tiempo += delta
 	var necesita_redibujo: bool = false
 	if estado_vista.get("molino_activo", false):
-		angulo_aspas = fmod(angulo_aspas + delta * 1.9, TAU)
+		angulo_aspas = fmod(angulo_aspas + delta * 2.2, TAU)
 		necesita_redibujo = true
+	elif not movimiento_reducido:
+		var vel_brisa: float = 0.72 if clima_actual == "brisa" else 0.34
+		angulo_aspas = fmod(angulo_aspas + delta * vel_brisa, TAU)
 	if estado_vista.get("cosecha_activa", false) or estado_vista.get("luz_activa", false):
 		necesita_redibujo = true
 	if protagonista and protagonista.esta_caminando():
@@ -740,11 +747,18 @@ func _dibujar_maquinaria() -> void:
 	if cant <= 0:
 		return
 	var c_tr: Vector2 = _cm(Vector2i(5, 2))
-	var tex_tr := _spr("tractor")
-	if tex_tr:
-		draw_texture(tex_tr, c_tr - Vector2(32.0, 36.0))
-	var nom_m: String = str(estado_vista.get("maquinaria_nombre", "Surco 65"))
-	_dibujar_etiqueta_mundo(c_tr + Vector2(0.0, -34.0), nom_m, COLOR_RESALTADO)
+	_dibujar_sombra_proyectada(c_tr + Vector2(0.0, 5.0), 34.0, 15.0)
+	var vib: float = 0.0 if (movimiento_reducido or not bool(estado_vista.get("cosecha_activa", false))) else sin(anim_tiempo * 18.0) * 0.6
+	var tex_tr_hd := _spr_hd("tractor_hd")
+	if tex_tr_hd:
+		draw_texture_rect(tex_tr_hd, Rect2(c_tr - Vector2(46.0, 60.0 - vib), Vector2(92.0, 76.0)), false)
+	else:
+		var tex_tr := _spr("tractor")
+		if tex_tr:
+			draw_texture(tex_tr, c_tr - Vector2(32.0, 36.0))
+	if _celda_en_foco(Vector2i(5, 2)):
+		var nom_m: String = str(estado_vista.get("maquinaria_nombre", "Surco 65"))
+		_dibujar_etiqueta_mundo(c_tr + Vector2(0.0, -56.0), nom_m, COLOR_RESALTADO)
 
 
 func _dibujar_textos_flotantes() -> void:
@@ -1555,33 +1569,52 @@ func _dibujar_bloque_iso(
 
 
 func _dibujar_molino(base: PackedVector2Array, centro: Vector2, ini: Vector2i = Vector2i(7, 0), tam: Vector2i = Vector2i(2, 2)) -> void:
+	var tex_wm_hd := _spr_hd("windmill_hd")
 	var cima := centro + Vector2(0.0, -44.0)
-	var tex_wm := _spr("windmill_base")
-	if tex_wm:
-		draw_texture(tex_wm, centro - Vector2(32.0, 62.0))
+	var radio_rueda: float = 17.5
+	if tex_wm_hd:
+		# Torre metálica galvanizada HD con base de piedra y bebedero (68x176)
+		draw_texture_rect(tex_wm_hd, Rect2(centro - Vector2(34.0, 144.0), Vector2(68.0, 176.0)), false)
+		cima = centro + Vector2(-13.5, -123.5)
+		radio_rueda = 23.0
 	else:
-		draw_colored_polygon(base, Color("688f38"))
-		var pie_izq := centro + Vector2(-14.0, 6.0)
-		var pie_der := centro + Vector2(14.0, 6.0)
-		draw_line(pie_izq, cima, Color("5a4e44"), 3.0)
-		draw_line(pie_der, cima, Color("5a4e44"), 3.0)
+		var tex_wm := _spr("windmill_base")
+		if tex_wm:
+			draw_texture(tex_wm, centro - Vector2(32.0, 62.0))
+		else:
+			draw_colored_polygon(base, Color("688f38"))
+			var pie_izq := centro + Vector2(-14.0, 6.0)
+			var pie_der := centro + Vector2(14.0, 6.0)
+			draw_line(pie_izq, cima, Color("5a4e44"), 3.0)
+			draw_line(pie_der, cima, Color("5a4e44"), 3.0)
 	var activo: bool = bool(estado_vista.get("molino_activo", false))
-	var color_aspa: Color = COLOR_RESALTADO if activo else Color("d4c7b0")
-	# Rueda multipala argentina clásica (8 aspas + aro metálico exterior)
-	var pts_aro := PackedVector2Array()
-	for k in range(17):
-		var a_k: float = float(k) * TAU / 16.0
-		pts_aro.append(cima + Vector2(cos(a_k) * 16.0, sin(a_k) * 16.0))
-	draw_polyline(pts_aro, Color(color_aspa.r, color_aspa.g, color_aspa.b, 0.72), 1.3)
-	for i in range(8):
-		var ang: float = angulo_aspas + float(i) * (TAU / 8.0)
-		var punta: Vector2 = cima + Vector2(cos(ang) * 17.5, sin(ang) * 17.5)
-		draw_line(cima, punta, color_aspa, 2.0)
-	draw_circle(cima, 3.8, Color("c84b31") if activo else Color("4a3d34"))
+	var col_pala: Color = Color("f6c86a") if activo else Color("c8d0d6")
+	var col_sombra: Color = Color("8f6324") if activo else Color("5c6870")
+	var col_aro: Color = Color("e39d3b") if activo else Color("859199")
+	# Rueda multipala argentina clásica (12 palas sombreadas con perspectiva isométrica + doble aro)
+	var num_palas: int = 12 if tex_wm_hd else 8
+	var escala_iso_x: float = 0.72 if tex_wm_hd else 1.0
+	for i in range(num_palas):
+		var ang: float = angulo_aspas + float(i) * (TAU / float(num_palas))
+		var ang_b: float = ang + 0.22
+		var p_in := cima + Vector2(cos(ang) * radio_rueda * 0.24 * escala_iso_x, sin(ang) * radio_rueda * 0.24)
+		var p_out1 := cima + Vector2(cos(ang) * radio_rueda * escala_iso_x, sin(ang) * radio_rueda)
+		var p_out2 := cima + Vector2(cos(ang_b) * radio_rueda * 0.96 * escala_iso_x, sin(ang_b) * radio_rueda * 0.96)
+		var p_in2 := cima + Vector2(cos(ang_b) * radio_rueda * 0.24 * escala_iso_x, sin(ang_b) * radio_rueda * 0.24)
+		draw_colored_polygon(PackedVector2Array([p_in, p_out1, p_out2, p_in2]), col_pala if (i % 2 == 0) else col_pala.darkened(0.12))
+		draw_line(p_in, p_out1, col_sombra, 1.1)
+	for fac_aro in [0.58, 0.98]:
+		var pts_aro := PackedVector2Array()
+		for k in range(21):
+			var a_k: float = float(k) * TAU / 20.0
+			pts_aro.append(cima + Vector2(cos(a_k) * radio_rueda * fac_aro * escala_iso_x, sin(a_k) * radio_rueda * fac_aro))
+		draw_polyline(pts_aro, col_aro, 1.5 if fac_aro > 0.8 else 1.1)
+	draw_circle(cima, 4.4 if tex_wm_hd else 3.8, Color("3c332c"))
+	draw_circle(cima, 2.8 if tex_wm_hd else 2.2, Color("d45435") if activo else Color("adb6bd"))
 	if activo or _area_en_foco(ini, tam):
 		var nombre_m: String = str(estado_vista.get("molino_nombre", ""))
 		var texto_m: String = "Molino · %s %s" % [nombre_m, str(estado_vista.get("molino_texto", ""))] if activo else "Molino · libre"
-		_dibujar_etiqueta_mundo(cima + Vector2(18.0, -24.0), texto_m.strip_edges(), COLOR_RESALTADO if activo else COLOR_CREMA)
+		_dibujar_etiqueta_mundo(cima + Vector2(18.0, -30.0), texto_m.strip_edges(), COLOR_RESALTADO if activo else COLOR_CREMA)
 
 
 func _dibujar_cisterna(base: PackedVector2Array, centro: Vector2, ini: Vector2i = Vector2i(7, 2), tam: Vector2i = Vector2i(2, 2)) -> void:
@@ -1729,26 +1762,33 @@ func _dibujar_edificios_extra() -> void:
 				var txt_g: String = "Gallinero · %s" % (str(estado_vista.get("gallinero_texto", "")) if activo_g else "libre")
 				_dibujar_etiqueta_mundo(centro + Vector2(0.0, -44.0), txt_g, COLOR_RESALTADO if activo_g else COLOR_CREMA)
 		elif id_ext == "horno":
-			_dibujar_sombra_proyectada(centro + Vector2(0.0, 6.0), 38.0, 17.0)
+			_dibujar_sombra_proyectada(centro + Vector2(0.0, 6.0), 42.0, 18.0)
 			var activo_h: bool = bool(estado_vista.get("horno_activo", false))
-			var tex_ov := _spr("oven_lit" if activo_h else "oven_idle")
-			if tex_ov:
-				var tam_o := Vector2(128.0 * esc_e.x, 96.0 * esc_e.y)
-				draw_texture_rect(tex_ov, Rect2(centro + Vector2(-tam_o.x * 0.5, 30.0 - tam_o.y), tam_o), false)
+			var tex_ov_hd := _spr_hd("oven_lit_hd" if activo_h else "oven_hd")
+			if tex_ov_hd:
+				var tam_oh := Vector2(124.0 * esc_e.x, 135.0 * esc_e.y)
+				draw_texture_rect(tex_ov_hd, Rect2(centro + Vector2(-tam_oh.x * 0.5, 34.0 - tam_oh.y), tam_oh), false)
 			else:
-				draw_colored_polygon(base, Color("9a8873"))
-				draw_polyline(_cerrar_poligono(base), Color("5d4d3e"), 2.0)
+				var tex_ov := _spr("oven_lit" if activo_h else "oven_idle")
+				if tex_ov:
+					var tam_o := Vector2(128.0 * esc_e.x, 96.0 * esc_e.y)
+					draw_texture_rect(tex_ov, Rect2(centro + Vector2(-tam_o.x * 0.5, 30.0 - tam_o.y), tam_o), false)
+				else:
+					draw_colored_polygon(base, Color("9a8873"))
+					draw_polyline(_cerrar_poligono(base), Color("5d4d3e"), 2.0)
 			if activo_h:
-				var pulso_h: float = 0.22 if movimiento_reducido else (0.18 + 0.12 * sin(anim_tiempo * 5.0))
-				draw_circle(centro + Vector2(-8.0, -10.0), 14.0, Color(1.0, 0.56, 0.18, pulso_h))
+				var pulso_h: float = 0.24 if movimiento_reducido else (0.18 + 0.12 * sin(anim_tiempo * 5.2))
+				var boca_off := Vector2(20.0, -34.0) if tex_ov_hd else Vector2(-8.0, -10.0)
+				var chim_off := Vector2(18.0, -96.0) if tex_ov_hd else Vector2(8.0, -46.0)
+				draw_circle(centro + boca_off, 16.0, Color(1.0, 0.58, 0.16, pulso_h))
 				if not movimiento_reducido:
 					for hi in range(3):
 						var fh: float = fmod(anim_tiempo * 0.65 + float(hi) * 0.33, 1.0)
-						draw_circle(centro + Vector2(8.0 + fh * 10.0, -46.0 - fh * 22.0), 2.2 + fh * 3.0, Color(0.98, 0.95, 0.90, (1.0 - fh) * 0.45))
-						draw_circle(centro + Vector2(-8.0 + sin(fh * 6.0) * 5.0, -14.0 - fh * 18.0), 1.5, Color(1.0, 0.74, 0.22, (1.0 - fh) * 0.85))
+						draw_circle(centro + chim_off + Vector2(fh * 10.0, -fh * 24.0), 2.4 + fh * 3.2, Color(0.98, 0.95, 0.90, (1.0 - fh) * 0.48))
+						draw_circle(centro + boca_off + Vector2(sin(fh * 6.0) * 5.0, -4.0 - fh * 18.0), 1.6, Color(1.0, 0.78, 0.24, (1.0 - fh) * 0.88))
 			if activo_h or _area_en_foco(ini, Vector2i(w, h)):
 				var txt_h: String = "Horno · Pan %s" % str(estado_vista.get("horno_texto", "")) if activo_h else "Horno · libre"
-				_dibujar_etiqueta_mundo(centro + Vector2(0.0, -44.0), txt_h, COLOR_RESALTADO if activo_h else COLOR_CREMA)
+				_dibujar_etiqueta_mundo(centro + Vector2(0.0, -68.0 if tex_ov_hd else -44.0), txt_h, COLOR_RESALTADO if activo_h else COLOR_CREMA)
 		elif id_ext == "dulceria":
 			_dibujar_sombra_proyectada(centro + Vector2(0.0, 6.0), 46.0, 20.0)
 			var activo_d: bool = bool(estado_vista.get("dulceria_activo", false))
@@ -1838,18 +1878,22 @@ func _dibujar_instalaciones_agro() -> void:
 			_dibujar_etiqueta_mundo(cc + Vector2(0.0, -28.0), "Compostera", Color("b5e89a"))
 	if bool(estado_vista.get("agro_colmenar", false)):
 		var cb: Vector2 = _cm(Vector2i(6, 7))
-		_dibujar_sombra_proyectada(cb + Vector2(0.0, 2.0), 15.0, 6.5)
-		var tex_ap := _spr("apiary")
-		if tex_ap:
-			draw_texture(tex_ap, cb - Vector2(24.0, 30.0))
+		_dibujar_sombra_proyectada(cb + Vector2(0.0, 3.0), 22.0, 9.5)
+		var tex_ap_hd := _spr_hd("apiary_hd")
+		if tex_ap_hd:
+			draw_texture_rect(tex_ap_hd, Rect2(cb - Vector2(31.0, 58.0), Vector2(62.0, 69.0)), false)
 		else:
-			draw_rect(Rect2(cb.x - 12.0, cb.y - 16.0, 24.0, 13.0), Color("f5ebd2"), true)
+			var tex_ap := _spr("apiary")
+			if tex_ap:
+				draw_texture(tex_ap, cb - Vector2(24.0, 30.0))
+			else:
+				draw_rect(Rect2(cb.x - 12.0, cb.y - 16.0, 24.0, 13.0), Color("f5ebd2"), true)
 		for ai in range(3):
-			var ax: float = cb.x + sin(t_a * (3.2 + float(ai)) + float(ai) * 2.0) * 14.0
-			var ay: float = cb.y - 22.0 + cos(t_a * 4.5 + float(ai)) * 5.0
-			draw_circle(Vector2(ax, ay), 1.6, Color("ffd24c"))
+			var ax: float = cb.x + sin(t_a * (3.2 + float(ai)) + float(ai) * 2.0) * 18.0
+			var ay: float = cb.y - 34.0 + cos(t_a * 4.5 + float(ai)) * 6.0
+			draw_circle(Vector2(ax, ay), 1.7, Color("ffd24c"))
 		if _celda_en_foco(Vector2i(6, 7)):
-			_dibujar_etiqueta_mundo(cb + Vector2(0.0, -30.0), "Colmenar (+1 girasol)", COLOR_RESALTADO)
+			_dibujar_etiqueta_mundo(cb + Vector2(0.0, -46.0), "Colmenar (+1 girasol)", COLOR_RESALTADO)
 
 
 func _dibujar_decoraciones() -> void:
@@ -1944,25 +1988,36 @@ func _dibujar_visitante_galeria() -> void:
 		return
 	var pid: String = str(vis.get("personaje", "luz"))
 	var t_v: float = 0.0 if movimiento_reducido else anim_tiempo
-	var fv_i: int = 0 if movimiento_reducido else (int(t_v * 2.6) % 4)
-	var clv_v: String = ("worker_" + pid) if fv_i == 0 else ("worker_%s_%d" % [pid, fv_i + 1])
-	var tex_v := _spr(clv_v) if _spr(clv_v) else _spr("worker_" + pid)
 	var c_v: Vector2 = _cm(VISITANTE_CELDA)
 	var esc_v: Vector2 = _escala_rebote(VISITANTE_CELDA)
-	var resp_v: float = 1.0 if movimiento_reducido else (1.0 + sin(t_v * 2.5) * 0.022)
+	var resp_v: float = 1.0 if movimiento_reducido else (1.0 + sin(t_v * 2.5) * 0.024)
+	var resp_vx: float = 1.0 if movimiento_reducido else (1.0 - sin(t_v * 2.5) * 0.014)
+	var tilt_v: float = 0.0 if movimiento_reducido else sin(t_v * 1.9) * 0.032
 	var flote: float = 0.0 if movimiento_reducido else sin(t_v * 3.0) * 2.2
-	_dibujar_sombra_proyectada(c_v + Vector2(0.0, 2.0), 12.0, 5.0)
-	if tex_v:
-		var sz_v := Vector2(tex_v.get_size().x * esc_v.x, tex_v.get_size().y * esc_v.y * resp_v)
-		draw_texture_rect(tex_v, Rect2(c_v + Vector2(-sz_v.x * 0.5, 8.0 - sz_v.y), sz_v), false)
+	_dibujar_sombra_proyectada(c_v + Vector2(0.0, 2.0), 12.5, 5.2)
+	var tex_v_hd := _spr_hd("worker_" + pid + "_hd")
+	if tex_v_hd:
+		var alto_vh: float = 64.0
+		var sz_vt: Vector2 = tex_v_hd.get_size()
+		var ancho_vh: float = alto_vh * (sz_vt.x / maxf(1.0, sz_vt.y))
+		draw_set_transform(c_v + Vector2(0.0, 6.0), tilt_v, Vector2(esc_v.x * resp_vx, esc_v.y * resp_v))
+		draw_texture_rect(tex_v_hd, Rect2(-ancho_vh * 0.5, -alto_vh, ancho_vh, alto_vh), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		var fv_i: int = 0 if movimiento_reducido else (int(t_v * 2.6) % 4)
+		var clv_v: String = ("worker_" + pid) if fv_i == 0 else ("worker_%s_%d" % [pid, fv_i + 1])
+		var tex_v := _spr(clv_v) if _spr(clv_v) else _spr("worker_" + pid)
+		if tex_v:
+			var sz_v := Vector2(tex_v.get_size().x * esc_v.x, tex_v.get_size().y * esc_v.y * resp_v)
+			draw_texture_rect(tex_v, Rect2(c_v + Vector2(-sz_v.x * 0.5, 8.0 - sz_v.y), sz_v), false)
 	# Globito flotante dorado indicando que el vecino te visita en la galería
-	var g_pos := c_v + Vector2(0.0, -64.0 + flote)
+	var g_pos := c_v + Vector2(0.0, -68.0 + flote)
 	draw_rect(Rect2(g_pos - Vector2(11.0, 8.0), Vector2(22.0, 14.0)), Color("fff1d2"), true)
 	draw_rect(Rect2(g_pos - Vector2(11.0, 8.0), Vector2(22.0, 14.0)), Color("d99426"), false, 1.5)
 	for di in range(-1, 2):
 		draw_circle(g_pos + Vector2(float(di) * 5.0, -1.0), 1.6, Color("006b60"))
 	if _celda_en_foco(VISITANTE_CELDA):
-		_dibujar_etiqueta_mundo(c_v + Vector2(0.0, -82.0), "★ %s" % str(vis.get("titulo", "Visita")), COLOR_RESALTADO)
+		_dibujar_etiqueta_mundo(c_v + Vector2(0.0, -86.0), "★ %s" % str(vis.get("titulo", "Visita")), COLOR_RESALTADO)
 
 
 func _dibujar_mascota_pampa() -> void:
@@ -1970,21 +2025,31 @@ func _dibujar_mascota_pampa() -> void:
 		return
 	var c_p: Vector2 = _cm(PAMPA_CELDA)
 	var esc_p: Vector2 = _escala_rebote(PAMPA_CELDA)
-	var resp_p: float = 1.0 if movimiento_reducido else (1.0 + sin(anim_tiempo * 3.1) * 0.028)
-	var f_idx: int = 0 if movimiento_reducido else (int(anim_tiempo * 4.4) % 4)
-	var clv_p: String = "pet_pampa" if f_idx == 0 else ("pet_pampa_%d" % (f_idx + 1))
-	var tex_p := _spr(clv_p) if _spr(clv_p) else _spr("pet_pampa")
-	var paso_x: float = 0.0 if movimiento_reducido else sin(anim_tiempo * 0.9) * 3.5
-	var salto_y: float = 0.0 if movimiento_reducido else (-absf(sin(anim_tiempo * 2.2)) * 1.4)
-	if tex_p:
-		var sz_p := Vector2(tex_p.get_size().x * esc_p.x, tex_p.get_size().y * esc_p.y * resp_p)
-		draw_texture_rect(tex_p, Rect2(c_p + Vector2(paso_x - sz_p.x * 0.5, 10.0 + salto_y - sz_p.y), sz_p), false)
+	var resp_p: float = 1.0 if movimiento_reducido else (1.0 + sin(anim_tiempo * 3.2) * 0.030)
+	var resp_px: float = 1.0 if movimiento_reducido else (1.0 - sin(anim_tiempo * 3.2) * 0.018)
+	var paso_x: float = 0.0 if movimiento_reducido else sin(anim_tiempo * 0.85) * 4.5
+	var salto_y: float = 0.0 if movimiento_reducido else (-absf(sin(anim_tiempo * 2.4)) * 2.2)
+	var mira_der: float = 1.0 if (movimiento_reducido or cos(anim_tiempo * 0.85) >= 0.0) else -1.0
+	var tilt_p: float = 0.0 if movimiento_reducido else sin(anim_tiempo * 4.8) * 0.045
+	_dibujar_sombra_proyectada(c_p + Vector2(paso_x, 4.0), 13.0, 5.5)
+	var tex_p_hd := _spr_hd("pet_pampa_hd")
+	if tex_p_hd:
+		draw_set_transform(c_p + Vector2(paso_x, 8.0 + salto_y), tilt_p, Vector2(mira_der * esc_p.x * resp_px, esc_p.y * resp_p))
+		draw_texture_rect(tex_p_hd, Rect2(-22.0, -45.0, 44.0, 46.0), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		var f_idx: int = 0 if movimiento_reducido else (int(anim_tiempo * 4.4) % 4)
+		var clv_p: String = "pet_pampa" if f_idx == 0 else ("pet_pampa_%d" % (f_idx + 1))
+		var tex_p := _spr(clv_p) if _spr(clv_p) else _spr("pet_pampa")
+		if tex_p:
+			var sz_p := Vector2(tex_p.get_size().x * esc_p.x, tex_p.get_size().y * esc_p.y * resp_p)
+			draw_texture_rect(tex_p, Rect2(c_p + Vector2(paso_x - sz_p.x * 0.5, 10.0 + salto_y - sz_p.y), sz_p), false)
 	if _celda_en_foco(PAMPA_CELDA) and textos_flotantes.is_empty():
-		_dibujar_etiqueta_mundo(c_p + Vector2(paso_x, -26.0), "Pampa ♥ (clic para acariciar)", Color("ffbad2"))
+		_dibujar_etiqueta_mundo(c_p + Vector2(paso_x, -42.0), "Pampa ♥ (clic para acariciar)", Color("ffbad2"))
 
 
 func _dibujar_equipo_chacra() -> void:
-	# Nivel 4/5 + v3.0: integrantes del equipo visibles y animados en 2 frames en la chacra
+	# v4.3.0: integrantes del equipo en cuerpo entero HD con animación procedural fluida
 	var lista: Array = estado_vista.get("equipo_visibles", [])
 	if lista.is_empty():
 		return
@@ -2002,25 +2067,36 @@ func _dibujar_equipo_chacra() -> void:
 		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
 			continue
 		var fase_id: float = 0.0 if tid == "malena" else (2.1 if tid == "ramiro" else 4.2)
-		var fw_i: int = 0 if movimiento_reducido else (int(t_e * 2.6 + fase_id) % 4)
-		var clv_w: String = ("worker_" + tid) if fw_i == 0 else ("worker_%s_%d" % [tid, fw_i + 1])
-		var tex_w := _spr(clv_w) if _spr(clv_w) else _spr("worker_" + tid)
-		if not tex_w:
-			continue
 		var c: Vector2 = _cm(cel)
-		var dx: float = 0.0 if movimiento_reducido else sin(t_e * 1.4 + fase_id) * 6.0
-		var dy: float = 0.0 if movimiento_reducido else -absf(cos(t_e * 2.8 + fase_id)) * 1.6
-		var resp_w: float = 1.0 if movimiento_reducido else (1.0 + sin(t_e * 2.4 + fase_id) * 0.022)
+		var dx: float = 0.0 if movimiento_reducido else sin(t_e * 1.3 + fase_id) * 6.5
+		var dy: float = 0.0 if movimiento_reducido else -absf(cos(t_e * 2.6 + fase_id)) * 2.2
+		var resp_w: float = 1.0 if movimiento_reducido else (1.0 + sin(t_e * 2.4 + fase_id) * 0.024)
+		var resp_wx: float = 1.0 if movimiento_reducido else (1.0 - sin(t_e * 2.4 + fase_id) * 0.014)
+		var tilt_w: float = 0.0 if movimiento_reducido else cos(t_e * 2.6 + fase_id) * 0.042
 		var pos_w: Vector2 = c + Vector2(dx, dy)
-		_dibujar_sombra_proyectada(pos_w + Vector2(0.0, 2.0), 11.0, 4.8)
-		draw_texture_rect(tex_w, Rect2(pos_w - Vector2(24.0, 56.0 * resp_w), Vector2(48.0, 64.0 * resp_w)), false)
+		_dibujar_sombra_proyectada(Vector2(pos_w.x, c.y + 3.0), 11.5, 5.0)
+		var tex_w_hd := _spr_hd("worker_" + tid + "_hd")
+		if tex_w_hd:
+			var alto_wh: float = 64.0 if tid == "ramiro" else 61.0
+			var sz_wt: Vector2 = tex_w_hd.get_size()
+			var ancho_wh: float = alto_wh * (sz_wt.x / maxf(1.0, sz_wt.y))
+			draw_set_transform(pos_w + Vector2(0.0, 5.0), tilt_w, Vector2(resp_wx, resp_w))
+			draw_texture_rect(tex_w_hd, Rect2(-ancho_wh * 0.5, -alto_wh, ancho_wh, alto_wh), false)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+		else:
+			var fw_i: int = 0 if movimiento_reducido else (int(t_e * 2.6 + fase_id) % 4)
+			var clv_w: String = ("worker_" + tid) if fw_i == 0 else ("worker_%s_%d" % [tid, fw_i + 1])
+			var tex_w := _spr(clv_w) if _spr(clv_w) else _spr("worker_" + tid)
+			if not tex_w:
+				continue
+			draw_texture_rect(tex_w, Rect2(pos_w - Vector2(24.0, 56.0 * resp_w), Vector2(48.0, 64.0 * resp_w)), false)
 		if bool(item.get("feliz", false)):
-			var bp: float = 0.0 if movimiento_reducido else sin(t_e * 3.0 + fase_id) * 1.5
-			draw_circle(pos_w + Vector2(10.0, -52.0 + bp), 2.2, COLOR_RESALTADO)
+			var bp: float = 0.0 if movimiento_reducido else sin(t_e * 3.0 + fase_id) * 1.6
+			draw_circle(pos_w + Vector2(11.0, -56.0 + bp), 2.3, COLOR_RESALTADO)
 		if _celda_en_foco(cel):
 			var nom_w: String = str(item.get("nombre", tid.capitalize()))
 			var of_w: String = str(item.get("oficio", ""))
-			_dibujar_etiqueta_mundo(pos_w + Vector2(0.0, -58.0), "%s · %s" % [nom_w, of_w], COLOR_CREMA)
+			_dibujar_etiqueta_mundo(pos_w + Vector2(0.0, -64.0), "%s · %s" % [nom_w, of_w], COLOR_CREMA)
 
 
 func _dibujar_vinculo_luz() -> void:
@@ -2034,13 +2110,25 @@ func _dibujar_vinculo_luz() -> void:
 	var p_molino: Vector2 = _cm(Vector2i(7, 1)) + Vector2(0.0, -10.0)
 	draw_dashed_line(p_origen, p_molino, COLOR_RESALTADO, 2.2, 6.0)
 	var medio: Vector2 = p_origen.lerp(p_molino, 0.5)
-	var vaiven_luz: Vector2 = Vector2.ZERO if movimiento_reducido else Vector2(sin(anim_tiempo * 2.4) * 4.0, -absf(cos(anim_tiempo * 4.8)) * 1.5)
-	var f2_l: bool = not movimiento_reducido and (int(anim_tiempo * 1.8) % 2 == 1)
-	var tex_luz := _spr("worker_luz_2") if (f2_l and _spr("worker_luz_2")) else _spr("worker_luz")
-	if tex_luz:
-		draw_texture(tex_luz, medio + vaiven_luz - Vector2(24.0, 56.0))
+	var vaiven_luz: Vector2 = Vector2.ZERO if movimiento_reducido else Vector2(sin(anim_tiempo * 2.2) * 5.0, -absf(cos(anim_tiempo * 4.4)) * 2.2)
+	var tilt_luz: float = 0.0 if movimiento_reducido else cos(anim_tiempo * 4.4) * 0.055
+	var pos_luz: Vector2 = medio + vaiven_luz
+	_dibujar_sombra_proyectada(Vector2(pos_luz.x, medio.y + 4.0), 11.5, 4.8)
+	var tex_luz_hd := _spr_hd("worker_luz_hd")
+	if tex_luz_hd:
+		var alto_lh: float = 61.0
+		var sz_lt: Vector2 = tex_luz_hd.get_size()
+		var ancho_lh: float = alto_lh * (sz_lt.x / maxf(1.0, sz_lt.y))
+		draw_set_transform(pos_luz + Vector2(0.0, 5.0), tilt_luz, Vector2.ONE)
+		draw_texture_rect(tex_luz_hd, Rect2(-ancho_lh * 0.5, -alto_lh, ancho_lh, alto_lh), false)
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	else:
+		var f2_l: bool = not movimiento_reducido and (int(anim_tiempo * 1.8) % 2 == 1)
+		var tex_luz := _spr("worker_luz_2") if (f2_l and _spr("worker_luz_2")) else _spr("worker_luz")
+		if tex_luz:
+			draw_texture(tex_luz, pos_luz - Vector2(24.0, 56.0))
 	var txt_luz: String = "Luz · espera molino ($R 3)" if est_luz == "esperando_molino" else "Luz P%d ($R 3)" % (idx + 1)
-	_dibujar_etiqueta_mundo(medio + Vector2(0.0, -56.0), txt_luz, COLOR_RESALTADO)
+	_dibujar_etiqueta_mundo(medio + Vector2(0.0, -64.0), txt_luz, COLOR_RESALTADO)
 
 
 func _texto_tooltip_celda(celda: Vector2i) -> String:

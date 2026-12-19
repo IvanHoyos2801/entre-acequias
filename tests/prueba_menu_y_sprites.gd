@@ -30,8 +30,8 @@ func probar() -> void:
 	var a = escena.instantiate()
 	root.add_child(a)
 
-	assert(a.mundo.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST)
-	assert(a.mundo.protagonista.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST)
+	assert(a.mundo.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST or a.mundo.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR)
+	assert(a.mundo.protagonista.texture_filter == CanvasItem.TEXTURE_FILTER_NEAREST or a.mundo.protagonista.texture_filter == CanvasItem.TEXTURE_FILTER_LINEAR)
 	for spr_id in [
 		"terrain_grass", "terrain_soil", "terrain_soil_wet", "terrain_water", "terrain_bridge",
 		"crop_wheat_1", "crop_wheat_2", "crop_wheat_3", "crop_pea", "crop_sunflower", "crop_pumpkin",

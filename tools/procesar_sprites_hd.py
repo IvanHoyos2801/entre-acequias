@@ -146,8 +146,46 @@ def chroma_key_magenta(arr: np.ndarray) -> np.ndarray:
     return out[y0:y1, x0:x1].copy()
 
 
+def _buscar_raw(nombre_raw: str) -> pathlib.Path:
+    candidatos = sorted(BRAIN.glob(f"{nombre_raw}*.jpg"), key=lambda p: p.stat().st_mtime)
+    if not candidatos:
+        raise FileNotFoundError(f"No se encontró imagen raw con prefijo: {nombre_raw}")
+    return candidatos[-1]
+
+
+def _limpiar_borde_post_escala(esc: np.ndarray) -> np.ndarray:
+    """Limpia alpha débil y elimina cualquier halo magenta residual tras reescalado Lanczos."""
+    a = esc[:, :, 3]
+    esc[a < 105, 3] = 0
+    bg_post = esc[:, :, 3] == 0
+    pad_p = np.pad(bg_post, 1, mode="constant", constant_values=True)
+    borde_p = (pad_p[:-2, 1:-1] | pad_p[2:, 1:-1] | pad_p[1:-1, :-2] | pad_p[1:-1, 2:]) & (~bg_post)
+    rp = esc[:, :, 0].astype(np.int16)
+    gp = esc[:, :, 1].astype(np.int16)
+    bp = esc[:, :, 2].astype(np.int16)
+    mrb_p = np.minimum(rp, bp)
+    # Quitar píxeles fucsia/violeta del borde o hendiduras diminutas post-Lanczos (ej. entre brazo y torso)
+    fucsia_borde = (borde_p & (mrb_p - gp > 20) & (bp > gp + 12)) | ((~bg_post) & (mrb_p - gp > 32) & (bp > gp + 24) & (rp > gp + 20))
+    esc[fucsia_borde, 3] = 0
+    bg_post2 = esc[:, :, 3] == 0
+    pad_p2 = np.pad(bg_post2, 1, mode="constant", constant_values=True)
+    borde_p2 = (pad_p2[:-2, 1:-1] | pad_p2[2:, 1:-1] | pad_p2[1:-1, :-2] | pad_p2[1:-1, 2:]) & (~bg_post2)
+    ys_s, xs_s = np.where(borde_p2 & (mrb_p > gp + 6) & (bp > gp + 6))
+    for y, x in zip(ys_s, xs_s):
+        gv = int(esc[y, x, 1])
+        rv = int(esc[y, x, 0])
+        bv = int(esc[y, x, 2])
+        ex = min(rv, bv) - gv
+        esc[y, x, 0] = max(22, rv - int(ex * 0.78))
+        esc[y, x, 2] = max(18, bv - int(ex * 0.92))
+    a2 = esc[:, :, 3]
+    esc[(a2 >= 105) & (a2 < 215), 3] = 225
+    esc[a2 >= 215, 3] = 255
+    return esc
+
+
 def procesar_retrato(nombre_raw: str, nombre_dst: str, tam: int = 160) -> None:
-    ruta_src = next(BRAIN.glob(f"{nombre_raw}*.jpg"))
+    ruta_src = _buscar_raw(nombre_raw)
     arr = cargar_rgba(ruta_src, tam, tam)
     # Marco biselado dorado artesanal de 3 px estilo RPG cozy
     arr[0:2, :, :3] = [246, 185, 75]
@@ -165,44 +203,66 @@ def procesar_retrato(nombre_raw: str, nombre_dst: str, tam: int = 160) -> None:
 
 
 def procesar_edificio(nombre_raw: str, nombre_dst: str, ancho_objetivo: int) -> np.ndarray:
-    ruta_src = next(BRAIN.glob(f"{nombre_raw}*.jpg"))
+    ruta_src = _buscar_raw(nombre_raw)
     raw = cargar_rgba(ruta_src)
     rec = chroma_key_magenta(raw)
     h, w, _ = rec.shape
     alto_obj = max(32, int(round(h * (ancho_objetivo / float(w)))))
-    esc = escalar_rgba(rec, ancho_objetivo, alto_obj)
-    # Limpiar alpha débil y cualquier halo magenta residual post-Lanczos
-    a = esc[:, :, 3]
-    esc[a < 105, 3] = 0
-    bg_post = esc[:, :, 3] == 0
-    pad_p = np.pad(bg_post, 1, mode="constant", constant_values=True)
-    borde_p = (pad_p[:-2, 1:-1] | pad_p[2:, 1:-1] | pad_p[1:-1, :-2] | pad_p[1:-1, 2:]) & (~bg_post)
-    rp = esc[:, :, 0].astype(np.int16)
-    gp = esc[:, :, 1].astype(np.int16)
-    bp = esc[:, :, 2].astype(np.int16)
-    mrb_p = np.minimum(rp, bp)
-    # Quitar píxeles claramente fucsia/violeta pegados al borde transparente
-    fucsia_borde = borde_p & (mrb_p - gp > 22) & (bp > gp + 14)
-    esc[fucsia_borde, 3] = 0
-    # Despill suave en el contorno inmediato restante
-    bg_post2 = esc[:, :, 3] == 0
-    pad_p2 = np.pad(bg_post2, 1, mode="constant", constant_values=True)
-    borde_p2 = (pad_p2[:-2, 1:-1] | pad_p2[2:, 1:-1] | pad_p2[1:-1, :-2] | pad_p2[1:-1, 2:]) & (~bg_post2)
-    ys_s, xs_s = np.where(borde_p2 & (mrb_p > gp + 6) & (bp > gp + 6))
-    for y, x in zip(ys_s, xs_s):
-        gv = int(esc[y, x, 1])
-        rv = int(esc[y, x, 0])
-        bv = int(esc[y, x, 2])
-        ex = min(rv, bv) - gv
-        esc[y, x, 0] = max(22, rv - int(ex * 0.78))
-        esc[y, x, 2] = max(18, bv - int(ex * 0.92))
-    a2 = esc[:, :, 3]
-    esc[(a2 >= 105) & (a2 < 215), 3] = 225
-    esc[a2 >= 215, 3] = 255
+    esc = _limpiar_borde_post_escala(escalar_rgba(rec, ancho_objetivo, alto_obj))
     dst = OUT_HD / nombre_dst
     guardar_png(esc, dst)
     print(f"EDIFICIO HD OK: {nombre_dst} ({ancho_objetivo}x{alto_obj}, {dst.stat().st_size/1024:.1f} KB)")
     return esc
+
+
+def procesar_personaje(nombre_raw: str, nombre_dst: str, alto_objetivo: int = 128) -> np.ndarray:
+    ruta_src = _buscar_raw(nombre_raw)
+    raw = cargar_rgba(ruta_src)
+    rec = chroma_key_magenta(raw)
+    h, w, _ = rec.shape
+    ancho_obj = max(24, int(round(w * (alto_objetivo / float(h)))))
+    esc = _limpiar_borde_post_escala(escalar_rgba(rec, ancho_obj, alto_objetivo))
+    dst = OUT_HD / nombre_dst
+    guardar_png(esc, dst)
+    print(f"PERSONAJE HD OK: {nombre_dst} ({ancho_obj}x{alto_objetivo}, {dst.stat().st_size/1024:.1f} KB)")
+    return esc
+
+
+def crear_horno_encendido(oven_rgba: np.ndarray, nombre_dst: str = "oven_lit_hd.png") -> np.ndarray:
+    """Ilumina únicamente el interior oscuro de la boca del Horno de barro HD con brasas y fuego cálido."""
+    out = oven_rgba.copy().astype(np.float32)
+    h, w, _ = out.shape
+    yy, xx = np.mgrid[0:h, 0:w]
+    # Centro exacto del hueco oscuro de la boca del horno (derecha-centro del domo)
+    cx, cy = w * 0.68, h * 0.45
+    rx, ry = w * 0.11, h * 0.11
+    dist = np.sqrt(((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2)
+    a = out[:, :, 3] > 180
+    lum = 0.30 * out[:, :, 0] + 0.59 * out[:, :, 1] + 0.11 * out[:, :, 2]
+
+    # Interior oscuro del hueco (lum < 78) -> brasas naranjas/doradas suaves con degradado orgánico
+    f_lum = np.clip((84.0 - lum) / 56.0, 0.0, 1.0)
+    f_rad = np.clip(1.0 - dist / 1.05, 0.0, 1.0)
+    peso_fuego = np.where(a & (dist < 1.05), f_lum * (f_rad ** 0.7), 0.0)
+    # Centro más brillante amarillo-blanco y bordes naranja brasa
+    calor_g = 120.0 + 115.0 * f_rad
+    calor_b = 20.0 + 75.0 * (f_rad ** 2.0)
+    out[:, :, 0] = np.clip(out[:, :, 0] * (1.0 - peso_fuego) + 255.0 * peso_fuego, 0, 255)
+    out[:, :, 1] = np.clip(out[:, :, 1] * (1.0 - peso_fuego) + calor_g * peso_fuego, 0, 255)
+    out[:, :, 2] = np.clip(out[:, :, 2] * (1.0 - peso_fuego) + calor_b * peso_fuego, 0, 255)
+
+    # Reflejo cálido sutil en el arco de ladrillos inmediatamente adyacente
+    halo = a & (dist < 1.55)
+    f_h = np.where(halo, np.clip(1.0 - dist / 1.55, 0.0, 1.0) * 0.28 * (1.0 - peso_fuego), 0.0)
+    out[:, :, 0] = np.clip(out[:, :, 0] + 90.0 * f_h, 0, 255)
+    out[:, :, 1] = np.clip(out[:, :, 1] + 38.0 * f_h, 0, 255)
+    out[:, :, 2] = np.clip(out[:, :, 2] - 8.0 * f_h, 0, 255)
+
+    res = np.clip(out, 0, 255).astype(np.uint8)
+    dst = OUT_HD / nombre_dst
+    guardar_png(res, dst)
+    print(f"HORNO ENCENDIDO HD OK: {nombre_dst} ({w}x{h}, {dst.stat().st_size/1024:.1f} KB)")
+    return res
 
 
 def recolorar_estacion_arbol(base_rgba: np.ndarray, estacion: str, es_manzano: bool = False) -> np.ndarray:
@@ -262,13 +322,18 @@ def main() -> None:
     procesar_retrato("raw_portrait_ramiro", "portrait_ramiro_hd.png", 160)
     procesar_retrato("raw_portrait_nadia", "portrait_nadia_hd.png", 160)
 
-    # 2. 6 Edificios Heroicos Isométricos HD (2x densidad de píxeles)
+    # 2. Edificios Heroicos Isométricos, Maquinaria e Instalaciones HD (2x densidad de píxeles)
     procesar_edificio("raw_house_hd", "house_hd.png", 340)
     procesar_edificio("raw_shed_hd", "shed_hd.png", 320)
     procesar_edificio("raw_cistern_hd", "cistern_hd.png", 210)
     procesar_edificio("raw_coop_hd", "coop_hd.png", 256)
     procesar_edificio("raw_jam_house_hd", "jam_house_hd.png", 256)
     procesar_edificio("raw_winery_hd", "winery_hd.png", 264)
+    oven_base = procesar_edificio("raw_oven_hd", "oven_hd.png", 240)
+    crear_horno_encendido(oven_base, "oven_lit_hd.png")
+    procesar_edificio("raw_windmill_hd", "windmill_hd.png", 180)
+    procesar_edificio("raw_tractor_hd", "tractor_hd.png", 184)
+    procesar_edificio("raw_apiary_hd", "apiary_hd.png", 128)
 
     # 3. Álamo y Manzano HD en las 4 estaciones (8 sprites HD)
     poplar_prim = procesar_edificio("raw_poplar_hd", "tree_primavera_hd.png", 92)
@@ -284,6 +349,21 @@ def main() -> None:
         dst = OUT_HD / f"apple_tree_{est}_hd.png"
         guardar_png(v_est, dst)
         print(f"MANZANO HD OK: {dst.name} ({dst.stat().st_size/1024:.1f} KB)")
+
+    # 4. Personajes Cuerpo Entero y Mascota Pampa HD (v4.3.0 — 9 sprites HD)
+    procesar_personaje("raw_avatar_s_hd", "avatar_s_hd.png", 128)
+    procesar_personaje("raw_avatar_n_hd", "avatar_n_hd.png", 128)
+    av_e = procesar_personaje("raw_avatar_e_hd", "avatar_e_hd.png", 128)
+    av_o = np.ascontiguousarray(av_e[:, ::-1, :])
+    dst_o = OUT_HD / "avatar_o_hd.png"
+    guardar_png(av_o, dst_o)
+    print(f"PERSONAJE HD OK: avatar_o_hd.png ({av_o.shape[1]}x{av_o.shape[0]}, {dst_o.stat().st_size/1024:.1f} KB)")
+
+    procesar_personaje("raw_worker_luz_hd", "worker_luz_hd.png", 124)
+    procesar_personaje("raw_worker_malena_hd", "worker_malena_hd.png", 122)
+    procesar_personaje("raw_worker_ramiro_hd_v2", "worker_ramiro_hd.png", 130)
+    procesar_personaje("raw_worker_nadia_hd", "worker_nadia_hd.png", 124)
+    procesar_edificio("raw_pampa_hd", "pet_pampa_hd.png", 96)
 
     total_kb = sum(p.stat().st_size for p in OUT_HD.glob("*.png")) / 1024.0
     print(f"\nTOTAL SPRITES HD: {len(list(OUT_HD.glob('*.png')))} PNG ({total_kb:.1f} KB)")
