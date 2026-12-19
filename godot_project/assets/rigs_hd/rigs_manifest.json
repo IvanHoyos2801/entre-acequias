@@ -118,113 +118,113 @@
     "tipo": "humano",
     "arm_mode": "sides",
     "canvas": [
-      62,
+      63,
       128
     ],
     "parts": {
       "leg_l": {
         "file": "avatar_e_leg_l.png",
         "pivot": [
-          26.69,
-          71.68
+          25.05,
+          76.8
         ],
         "offset": [
-          -24.98,
-          -6.47
+          -12.36,
+          -5.07
         ],
         "size": [
-          30,
-          61
+          21,
+          56
         ]
       },
       "leg_r": {
         "file": "avatar_e_leg_r.png",
         "pivot": [
-          32.28,
-          71.68
+          38.82,
+          76.8
         ],
         "offset": [
-          -7.36,
-          -6.47
+          -9.23,
+          -5.07
         ],
         "size": [
-          34,
-          63
+          24,
+          52
         ]
       },
       "torso": {
         "file": "avatar_e_torso.png",
         "pivot": [
-          29.8,
-          69.12
+          31.93,
+          74.24
         ],
         "offset": [
-          -14.56,
-          -37.23
+          -14.5,
+          -33.29
         ],
         "size": [
-          28,
-          43
+          30,
+          40
         ]
       },
       "arm_l": {
         "file": "avatar_e_arm_l.png",
         "pivot": [
-          19.86,
-          43.52
+          20.66,
+          51.2
         ],
         "offset": [
-          -19.86,
-          -7.21
+          -13.79,
+          -6.29
         ],
         "size": [
-          20,
-          52
+          15,
+          49
         ]
       },
       "arm_r": {
         "file": "avatar_e_arm_r.png",
         "pivot": [
-          39.11,
-          44.8
+          43.83,
+          51.2
         ],
         "offset": [
-          -0.95,
-          -6.21
+          -0.9,
+          -3.91
         ],
         "size": [
-          24,
-          44
+          11,
+          46
         ]
       },
       "head": {
         "file": "avatar_e_head.png",
         "pivot": [
-          32.9,
-          35.2
+          32.56,
+          44.16
         ],
         "offset": [
-          -28.63,
-          -35.2
+          -32.56,
+          -44.16
         ],
         "size": [
-          52,
-          40
+          63,
+          49
         ]
       },
       "head_blink": {
         "file": "avatar_e_head_blink.png",
         "pivot": [
-          32.9,
-          35.2
+          32.56,
+          44.16
         ],
         "offset": [
-          -28.63,
-          -35.2
+          -32.56,
+          -44.16
         ],
         "size": [
-          52,
-          40
+          63,
+          49
         ]
       }
     }
@@ -233,113 +233,113 @@
     "tipo": "humano",
     "arm_mode": "sides",
     "canvas": [
-      62,
+      63,
       128
     ],
     "parts": {
       "leg_l": {
         "file": "avatar_o_leg_l.png",
         "pivot": [
-          29.8,
-          71.68
+          23.79,
+          76.8
         ],
         "offset": [
-          0.81,
-          -6.47
+          -14.28,
+          -5.07
         ],
         "size": [
-          30,
-          61
+          24,
+          52
         ]
       },
       "leg_r": {
         "file": "avatar_o_leg_r.png",
         "pivot": [
-          35.38,
-          71.68
+          37.57,
+          76.8
         ],
         "offset": [
-          -31.97,
-          -6.47
+          -8.64,
+          -5.07
         ],
         "size": [
-          34,
-          63
+          21,
+          56
         ]
       },
       "torso": {
         "file": "avatar_o_torso.png",
         "pivot": [
-          32.28,
-          69.12
+          30.68,
+          74.24
         ],
         "offset": [
-          -13.2,
-          -37.23
+          -15.75,
+          -33.29
         ],
         "size": [
-          28,
-          43
+          30,
+          40
         ]
       },
       "arm_l": {
         "file": "avatar_o_arm_l.png",
         "pivot": [
-          22.97,
-          44.8
+          18.78,
+          51.2
         ],
         "offset": [
-          -22.97,
-          -6.21
+          -10.33,
+          -4.17
         ],
         "size": [
-          24,
-          44
+          11,
+          47
         ]
       },
       "arm_r": {
         "file": "avatar_o_arm_r.png",
         "pivot": [
-          42.21,
-          43.52
+          41.95,
+          51.2
         ],
         "offset": [
-          -0.35,
-          -7.21
+          -1.53,
+          -6.29
         ],
         "size": [
-          20,
-          52
+          15,
+          49
         ]
       },
       "head": {
         "file": "avatar_o_head.png",
         "pivot": [
-          29.18,
-          35.2
+          30.05,
+          44.16
         ],
         "offset": [
-          -23.2,
-          -35.2
+          -30.05,
+          -44.16
         ],
         "size": [
-          52,
-          40
+          63,
+          49
         ]
       },
       "head_blink": {
         "file": "avatar_o_head_blink.png",
         "pivot": [
-          29.18,
-          35.2
+          30.05,
+          44.16
         ],
         "offset": [
-          -23.2,
-          -35.2
+          -30.05,
+          -44.16
         ],
         "size": [
-          52,
-          40
+          63,
+          49
         ]
       }
     }
@@ -999,6 +999,551 @@
         "size": [
           50,
           61
+        ]
+      }
+    }
+  },
+  "fauna_tero": {
+    "tipo": "fauna",
+    "especie": "tero",
+    "canvas": [
+      80,
+      88
+    ],
+    "parts": {
+      "leg_l": {
+        "file": "fauna_tero_leg_l.png",
+        "pivot": [
+          38.48,
+          49.2
+        ],
+        "offset": [
+          -11.35,
+          -5.36
+        ],
+        "size": [
+          18,
+          43
+        ]
+      },
+      "leg_r": {
+        "file": "fauna_tero_leg_r.png",
+        "pivot": [
+          47.31,
+          49.2
+        ],
+        "offset": [
+          -5.68,
+          -5.36
+        ],
+        "size": [
+          19,
+          44
+        ]
+      },
+      "tail": {
+        "file": "fauna_tero_tail.png",
+        "pivot": [
+          25.86,
+          41.63
+        ],
+        "offset": [
+          -25.23,
+          -6.31
+        ],
+        "size": [
+          31,
+          17
+        ]
+      },
+      "body": {
+        "file": "fauna_tero_body.png",
+        "pivot": [
+          42.27,
+          40.37
+        ],
+        "offset": [
+          -25.55,
+          -17.03
+        ],
+        "size": [
+          51,
+          34
+        ]
+      },
+      "wing": {
+        "file": "fauna_tero_wing.png",
+        "pivot": [
+          46.05,
+          34.7
+        ],
+        "offset": [
+          -31.54,
+          -9.15
+        ],
+        "size": [
+          43,
+          23
+        ]
+      },
+      "head": {
+        "file": "fauna_tero_head.png",
+        "pivot": [
+          52.99,
+          30.28
+        ],
+        "offset": [
+          -22.71,
+          -29.65
+        ],
+        "size": [
+          50,
+          42
+        ]
+      },
+      "head_blink": {
+        "file": "fauna_tero_head_blink.png",
+        "pivot": [
+          52.99,
+          30.28
+        ],
+        "offset": [
+          -22.71,
+          -29.65
+        ],
+        "size": [
+          50,
+          42
+        ]
+      }
+    }
+  },
+  "fauna_carpintero": {
+    "tipo": "fauna",
+    "especie": "carpintero",
+    "canvas": [
+      63,
+      88
+    ],
+    "parts": {
+      "tail": {
+        "file": "fauna_carpintero_tail.png",
+        "pivot": [
+          19.09,
+          57.87
+        ],
+        "offset": [
+          -18.49,
+          -5.37
+        ],
+        "size": [
+          27,
+          35
+        ]
+      },
+      "legs": {
+        "file": "fauna_carpintero_legs.png",
+        "pivot": [
+          28.04,
+          60.26
+        ],
+        "offset": [
+          -6.26,
+          -7.16
+        ],
+        "size": [
+          18,
+          17
+        ]
+      },
+      "body": {
+        "file": "fauna_carpintero_body.png",
+        "pivot": [
+          23.86,
+          45.34
+        ],
+        "offset": [
+          -16.71,
+          -19.99
+        ],
+        "size": [
+          33,
+          41
+        ]
+      },
+      "wing": {
+        "file": "fauna_carpintero_wing.png",
+        "pivot": [
+          21.48,
+          39.97
+        ],
+        "offset": [
+          -14.32,
+          -8.35
+        ],
+        "size": [
+          23,
+          34
+        ]
+      },
+      "head": {
+        "file": "fauna_carpintero_head.png",
+        "pivot": [
+          28.64,
+          31.62
+        ],
+        "offset": [
+          -12.83,
+          -31.02
+        ],
+        "size": [
+          47,
+          42
+        ]
+      },
+      "head_blink": {
+        "file": "fauna_carpintero_head_blink.png",
+        "pivot": [
+          28.64,
+          31.62
+        ],
+        "offset": [
+          -12.83,
+          -31.02
+        ],
+        "size": [
+          47,
+          42
+        ]
+      }
+    }
+  },
+  "fauna_hornero": {
+    "tipo": "fauna",
+    "especie": "hornero",
+    "canvas": [
+      94,
+      80
+    ],
+    "parts": {
+      "leg_l": {
+        "file": "fauna_hornero_leg_l.png",
+        "pivot": [
+          43.44,
+          45.61
+        ],
+        "offset": [
+          -12.31,
+          -4.71
+        ],
+        "size": [
+          21,
+          38
+        ]
+      },
+      "leg_r": {
+        "file": "fauna_hornero_leg_r.png",
+        "pivot": [
+          54.3,
+          45.61
+        ],
+        "offset": [
+          -7.96,
+          -4.71
+        ],
+        "size": [
+          21,
+          38
+        ]
+      },
+      "tail": {
+        "file": "fauna_hornero_tail.png",
+        "pivot": [
+          29.68,
+          39.1
+        ],
+        "offset": [
+          -28.96,
+          -19.55
+        ],
+        "size": [
+          34,
+          28
+        ]
+      },
+      "body": {
+        "file": "fauna_hornero_body.png",
+        "pivot": [
+          47.78,
+          37.65
+        ],
+        "offset": [
+          -26.79,
+          -20.27
+        ],
+        "size": [
+          54,
+          41
+        ]
+      },
+      "wing": {
+        "file": "fauna_hornero_wing.png",
+        "pivot": [
+          51.4,
+          31.13
+        ],
+        "offset": [
+          -29.32,
+          -6.88
+        ],
+        "size": [
+          39,
+          23
+        ]
+      },
+      "head": {
+        "file": "fauna_hornero_head.png",
+        "pivot": [
+          59.37,
+          24.62
+        ],
+        "offset": [
+          -12.31,
+          -23.89
+        ],
+        "size": [
+          47,
+          38
+        ]
+      },
+      "head_blink": {
+        "file": "fauna_hornero_head_blink.png",
+        "pivot": [
+          59.37,
+          24.62
+        ],
+        "offset": [
+          -12.31,
+          -23.89
+        ],
+        "size": [
+          47,
+          38
+        ]
+      }
+    }
+  },
+  "fauna_zorro": {
+    "tipo": "fauna",
+    "especie": "zorro",
+    "canvas": [
+      113,
+      86
+    ],
+    "parts": {
+      "tail": {
+        "file": "fauna_zorro_tail.png",
+        "pivot": [
+          36.95,
+          49.05
+        ],
+        "offset": [
+          -36.31,
+          -22.93
+        ],
+        "size": [
+          45,
+          36
+        ]
+      },
+      "leg_bl": {
+        "file": "fauna_zorro_leg_bl.png",
+        "pivot": [
+          41.41,
+          51.6
+        ],
+        "offset": [
+          -9.24,
+          -8.6
+        ],
+        "size": [
+          18,
+          41
+        ]
+      },
+      "leg_fl": {
+        "file": "fauna_zorro_leg_fl.png",
+        "pivot": [
+          70.07,
+          51.6
+        ],
+        "offset": [
+          -7.96,
+          -7.96
+        ],
+        "size": [
+          16,
+          40
+        ]
+      },
+      "leg_br": {
+        "file": "fauna_zorro_leg_br.png",
+        "pivot": [
+          50.33,
+          51.6
+        ],
+        "offset": [
+          -7.96,
+          -7.96
+        ],
+        "size": [
+          16,
+          42
+        ]
+      },
+      "leg_fr": {
+        "file": "fauna_zorro_leg_fr.png",
+        "pivot": [
+          77.72,
+          51.6
+        ],
+        "offset": [
+          -7.96,
+          -7.96
+        ],
+        "size": [
+          18,
+          42
+        ]
+      },
+      "body": {
+        "file": "fauna_zorro_body.png",
+        "pivot": [
+          59.24,
+          47.14
+        ],
+        "offset": [
+          -35.67,
+          -18.16
+        ],
+        "size": [
+          68,
+          34
+        ]
+      },
+      "head": {
+        "file": "fauna_zorro_head.png",
+        "pivot": [
+          79.63,
+          37.59
+        ],
+        "offset": [
+          -12.1,
+          -36.95
+        ],
+        "size": [
+          45,
+          50
+        ]
+      },
+      "head_blink": {
+        "file": "fauna_zorro_head_blink.png",
+        "pivot": [
+          79.63,
+          37.59
+        ],
+        "offset": [
+          -12.1,
+          -36.95
+        ],
+        "size": [
+          45,
+          50
+        ]
+      }
+    }
+  },
+  "fauna_choique": {
+    "tipo": "fauna",
+    "especie": "choique",
+    "canvas": [
+      85,
+      106
+    ],
+    "parts": {
+      "leg_l": {
+        "file": "fauna_choique_leg_l.png",
+        "pivot": [
+          30.24,
+          58.25
+        ],
+        "offset": [
+          -13.05,
+          -7.64
+        ],
+        "size": [
+          22,
+          54
+        ]
+      },
+      "leg_r": {
+        "file": "fauna_choique_leg_r.png",
+        "pivot": [
+          40.43,
+          58.25
+        ],
+        "offset": [
+          -6.37,
+          -7.64
+        ],
+        "size": [
+          23,
+          55
+        ]
+      },
+      "body": {
+        "file": "fauna_choique_body.png",
+        "pivot": [
+          32.15,
+          49.98
+        ],
+        "offset": [
+          -31.51,
+          -21.96
+        ],
+        "size": [
+          61,
+          44
+        ]
+      },
+      "head": {
+        "file": "fauna_choique_head.png",
+        "pivot": [
+          49.98,
+          42.97
+        ],
+        "offset": [
+          -11.78,
+          -42.34
+        ],
+        "size": [
+          46,
+          55
+        ]
+      },
+      "head_blink": {
+        "file": "fauna_choique_head_blink.png",
+        "pivot": [
+          49.98,
+          42.97
+        ],
+        "offset": [
+          -11.78,
+          -42.34
+        ],
+        "size": [
+          46,
+          55
         ]
       }
     }

@@ -350,11 +350,15 @@ def main() -> None:
         guardar_png(v_est, dst)
         print(f"MANZANO HD OK: {dst.name} ({dst.stat().st_size/1024:.1f} KB)")
 
-    # 4. Personajes Cuerpo Entero y Mascota Pampa HD (v4.3.0 — 9 sprites HD)
-    procesar_personaje("raw_avatar_s_hd", "avatar_s_hd.png", 128)
+    # 4. Personajes Cuerpo Entero y Mascota Pampa HD (v4.7.0 — identidad 100% unificada en las 4 direcciones)
+    av_s = procesar_personaje("raw_avatar_s_hd", "avatar_s_hd.png", 128)
     procesar_personaje("raw_avatar_n_hd", "avatar_n_hd.png", 128)
-    av_e = procesar_personaje("raw_avatar_e_hd", "avatar_e_hd.png", 128)
-    av_o = np.ascontiguousarray(av_e[:, ::-1, :])
+    # avatar_e y avatar_o derivan del MISMO protagonista (avatar_s 3/4 derecha y su espejo izquierda)
+    # para garantizar 100% coherencia facial, de ropa y proporciones entre reposo y movimiento.
+    dst_e = OUT_HD / "avatar_e_hd.png"
+    guardar_png(av_s, dst_e)
+    print(f"PERSONAJE HD OK: avatar_e_hd.png ({av_s.shape[1]}x{av_s.shape[0]}, {dst_e.stat().st_size/1024:.1f} KB)")
+    av_o = np.ascontiguousarray(av_s[:, ::-1, :])
     dst_o = OUT_HD / "avatar_o_hd.png"
     guardar_png(av_o, dst_o)
     print(f"PERSONAJE HD OK: avatar_o_hd.png ({av_o.shape[1]}x{av_o.shape[0]}, {dst_o.stat().st_size/1024:.1f} KB)")

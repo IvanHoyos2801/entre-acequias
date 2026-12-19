@@ -115,9 +115,10 @@ static func dibujar_humano(
 	var prog_a: float = clampf(float(params.get("prog_accion", 0.0)), 0.0, 1.0)
 	var oficio: String = str(params.get("oficio", "granjero"))
 	var tinte: Color = params.get("tinte", Color.WHITE)
+	var flip_h: float = float(params.get("flip_x", 1.0))
 	var arm_mode: String = str(rig.get("arm_mode", "sides"))
 	var es_perfil: bool = (rig_id == "avatar_e" or rig_id == "avatar_o")
-	var signo_dir: float = -1.0 if rig_id == "avatar_o" else 1.0
+	var signo_dir: float = -1.0 if (rig_id == "avatar_o" or flip_h < 0.0) else 1.0
 
 	# 1. Pose base de REPOSO ("breathing idle", pies 100% clavados al suelo)
 	var leg_l_rot: float = 0.0
@@ -144,11 +145,6 @@ static func dibujar_humano(
 		var desfase_p: float = float(params.get("fase_parpadeo", 0.0))
 		var ciclo_p: float = fmod(t + desfase_p, 3.8)
 		parpadeando = (ciclo_p >= 3.64) and parts.has("head_blink")
-
-		# Si está parado en perfil (e/o), cerrar ligeramente el compás de piernas hacia postura firme
-		if es_perfil:
-			leg_l_rot = -0.18 * signo_dir
-			leg_r_rot = 0.14 * signo_dir
 
 		var resp: float = sin(t * 2.15)
 		var resp_ret: float = sin(t * 2.15 - 0.55)
@@ -189,18 +185,18 @@ static func dibujar_humano(
 		if w_walk > 0.001:
 			var s_p: float = sin(fase)
 			var c_p: float = cos(fase)
-			var amp_leg: float = 0.34 if es_perfil else (0.16 if arm_mode == "front_prop" else 0.22)
+			var amp_leg: float = 0.27 if es_perfil else (0.16 if arm_mode == "front_prop" else 0.22)
 			var w_leg_l_rot: float = s_p * amp_leg
 			var w_leg_r_rot: float = -s_p * amp_leg
-			var w_leg_l_dy: float = -maxf(0.0, c_p) * (5.6 if es_perfil else 4.2)
-			var w_leg_r_dy: float = -maxf(0.0, -c_p) * (5.6 if es_perfil else 4.2)
+			var w_leg_l_dy: float = -maxf(0.0, c_p) * (4.8 if es_perfil else 4.2)
+			var w_leg_r_dy: float = -maxf(0.0, -c_p) * (4.8 if es_perfil else 4.2)
 
-			var bob: float = -absf(s_p) * 3.6
-			var w_torso_rot: float = (0.045 * signo_dir if es_perfil else 0.0) + s_p * 0.032
+			var bob: float = -absf(s_p) * 3.4
+			var w_torso_rot: float = (0.048 * signo_dir if es_perfil else 0.0) + s_p * 0.032
 			var w_torso_scale := Vector2(1.0 - absf(s_p) * 0.016, 1.0 + absf(s_p) * 0.022)
 
 			# Para front_prop (pan/libreta sostenidos con dos manos), mecido suave sin revoleo!
-			var amp_arm: float = 0.045 if arm_mode == "front_prop" else (0.40 if es_perfil else 0.26)
+			var amp_arm: float = 0.045 if arm_mode == "front_prop" else (0.30 if es_perfil else 0.26)
 			var w_arm_l_rot: float = (-s_p * amp_arm) if arm_mode != "front_prop" else (s_p * amp_arm)
 			var w_arm_r_rot: float = s_p * amp_arm
 			var w_head_dy: float = -absf(sin(fase - 0.45)) * 3.2
@@ -252,36 +248,27 @@ static func dibujar_humano(
 		if parts.has(lk):
 			var lr: float = leg_l_rot if lk == "leg_l" else leg_r_rot
 			var ldy: float = leg_l_dy if lk == "leg_l" else leg_r_dy
-			_dibujar_pieza(canvas, parts[lk], base_tl, esc_x, esc_y, 0.0, ldy, lr, Vector2(1.0, leg_scale_y), 1.0, cw, tinte)
-
-	if arm_mode == "sides" and es_perfil:
-		var b_back: String = "arm_r" if rig_id == "avatar_o" else "arm_l"
-		if parts.has(b_back):
-			var br: float = arm_l_rot if b_back == "arm_l" else arm_r_rot
-			var bdy: float = arm_l_dy if b_back == "arm_l" else arm_r_dy
-			_dibujar_pieza(canvas, parts[b_back], base_tl, esc_x, esc_y, 0.0, bdy, br, Vector2.ONE, 1.0, cw, tinte)
+			_dibujar_pieza(canvas, parts[lk], base_tl, esc_x, esc_y, 0.0, ldy, lr, Vector2(1.0, leg_scale_y), flip_h, cw, tinte)
 
 	if parts.has("torso"):
-		_dibujar_pieza(canvas, parts["torso"], base_tl, esc_x, esc_y, 0.0, torso_dy, torso_rot, torso_scale, 1.0, cw, tinte)
+		_dibujar_pieza(canvas, parts["torso"], base_tl, esc_x, esc_y, 0.0, torso_dy, torso_rot, torso_scale, flip_h, cw, tinte)
 
 	if arm_mode == "sides":
 		for ak in ["arm_l", "arm_r"]:
-			if es_perfil and ((rig_id == "avatar_e" and ak == "arm_l") or (rig_id == "avatar_o" and ak == "arm_r")):
-				continue
 			if parts.has(ak):
 				var ar: float = arm_l_rot if ak == "arm_l" else arm_r_rot
 				var ady: float = arm_l_dy if ak == "arm_l" else arm_r_dy
-				_dibujar_pieza(canvas, parts[ak], base_tl, esc_x, esc_y, 0.0, ady, ar, Vector2.ONE, 1.0, cw, tinte)
+				_dibujar_pieza(canvas, parts[ak], base_tl, esc_x, esc_y, 0.0, ady, ar, Vector2.ONE, flip_h, cw, tinte)
 	elif arm_mode == "ramiro" or arm_mode == "luz":
 		if parts.has("arm_r"):
-			_dibujar_pieza(canvas, parts["arm_r"], base_tl, esc_x, esc_y, 0.0, arm_r_dy, arm_r_rot, Vector2.ONE, 1.0, cw, tinte)
+			_dibujar_pieza(canvas, parts["arm_r"], base_tl, esc_x, esc_y, 0.0, arm_r_dy, arm_r_rot, Vector2.ONE, flip_h, cw, tinte)
 
 	var head_key: String = "head_blink" if (parpadeando and parts.has("head_blink")) else "head"
 	if parts.has(head_key):
-		_dibujar_pieza(canvas, parts[head_key], base_tl, esc_x, esc_y, 0.0, head_dy, head_rot, Vector2.ONE, 1.0, cw, tinte)
+		_dibujar_pieza(canvas, parts[head_key], base_tl, esc_x, esc_y, 0.0, head_dy, head_rot, Vector2.ONE, flip_h, cw, tinte)
 
 	if (arm_mode == "front_prop" or arm_mode == "ramiro" or arm_mode == "luz") and parts.has("arm_l"):
-		_dibujar_pieza(canvas, parts["arm_l"], base_tl, esc_x, esc_y, arm_l_dx, arm_l_dy, arm_l_rot, Vector2.ONE, 1.0, cw, tinte)
+		_dibujar_pieza(canvas, parts["arm_l"], base_tl, esc_x, esc_y, arm_l_dx, arm_l_dy, arm_l_rot, Vector2.ONE, flip_h, cw, tinte)
 
 	# Azada agrícola anclada a la mano durante la acción (aparece/desaparece suavemente con w_act)
 	if w_act > 0.15 and rig_id != "avatar_n":
@@ -382,6 +369,127 @@ static func dibujar_pampa(
 	var hk: String = "head_blink" if (parpadeando and parts.has("head_blink")) else "head"
 	if parts.has(hk):
 		_dibujar_pieza(canvas, parts[hk], base_tl, esc_x, esc_y, 0.0, head_dy, head_rot, Vector2.ONE, flip_x, cw, Color.WHITE)
+
+	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	return true
+
+
+static func dibujar_fauna(
+	canvas: CanvasItem,
+	rig_id: String,
+	origen_pies: Vector2,
+	alto_mundo: float,
+	params: Dictionary = {}
+) -> bool:
+	if not tiene_rig(rig_id):
+		return false
+	var rig: Dictionary = _manifest[rig_id]
+	var parts: Dictionary = rig.get("parts", {})
+	var especie: String = str(rig.get("especie", ""))
+	var canvas_sz: Array = rig.get("canvas", [88, 88])
+	var cw: float = maxf(1.0, float(canvas_sz[0]))
+	var ch: float = maxf(1.0, float(canvas_sz[1]))
+	var esc_extra: Vector2 = params.get("escala_extra", Vector2.ONE)
+	var esc_base: float = alto_mundo / ch
+	var esc_x: float = esc_base * esc_extra.x
+	var esc_y: float = esc_base * esc_extra.y
+	var base_tl := origen_pies + Vector2(-cw * 0.5 * esc_x, -ch * esc_y)
+
+	var reducido: bool = bool(params.get("movimiento_reducido", false))
+	var t: float = 0.0 if reducido else float(params.get("tiempo", 0.0))
+	var flip_x: float = float(params.get("flip_x", 1.0))
+	var tinte: Color = params.get("tinte", Color.WHITE)
+
+	var body_dy: float = 0.0
+	var body_rot: float = 0.0
+	var body_scale := Vector2.ONE
+	var head_rot: float = 0.0
+	var head_dy: float = 0.0
+	var tail_rot: float = 0.0
+	var wing_rot: float = 0.0
+	var leg_l_rot: float = 0.0
+	var leg_r_rot: float = 0.0
+	var leg_l_dy: float = 0.0
+	var leg_r_dy: float = 0.0
+	var parpadeando: bool = false
+
+	if not reducido:
+		var desfase_f: float = float(params.get("fase_parpadeo", 0.0))
+		parpadeando = (fmod(t + desfase_f, 4.3) >= 4.14) and parts.has("head_blink")
+		var resp: float = sin(t * 2.6 + desfase_f)
+		body_dy = -resp * 0.9
+		body_scale = Vector2(1.0 + resp * 0.014, 1.0 + resp * 0.022)
+		match especie:
+			"tero":
+				var fase_p: float = t * 5.2
+				var cam_w: float = clampf(absf(cos(t * 1.1)), 0.0, 1.0)
+				leg_l_rot = sin(fase_p) * 0.24 * cam_w
+				leg_r_rot = -sin(fase_p) * 0.24 * cam_w
+				leg_l_dy = -maxf(0.0, cos(fase_p)) * 2.8 * cam_w
+				leg_r_dy = -maxf(0.0, -cos(fase_p)) * 2.8 * cam_w
+				wing_rot = -absf(sin(t * 3.2)) * 0.14
+				tail_rot = sin(t * 3.2) * 0.09
+				head_rot = sin(t * 2.2) * 0.12 - (0.08 if fmod(t, 5.2) < 0.7 else 0.0)
+				head_dy = body_dy - absf(sin(fase_p)) * 1.4 * cam_w
+			"carpintero":
+				var picando: bool = fmod(t, 3.6) < 1.35
+				if picando:
+					var gol: float = absf(sin(t * 24.0))
+					head_rot = gol * 0.34
+					body_rot = gol * 0.07
+					wing_rot = -gol * 0.06
+				else:
+					head_rot = sin(t * 1.9) * 0.08 - 0.05
+				head_dy = body_dy
+			"hornero":
+				var cantando: bool = fmod(t, 4.0) < 1.6
+				if cantando:
+					var trino: float = sin(t * 15.0)
+					head_rot = -0.22 + trino * 0.06
+					tail_rot = -0.22 - absf(trino) * 0.08
+					wing_rot = -0.10 - absf(trino) * 0.07
+					body_scale = Vector2(1.04, 1.05 + absf(trino) * 0.03)
+				else:
+					head_rot = sin(t * 2.1) * 0.09
+					tail_rot = sin(t * 2.8) * 0.07
+				head_dy = body_dy
+			"zorro":
+				tail_rot = sin(t * 3.4) * 0.24
+				head_rot = sin(t * 1.4) * 0.12
+				head_dy = body_dy - sin(t * 2.6 - 0.4) * 0.9
+			"choique":
+				var pasto_u: float = fmod(t + 1.5, 6.4)
+				var agachado: float = 0.0
+				if pasto_u < 2.2:
+					agachado = smoothstep(0.0, 0.45, pasto_u) * (1.0 - smoothstep(1.75, 2.2, pasto_u))
+				head_rot = lerpf(sin(t * 1.5) * 0.08, 0.48 + sin(t * 8.5) * 0.06, agachado)
+				body_rot = agachado * 0.07
+				head_dy = body_dy + agachado * 3.5
+
+	# Z-order limpio sin costuras: cola y patas nacen detrás del cuerpo, luego ala y cabeza delante
+	if parts.has("tail"):
+		_dibujar_pieza(canvas, parts["tail"], base_tl, esc_x, esc_y, 0.0, body_dy, tail_rot, Vector2.ONE, flip_x, cw, tinte)
+	if parts.has("leg_l"):
+		_dibujar_pieza(canvas, parts["leg_l"], base_tl, esc_x, esc_y, 0.0, leg_l_dy, leg_l_rot, Vector2.ONE, flip_x, cw, tinte)
+	if parts.has("leg_r"):
+		_dibujar_pieza(canvas, parts["leg_r"], base_tl, esc_x, esc_y, 0.0, leg_r_dy, leg_r_rot, Vector2.ONE, flip_x, cw, tinte)
+	if parts.has("leg_bl"):
+		_dibujar_pieza(canvas, parts["leg_bl"], base_tl, esc_x, esc_y, 0.0, 0.0, 0.0, Vector2.ONE, flip_x, cw, tinte)
+	if parts.has("leg_fl"):
+		_dibujar_pieza(canvas, parts["leg_fl"], base_tl, esc_x, esc_y, 0.0, 0.0, 0.0, Vector2.ONE, flip_x, cw, tinte)
+	if parts.has("leg_br"):
+		_dibujar_pieza(canvas, parts["leg_br"], base_tl, esc_x, esc_y, 0.0, 0.0, 0.0, Vector2.ONE, flip_x, cw, tinte)
+	if parts.has("leg_fr"):
+		_dibujar_pieza(canvas, parts["leg_fr"], base_tl, esc_x, esc_y, 0.0, 0.0, 0.0, Vector2.ONE, flip_x, cw, tinte)
+	if parts.has("legs"):
+		_dibujar_pieza(canvas, parts["legs"], base_tl, esc_x, esc_y, 0.0, 0.0, 0.0, Vector2.ONE, flip_x, cw, tinte)
+	if parts.has("body"):
+		_dibujar_pieza(canvas, parts["body"], base_tl, esc_x, esc_y, 0.0, body_dy, body_rot, body_scale, flip_x, cw, tinte)
+	if parts.has("wing"):
+		_dibujar_pieza(canvas, parts["wing"], base_tl, esc_x, esc_y, 0.0, body_dy, wing_rot, Vector2.ONE, flip_x, cw, tinte)
+	var hkf: String = "head_blink" if (parpadeando and parts.has("head_blink")) else "head"
+	if parts.has(hkf):
+		_dibujar_pieza(canvas, parts[hkf], base_tl, esc_x, esc_y, 0.0, head_dy, head_rot, Vector2.ONE, flip_x, cw, tinte)
 
 	canvas.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	return true

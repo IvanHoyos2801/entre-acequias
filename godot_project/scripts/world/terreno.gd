@@ -98,6 +98,8 @@ var anim_tiempo: float = 0.0
 var angulo_aspas: float = 0.0
 var estacion_actual: String = "primavera"
 var clima_actual: String = "despejado"
+var _clima_previo: String = "despejado"
+var arcoiris_restante: float = 0.0
 var franja_horaria: String = "mediodia"
 var orientacion_vista: int = 0
 var movimiento_reducido: bool = false
@@ -290,6 +292,9 @@ func _process(delta: float) -> void:
 				rebotes_celda[k] = t_r
 		for kb in borrar_r:
 			rebotes_celda.erase(kb)
+		necesita_redibujo = true
+	if arcoiris_restante > 0.0:
+		arcoiris_restante = maxf(0.0, arcoiris_restante - delta)
 		necesita_redibujo = true
 	if not movimiento_reducido:
 		necesita_redibujo = true
@@ -643,8 +648,19 @@ func configurar_estacion(estacion: String) -> void:
 
 func configurar_clima(clima: String) -> void:
 	if SistemaEventos.CLIMAS_VALIDOS.has(clima):
+		# v4.7.0: cuando escampa tras una lluvia patagónica, asoma un arcoíris sobre las bardas
+		if _clima_previo == "lluvia" and clima != "lluvia":
+			arcoiris_restante = 28.0
+		elif clima == "lluvia":
+			arcoiris_restante = 0.0
+		_clima_previo = clima
 		clima_actual = clima
 		queue_redraw()
+
+
+func activar_arcoiris(duracion: float = 24.0) -> void:
+	arcoiris_restante = maxf(0.0, duracion)
+	queue_redraw()
 
 
 func configurar_franja_horaria(franja: String) -> void:
@@ -876,6 +892,10 @@ func _dibujar_horizonte_patagonico() -> void:
 			barda_lejana = Color("c4a682")
 			barda_media = Color("968c5e")
 	var y_h: float = ORIGEN_GRILLA.y - 38.0
+	if clima_actual == "lluvia" and franja_horaria != "noche":
+		cielo_col = cielo_col.lerp(Color("687c8e"), 0.52)
+		barda_lejana = barda_lejana.lerp(Color("6e747a"), 0.38)
+		barda_media = barda_media.lerp(Color("5d6968"), 0.30)
 	draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 1200.0 + y_h), cielo_col, true)
 	# Sol suave o luna creciente con estrellas
 	if franja_horaria == "noche":
@@ -886,24 +906,45 @@ func _dibujar_horizonte_patagonico() -> void:
 			draw_circle(Vector2(sx, sy), 1.3 if si % 3 != 0 else 2.0, Color(0.95, 0.97, 1.0, br))
 		draw_circle(Vector2(ORIGEN_GRILLA.x + 290.0, y_h - 68.0), 15.0, Color(0.96, 0.94, 0.80, 0.92))
 		draw_circle(Vector2(ORIGEN_GRILLA.x + 297.0, y_h - 72.0), 13.0, cielo_col)
-	elif franja_horaria == "atardecer":
-		draw_circle(Vector2(ORIGEN_GRILLA.x - 290.0, y_h - 36.0), 54.0, Color(1.0, 0.78, 0.36, 0.28))
-		draw_circle(Vector2(ORIGEN_GRILLA.x - 290.0, y_h - 36.0), 21.0, Color(1.0, 0.88, 0.56, 0.82))
-	else:
-		draw_circle(Vector2(ORIGEN_GRILLA.x - 310.0, y_h - 64.0), 42.0, Color(1.0, 0.98, 0.86, 0.24))
-	# v4.6.0: nubes patagónicas volumétricas lentas derivando por el cielo
+	elif clima_actual != "lluvia":
+		if franja_horaria == "atardecer":
+			draw_circle(Vector2(ORIGEN_GRILLA.x - 290.0, y_h - 36.0), 54.0, Color(1.0, 0.78, 0.36, 0.28))
+			draw_circle(Vector2(ORIGEN_GRILLA.x - 290.0, y_h - 36.0), 21.0, Color(1.0, 0.88, 0.56, 0.82))
+		else:
+			draw_circle(Vector2(ORIGEN_GRILLA.x - 310.0, y_h - 64.0), 42.0, Color(1.0, 0.98, 0.86, 0.24))
+	# v4.7.0: Arcoíris patagónico translúcido sobre las bardas cuando escampa la lluvia
+	if arcoiris_restante > 0.0 and franja_horaria != "noche":
+		var fade_ar: float = clampf(minf(arcoiris_restante / 3.5, (28.0 - arcoiris_restante) / 1.5 + 0.35), 0.0, 1.0)
+		var alfa_ar: float = (0.32 if movimiento_reducido else 0.44) * fade_ar
+		var centro_ar := Vector2(ORIGEN_GRILLA.x + 20.0, y_h + 185.0)
+		var bandas_ar: Array[Color] = [
+			Color(0.96, 0.32, 0.32, alfa_ar),
+			Color(0.98, 0.60, 0.24, alfa_ar),
+			Color(0.98, 0.88, 0.30, alfa_ar),
+			Color(0.36, 0.82, 0.44, alfa_ar),
+			Color(0.28, 0.70, 0.96, alfa_ar),
+			Color(0.36, 0.44, 0.86, alfa_ar * 0.88),
+			Color(0.64, 0.40, 0.84, alfa_ar * 0.78),
+		]
+		for bi_a in range(bandas_ar.size()):
+			var rad_ar: float = 290.0 - float(bi_a) * 4.8
+			draw_arc(centro_ar, rad_ar, PI * 1.15, PI * 1.85, 56, bandas_ar[bi_a], 5.0, true)
+	# v4.6.0 / v4.7.0: nubes patagónicas volumétricas derivando por el cielo (más densas en lluvia)
 	var t_nube: float = 0.0 if movimiento_reducido else anim_tiempo
 	var col_nube: Color = Color(1.0, 0.97, 0.92, 0.62)
-	if franja_horaria == "atardecer":
+	if clima_actual == "lluvia":
+		col_nube = Color(0.42, 0.49, 0.58, 0.74) if franja_horaria != "noche" else Color(0.18, 0.24, 0.36, 0.48)
+	elif franja_horaria == "atardecer":
 		col_nube = Color(1.0, 0.76, 0.56, 0.56)
 	elif franja_horaria == "noche":
 		col_nube = Color(0.28, 0.36, 0.54, 0.26)
 	elif franja_horaria == "manana":
 		col_nube = Color(1.0, 0.95, 0.88, 0.55)
-	for ni in range(6):
-		var nx: float = ORIGEN_GRILLA.x - 760.0 + fmod(float(ni * 270) + t_nube * (5.5 + float(ni % 3) * 2.2), 1560.0)
+	var cant_nubes: int = 8 if clima_actual == "lluvia" else 6
+	for ni in range(cant_nubes):
+		var nx: float = ORIGEN_GRILLA.x - 760.0 + fmod(float(ni * 220) + t_nube * (6.2 + float(ni % 3) * 2.2), 1560.0)
 		var ny: float = y_h - 54.0 - float((ni * 19) % 34)
-		var esc_n: float = 0.82 + float(ni % 3) * 0.22
+		var esc_n: float = (1.02 if clima_actual == "lluvia" else 0.82) + float(ni % 3) * 0.22
 		draw_circle(Vector2(nx - 22.0 * esc_n, ny + 4.0), 14.0 * esc_n, col_nube)
 		draw_circle(Vector2(nx, ny - 3.0), 19.0 * esc_n, col_nube)
 		draw_circle(Vector2(nx + 24.0 * esc_n, ny + 3.0), 15.0 * esc_n, col_nube)
@@ -1021,12 +1062,31 @@ func _dibujar_clima_estacional() -> void:
 				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 			"invierno":
 				draw_circle(Vector2(px, py), 2.1, Color(0.92, 0.96, 1.0, alfa_base * 0.88))
-	# Efecto climático adicional del día (lluvia mansa / brisa / helada)
+	# Efecto climático adicional del día (lluvia patagónica en 2 planos + charquitos / brisa / helada)
 	if clima_actual == "lluvia":
-		for r in range(28):
-			var rx: float = ORIGEN_GRILLA.x + fmod(float(r * 73) * 13.7 + t_ef * 45.0, 860.0) - 430.0
-			var ry: float = ORIGEN_GRILLA.y + fmod(float(r * 41) * 9.3 + t_ef * 150.0, 440.0) - 40.0
-			draw_line(Vector2(rx, ry), Vector2(rx - 4.0, ry + 11.0), Color(0.72, 0.90, 1.0, alfa_base * 0.72), 1.4)
+		draw_rect(Rect2(-1600.0, -1200.0, 4800.0, 3200.0), Color(0.30, 0.44, 0.58, 0.11), true)
+		for r in range(48):
+			var lej: bool = (r % 2 == 0)
+			var vx_r: float = -38.0 if lej else -62.0
+			var vy_r: float = 135.0 if lej else 210.0
+			var rx: float = ORIGEN_GRILLA.x + fmod(float(r * 73) * 13.7 + t_ef * vx_r + 8600.0, 920.0) - 460.0
+			var ry: float = ORIGEN_GRILLA.y + fmod(float(r * 41) * 9.3 + t_ef * vy_r, 470.0) - 55.0
+			var len_x: float = -3.4 if lej else -5.4
+			var len_y: float = 9.5 if lej else 14.5
+			var col_g: Color = Color(0.74, 0.90, 1.0, alfa_base * (0.50 if lej else 0.78))
+			draw_line(Vector2(rx, ry), Vector2(rx + len_x, ry + len_y), col_g, 1.1 if lej else 1.6)
+		# Ondas / salpicaduras concéntricas de lluvia sobre baldosas y acequia
+		var charcos: Array[Vector2i] = [
+			Vector2i(2, 4), Vector2i(5, 4), Vector2i(3, 7), Vector2i(6, 8), Vector2i(8, 6),
+			Vector2i(9, 2), Vector2i(9, 4), Vector2i(9, 6), Vector2i(9, 8), Vector2i(10, 5),
+		]
+		for ci in range(charcos.size()):
+			var pc: Vector2 = _cm(charcos[ci]) + Vector2(float((ci * 7) % 15 - 7), float((ci * 5) % 9 - 4))
+			var ph: float = 0.45 if movimiento_reducido else fmod(t_ef * 1.35 + float(ci) * 0.27, 1.0)
+			var a_ch: float = (1.0 - ph) * (0.35 if movimiento_reducido else 0.58)
+			draw_set_transform(pc, 0.0, Vector2(1.0, 0.48))
+			draw_arc(Vector2.ZERO, 2.5 + ph * 10.5, 0.0, TAU, 16, Color(0.80, 0.95, 1.0, a_ch), 1.3)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 	elif clima_actual == "brisa":
 		for b in range(10):
 			var bx: float = ORIGEN_GRILLA.x + fmod(float(b * 113) + t_ef * 95.0, 840.0) - 420.0
@@ -2020,68 +2080,105 @@ func _dibujar_cartel_entrada() -> void:
 
 
 func _dibujar_fauna_silvestre() -> void:
-	# GDD §18 + v4.6.0: Fauna patagónica con micro-comportamientos vivos (pasos del Tero, picoteo y astillas del Carpintero,
-	# canto del Hornero, respiración/giro curioso del Zorro y pastoreo del Choique).
+	# GDD §18 + v4.7.0: Fauna patagónica HD articulada a 60 FPS (5 rigs: Tero, Carpintero, Hornero, Zorro gris y Choique)
+	# con nido de barro del Hornero, tocón del Carpintero y micro-comportamientos vivos.
 	var libreta: Dictionary = estado_vista.get("libreta_fauna", {})
 	var t_f: float = 0.0 if movimiento_reducido else anim_tiempo
+	var idx_esp: int = 0
 	for esp in SistemaFauna.todas_las_especies():
+		idx_esp += 1
 		var eid: String = str(esp["id"])
 		var cel: Vector2i = esp["celda"]
 		if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0:
 			continue
 		var c: Vector2 = _cm(cel)
 		var avistado: bool = bool(libreta.get(eid, false))
-		var vel_f: float = 2.0 if eid == "tero" else (2.8 if eid == "carpintero" else (1.5 if eid == "hornero" else 1.2))
-		var f2: bool = not movimiento_reducido and (int(t_f * vel_f) % 2 == 1)
-		var tex_f := _spr("fauna_" + eid + "_2") if (f2 and _spr("fauna_" + eid + "_2")) else _spr("fauna_" + eid)
 		var paso_dx: float = 0.0
 		var salto: float = 0.0
 		var flip_fa: float = 1.0
-		var tilt_fa: float = 0.0
-		var resp_fa: float = 1.0
 		if not movimiento_reducido:
 			match eid:
 				"tero":
-					paso_dx = sin(t_f * 1.1) * 5.0
+					paso_dx = sin(t_f * 1.1) * 6.5
 					flip_fa = 1.0 if cos(t_f * 1.1) >= 0.0 else -1.0
 					salto = -absf(sin(t_f * 3.2)) * 2.2
 				"zorro":
-					resp_fa = 1.0 + sin(t_f * 2.4) * 0.03
 					flip_fa = 1.0 if fmod(t_f, 9.0) < 4.8 else -1.0
-				"carpintero":
-					var picando: bool = fmod(t_f, 3.6) < 1.4
-					tilt_fa = (sin(t_f * 26.0) * 0.14) if picando else 0.0
-				"choique":
-					tilt_fa = 0.08 if fmod(t_f + 1.5, 6.0) < 2.2 else sin(t_f * 1.4) * 0.03
-				"hornero":
-					resp_fa = 1.0 + sin(t_f * 3.0) * 0.025
-		if tex_f:
-			var piv := Vector2(16.0, 26.0)
-			match eid:
-				"hornero":
-					piv = Vector2(18.0, 38.0)
-				"choique":
-					piv = Vector2(22.0, 30.0)
-				"zorro":
-					piv = Vector2(18.0, 26.0)
-				"carpintero":
-					piv = Vector2(16.0, 31.0)
-			var pos_fa := c + Vector2(paso_dx, salto)
-			draw_set_transform(pos_fa, tilt_fa, Vector2(flip_fa, resp_fa))
-			draw_texture(tex_f, -piv)
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+		# Hábitats artesanales: poste + casita de barro del Hornero y tocón de madera del Carpintero
+		if eid == "hornero":
+			_dibujar_sombra_proyectada(c + Vector2(2.0, 3.0), 13.0, 5.2)
+			draw_rect(Rect2(c.x - 3.0, c.y - 24.0, 6.0, 26.0), Color("704a2b"), true)
+			draw_rect(Rect2(c.x - 3.0, c.y - 24.0, 2.2, 26.0), Color("96673d"), true)
+			# Casita redonda de barro tradicional con abertura lateral
+			draw_circle(c + Vector2(-9.0, -25.0), 9.5, Color("b86f42"))
+			draw_circle(c + Vector2(-10.5, -27.5), 5.5, Color("d48e5d"))
+			draw_circle(c + Vector2(-5.5, -24.5), 3.4, Color("3c2416"))
+		elif eid == "carpintero":
+			_dibujar_sombra_proyectada(c + Vector2(4.0, 3.0), 13.0, 5.2)
+			draw_rect(Rect2(c.x + 6.0, c.y - 34.0, 9.0, 36.0), Color("6b4628"), true)
+			draw_rect(Rect2(c.x + 6.0, c.y - 34.0, 3.2, 36.0), Color("92653d"), true)
+			draw_ellipse_or_cap_tocon(c + Vector2(10.5, -34.0))
 		else:
-			draw_circle(c + Vector2(0.0, -6.0), 5.0, COLOR_CREMA)
-		if eid == "hornero" and f2 and not movimiento_reducido:
+			_dibujar_sombra_proyectada(c + Vector2(paso_dx, 3.0), 14.0 if eid == "zorro" or eid == "choique" else 11.0, 5.0)
+
+		var rig_f: String = "fauna_" + eid
+		var pos_fa := c + Vector2(paso_dx, salto + (2.0 if eid != "hornero" and eid != "carpintero" else 0.0))
+		var alto_f: float = 38.0
+		match eid:
+			"tero":
+				alto_f = 34.0
+			"carpintero":
+				alto_f = 32.0
+				pos_fa = c + Vector2(-3.0, -6.0)
+			"hornero":
+				alto_f = 28.0
+				pos_fa = c + Vector2(3.0, -18.0)
+			"zorro":
+				alto_f = 36.0
+			"choique":
+				alto_f = 48.0
+
+		if RigPersonaje.tiene_rig(rig_f):
+			RigPersonaje.dibujar_fauna(self, rig_f, pos_fa, alto_f, {
+				"tiempo": t_f,
+				"flip_x": flip_fa,
+				"movimiento_reducido": movimiento_reducido,
+				"fase_parpadeo": float(idx_esp) * 0.85,
+			})
+		else:
+			var tex_f_hd := _spr_hd(rig_f + "_hd")
+			if tex_f_hd:
+				var sz_fh: Vector2 = tex_f_hd.get_size()
+				var aw_fh: float = alto_f * (sz_fh.x / maxf(1.0, sz_fh.y))
+				draw_set_transform(pos_fa, 0.0, Vector2(flip_fa, 1.0))
+				draw_texture_rect(tex_f_hd, Rect2(-aw_fh * 0.5, -alto_f, aw_fh, alto_f), false)
+				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+			else:
+				var tex_f := _spr(rig_f)
+				if tex_f:
+					draw_texture(tex_f, pos_fa - Vector2(16.0, 26.0))
+				else:
+					draw_circle(c + Vector2(0.0, -6.0), 5.0, COLOR_CREMA)
+
+		if eid == "hornero" and not movimiento_reducido and fmod(t_f, 4.0) < 1.6:
 			var fy_n: float = fmod(t_f * 1.5, 1.0)
-			draw_circle(c + Vector2(10.0 + fy_n * 5.0, -34.0 - fy_n * 10.0), 1.9, Color(1.0, 0.92, 0.56, (1.0 - fy_n) * 0.9))
-			draw_circle(c + Vector2(15.0 + fy_n * 3.0, -30.0 - fy_n * 12.0), 1.4, Color(1.0, 0.96, 0.72, (1.0 - fy_n) * 0.75))
-		elif eid == "carpintero" and not movimiento_reducido and fmod(t_f, 3.6) < 1.4:
+			draw_circle(c + Vector2(13.0 + fy_n * 5.0, -40.0 - fy_n * 10.0), 1.9, Color(1.0, 0.92, 0.56, (1.0 - fy_n) * 0.9))
+			draw_circle(c + Vector2(18.0 + fy_n * 3.0, -36.0 - fy_n * 12.0), 1.4, Color(1.0, 0.96, 0.72, (1.0 - fy_n) * 0.75))
+		elif eid == "carpintero" and not movimiento_reducido and fmod(t_f, 3.6) < 1.35:
 			var fa_c: float = fmod(t_f * 3.8, 1.0)
-			draw_circle(c + Vector2(-4.0 - fa_c * 8.0, -24.0 + fa_c * 10.0), 1.4, Color(0.84, 0.66, 0.42, (1.0 - fa_c) * 0.9))
+			draw_circle(c + Vector2(7.0 + fa_c * 7.0, -28.0 + fa_c * 11.0), 1.5, Color(0.88, 0.70, 0.44, (1.0 - fa_c) * 0.92))
 		var marca_col: Color = Color("7dffb8") if avistado else (Color("80e8ff") if bool(esp.get("rara", false)) else COLOR_RESALTADO)
 		var pulso_f: float = 1.0 if (movimiento_reducido or avistado) else (0.75 + 0.25 * sin(t_f * 4.0))
-		draw_circle(c + Vector2(paso_dx, -38.0 if (eid == "hornero" or eid == "carpintero") else -26.0), 3.0 * pulso_f, marca_col)
+		var marca_y: float = -52.0 if eid == "choique" else (-48.0 if eid == "hornero" else (-42.0 if eid == "carpintero" else -38.0))
+		draw_circle(c + Vector2(paso_dx, marca_y), 3.0 * pulso_f, marca_col)
+
+
+func draw_ellipse_or_cap_tocon(centro: Vector2) -> void:
+	draw_set_transform(centro, 0.0, Vector2(1.0, 0.45))
+	draw_circle(Vector2.ZERO, 4.8, Color("b88b5a"))
+	draw_circle(Vector2.ZERO, 2.4, Color("8a5d34"))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 
 func _dibujar_visitante_galeria() -> void:

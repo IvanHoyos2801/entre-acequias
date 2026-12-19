@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 4.6.0 (Edición Mundo Vivo, Interacción Táctil y Atmósfera Patagónica · Nubes Volumétricas, Bruma de Perspectiva Aérea, Libélulas y Fauna Viva, Protagonista Interactivo, Micro Screen-Shake, Botón Rápido Mute `N`, Tooltips de Recursos y Badge `★+1` de Rotación · 55 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 4.7.0 (Edición Identidad Coherente, Fauna Patagónica HD Articulada y Cielo de Lluvia y Arcoíris · Unificación Total del Protagonista en Reposo y Movimiento, Fix Pivotes Espejados, 14 Rigs 2D / 94 Capas PNG, 50 Sprites HD y Lluvia en 2 Planos + Charquitos + Arcoíris sobre las Bardas · 56 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

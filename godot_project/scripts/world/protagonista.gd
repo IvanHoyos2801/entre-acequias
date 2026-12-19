@@ -115,6 +115,8 @@ func ir_a(destino: Vector2i, es_transitable: Callable) -> bool:
 	if nueva_ruta.is_empty():
 		return false
 	ruta = nueva_ruta
+	if not movimiento_reducido:
+		_peso_caminar = maxf(_peso_caminar, 0.22)
 	queue_redraw()
 	return true
 
@@ -175,7 +177,8 @@ func _process(delta: float) -> void:
 		_tiempo_accion = maxf(0.0, _tiempo_accion - delta)
 		redibujar = true
 	elif not movimiento_reducido:
-		# Al detenerse mirando de perfil (e/o), volver amablemente de frente tras 0.38 s
+		# v4.7.0: identidad 100% unificada en s/e/o (el mismo protagonista en reposo y movimiento).
+		# Tras 0.38 s quieto vuelve amablemente a mirar al frente ('s') sin cambiar jamás de personaje.
 		if direccion_cardinal == "e" or direccion_cardinal == "o":
 			_tiempo_quieto_perfil += delta
 			if _tiempo_quieto_perfil >= 0.38 and _peso_caminar <= 0.02:
@@ -225,11 +228,11 @@ func _draw() -> void:
 		"oliva":
 			tinte = Color(0.89, 1.0, 0.86, 1.0)
 
-	# Prioridad v4.5.1: Rig 2D articulado a 60 FPS con Blend Tree suave (peso_caminar / peso_accion)
+	# Prioridad v4.7.0: Rig 2D articulado a 60 FPS con Blend Tree suave (arranque y frenado sin snaps)
 	var rig_id: String = "avatar_" + direccion_cardinal
 	if RigPersonaje.tiene_rig(rig_id):
-		var w_cam_ef: float = maxf(_peso_caminar, 1.0 if caminando else 0.0) if not movimiento_reducido else 0.0
-		var w_act_ef: float = maxf(_peso_accion, 1.0 if actuando else 0.0) if not movimiento_reducido else 0.0
+		var w_cam_ef: float = (_peso_caminar if _peso_caminar > 0.01 else (0.35 if caminando else 0.0)) if not movimiento_reducido else 0.0
+		var w_act_ef: float = (_peso_accion if _peso_accion > 0.01 else (0.45 if actuando else 0.0)) if not movimiento_reducido else 0.0
 		var s_fac_r: float = 1.0 - (absf(sin(fase_paso)) * 0.14 * w_cam_ef)
 		draw_set_transform(Vector2(0.0, 2.0), 0.0, Vector2(1.0, 0.45))
 		draw_circle(Vector2.ZERO, 12.5 * s_fac_r, Color(0.06, 0.11, 0.14, 0.25))

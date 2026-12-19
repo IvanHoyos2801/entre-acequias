@@ -221,8 +221,6 @@ def _construir_rig_humano(
     else:
         m_leg_l = (v >= waist_y - ov) & (u <= leg_split + ov * 0.45)
         m_leg_r = (v >= waist_y - ov) & (u >= leg_split - ov * 0.45)
-        if espejar:
-            m_leg_l, m_leg_r = m_leg_r, m_leg_l
 
     # 3. Brazos (o bloque frontal de herramienta/canasto/pan/libreta) — ANTES de finalizar piernas para restarlos!
     arm_mode = cfg.get("arm_mode", "sides")
@@ -410,14 +408,20 @@ def main() -> None:
     }
 
     manifest["avatar_s"] = _construir_rig_humano("avatar_s", "raw_avatar_s_hd", 128, cfg_avatar_s, espejar=False)
-    manifest["avatar_e"] = _construir_rig_humano("avatar_e", "raw_avatar_e_hd", 128, cfg_avatar_e, espejar=False)
-    manifest["avatar_o"] = _construir_rig_humano("avatar_o", "raw_avatar_e_hd", 128, cfg_avatar_e, espejar=True)
+    # v4.7.0: avatar_e y avatar_o usan EXACTAMENTE el mismo protagonista (raw_avatar_s_hd)
+    # para que nunca cambie de persona al pasar de reposo a movimiento!
+    manifest["avatar_e"] = _construir_rig_humano("avatar_e", "raw_avatar_s_hd", 128, cfg_avatar_s, espejar=False)
+    manifest["avatar_o"] = _construir_rig_humano("avatar_o", "raw_avatar_s_hd", 128, cfg_avatar_s, espejar=True)
     manifest["avatar_n"] = _construir_rig_humano("avatar_n", "raw_avatar_n_hd", 128, cfg_avatar_n, espejar=False)
     manifest["worker_luz"] = _construir_rig_humano("worker_luz", "raw_worker_luz_hd", 124, cfg_luz, espejar=False)
     manifest["worker_malena"] = _construir_rig_humano("worker_malena", "raw_worker_malena_hd", 122, cfg_malena, espejar=False)
     manifest["worker_ramiro"] = _construir_rig_humano("worker_ramiro", "raw_worker_ramiro_hd_v2", 130, cfg_ramiro, espejar=False)
     manifest["worker_nadia"] = _construir_rig_humano("worker_nadia", "raw_worker_nadia_hd", 124, cfg_nadia, espejar=False)
     manifest["pet_pampa"] = _construir_rig_pampa(100)
+
+    # v4.7.0: 5 especies de fauna patagónica HD articulada (14 rigs totales!)
+    import generar_fauna_hd
+    manifest.update(generar_fauna_hd.generar_todos_los_rigs_fauna())
 
     ruta_json = OUT_RIGS / "rigs_manifest.json"
     ruta_json.write_text(json.dumps(manifest, indent=2, ensure_ascii=False), encoding="utf-8")
