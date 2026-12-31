@@ -9,6 +9,8 @@ signal continuar_pulsado()
 signal nueva_partida_pulsado()
 signal restaurar_respaldo_pulsado()
 signal ajustes_cambiados(escala_ui: float, movimiento_reducido: bool, volumen_pct: int)
+signal volumenes_canales_cambiados(musica_pct: int, ambiente_pct: int, sfx_pct: int)
+signal controles_cambiados()
 signal idioma_cambiado(nuevo_idioma: String)
 
 const COLOR_CARBON: Color = Color("242426")
@@ -21,9 +23,13 @@ var hay_respaldo: bool = false
 var escala_ui: float = 1.0
 var movimiento_reducido: bool = false
 var volumen_pct: int = 70
+var volumen_musica_pct: int = 100
+var volumen_ambiente_pct: int = 100
+var volumen_sfx_pct: int = 100
 var idioma_actual: String = "es"
 var _confirmando_nueva: bool = false
 var _confirmando_restaurar: bool = false
+var _accion_escuchando: String = ""
 var modo_chacra_viva: bool = true
 
 var fondo_portada: TextureRect
@@ -38,8 +44,14 @@ var tit_ajustes: Label
 var btn_escala: Button
 var btn_mov: Button
 var btn_vol: Button
+var btn_vol_musica: Button
+var btn_vol_ambiente: Button
+var btn_vol_sfx: Button
 var btn_idioma: Button
 var btn_restaurar: Button
+var btn_restaurar_controles: Button
+var lbl_controles_tit: Label
+var btns_remap: Dictionary = {}
 var lbl_gamepad: Label
 var lbl_aviso: Label
 
@@ -169,6 +181,12 @@ func _ready() -> void:
 	btn_ajustes.name = "BtnAjustes"
 	btn_ajustes.pressed.connect(func() -> void:
 		panel_ajustes.visible = not panel_ajustes.visible
+		if panel_ajustes.visible:
+			_refrescar_botones_remapeo()
+			if btn_escala:
+				btn_escala.grab_focus()
+		else:
+			_accion_escuchando = ""
 	)
 	vbox.add_child(btn_ajustes)
 
@@ -176,25 +194,34 @@ func _ready() -> void:
 	lbl_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_aviso.add_theme_font_size_override("font_size", 13)
 	lbl_aviso.add_theme_color_override("font_color", COLOR_RESALTADO)
-	lbl_aviso.text = IdiomaValle.t("APP_SUBTITULO", "La Vuelta · Río Negro · Edición 4.9 Blindaje Comercial")
+	lbl_aviso.text = IdiomaValle.t("APP_SUBTITULO", "La Vuelta · Río Negro · Edición 5.0 · 2.5D HD & PBR")
 	vbox.add_child(lbl_aviso)
 
-	# Subpanel de Ajustes accesible antes de entrar a la chacra
+	# Subpanel de Ajustes accesible antes de entrar a la chacra (con ScrollContainer para 150% UI)
 	panel_ajustes = PanelContainer.new()
 	panel_ajustes.name = "PanelAjustes"
 	panel_ajustes.anchor_left = 0.5
-	panel_ajustes.anchor_top = 0.44
+	panel_ajustes.anchor_top = 0.22
 	panel_ajustes.anchor_right = 0.5
 	panel_ajustes.anchor_bottom = 0.96
-	panel_ajustes.offset_left = 224.0
-	panel_ajustes.offset_right = 540.0
+	panel_ajustes.offset_left = 220.0
+	panel_ajustes.offset_right = 560.0
+	panel_ajustes.clip_contents = true
 	panel_ajustes.visible = false
 	panel_ajustes.add_theme_stylebox_override("panel", _estilo(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.96), COLOR_RESALTADO, 12))
 	add_child(panel_ajustes)
 
+	var scroll_aj := ScrollContainer.new()
+	scroll_aj.name = "ScrollAjustes"
+	scroll_aj.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_aj.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_aj.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel_ajustes.add_child(scroll_aj)
+
 	var v_aj := VBoxContainer.new()
-	v_aj.add_theme_constant_override("separation", 6)
-	panel_ajustes.add_child(v_aj)
+	v_aj.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	v_aj.add_theme_constant_override("separation", 5)
+	scroll_aj.add_child(v_aj)
 
 	tit_ajustes = Label.new()
 	tit_ajustes.text = IdiomaValle.t("MENU_AJUSTES_TIT", "AJUSTES Y ACCESIBILIDAD")
@@ -205,39 +232,100 @@ func _ready() -> void:
 
 	btn_escala = _boton("Escala de texto: 100%")
 	btn_escala.name = "BtnEscalaUI"
-	btn_escala.custom_minimum_size = Vector2(260.0, 36.0)
-	btn_escala.add_theme_font_size_override("font_size", 15)
+	btn_escala.custom_minimum_size = Vector2(260.0, 32.0)
+	btn_escala.add_theme_font_size_override("font_size", 14)
 	btn_escala.pressed.connect(_ciclar_escala)
 	v_aj.add_child(btn_escala)
 
 	btn_mov = _boton("Movimiento reducido: No")
 	btn_mov.name = "BtnMovimientoReducido"
-	btn_mov.custom_minimum_size = Vector2(260.0, 36.0)
-	btn_mov.add_theme_font_size_override("font_size", 15)
+	btn_mov.custom_minimum_size = Vector2(260.0, 32.0)
+	btn_mov.add_theme_font_size_override("font_size", 14)
 	btn_mov.pressed.connect(_alternar_movimiento)
 	v_aj.add_child(btn_mov)
 
 	btn_vol = _boton("Audio: 70%")
 	btn_vol.name = "BtnVolumen"
-	btn_vol.custom_minimum_size = Vector2(260.0, 36.0)
-	btn_vol.add_theme_font_size_override("font_size", 15)
+	btn_vol.custom_minimum_size = Vector2(260.0, 32.0)
+	btn_vol.add_theme_font_size_override("font_size", 14)
 	btn_vol.pressed.connect(_ciclar_volumen)
 	v_aj.add_child(btn_vol)
 
+	# 3 canales independientes: Música / Ambiente / Efectos (AUD-02 · v5.0.0)
+	var fila_canales := HBoxContainer.new()
+	fila_canales.name = "FilaCanalesAudio"
+	fila_canales.add_theme_constant_override("separation", 4)
+	v_aj.add_child(fila_canales)
+
+	btn_vol_musica = _boton("Música: 100%")
+	btn_vol_musica.name = "BtnVolMusica"
+	btn_vol_musica.custom_minimum_size = Vector2(88.0, 30.0)
+	btn_vol_musica.add_theme_font_size_override("font_size", 11)
+	btn_vol_musica.pressed.connect(_ciclar_vol_musica)
+	fila_canales.add_child(btn_vol_musica)
+
+	btn_vol_ambiente = _boton("Ambiente: 100%")
+	btn_vol_ambiente.name = "BtnVolAmbiente"
+	btn_vol_ambiente.custom_minimum_size = Vector2(88.0, 30.0)
+	btn_vol_ambiente.add_theme_font_size_override("font_size", 11)
+	btn_vol_ambiente.pressed.connect(_ciclar_vol_ambiente)
+	fila_canales.add_child(btn_vol_ambiente)
+
+	btn_vol_sfx = _boton("Efectos: 100%")
+	btn_vol_sfx.name = "BtnVolSfx"
+	btn_vol_sfx.custom_minimum_size = Vector2(88.0, 30.0)
+	btn_vol_sfx.add_theme_font_size_override("font_size", 11)
+	btn_vol_sfx.pressed.connect(_ciclar_vol_sfx)
+	fila_canales.add_child(btn_vol_sfx)
+
 	btn_idioma = _boton(IdiomaValle.t("MENU_IDIOMA", "Idioma: Español (AR)"))
 	btn_idioma.name = "BtnIdioma"
-	btn_idioma.custom_minimum_size = Vector2(260.0, 36.0)
-	btn_idioma.add_theme_font_size_override("font_size", 15)
+	btn_idioma.custom_minimum_size = Vector2(260.0, 32.0)
+	btn_idioma.add_theme_font_size_override("font_size", 14)
 	btn_idioma.pressed.connect(_alternar_idioma)
 	v_aj.add_child(btn_idioma)
 
 	btn_restaurar = _boton(IdiomaValle.t("MENU_RESTAURAR", "Restaurar respaldo (.bak)"))
 	btn_restaurar.name = "BtnRestaurarBak"
-	btn_restaurar.custom_minimum_size = Vector2(260.0, 36.0)
-	btn_restaurar.add_theme_font_size_override("font_size", 15)
+	btn_restaurar.custom_minimum_size = Vector2(260.0, 32.0)
+	btn_restaurar.add_theme_font_size_override("font_size", 14)
 	btn_restaurar.disabled = true
 	btn_restaurar.pressed.connect(_al_pulsar_restaurar)
 	v_aj.add_child(btn_restaurar)
+
+	# Remapeo interactivo de teclas (CTRL-02 · v5.0.0)
+	lbl_controles_tit = Label.new()
+	lbl_controles_tit.name = "LblControlesTit"
+	lbl_controles_tit.text = IdiomaValle.t("MENU_CONTROLES_TIT", "ATAJOS DE TECLADO (clic para remapear)")
+	lbl_controles_tit.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	lbl_controles_tit.add_theme_font_size_override("font_size", 11)
+	lbl_controles_tit.add_theme_color_override("font_color", COLOR_RESALTADO)
+	v_aj.add_child(lbl_controles_tit)
+
+	var grid_rem := GridContainer.new()
+	grid_rem.name = "GridRemapeo"
+	grid_rem.columns = 2
+	grid_rem.add_theme_constant_override("h_separation", 4)
+	grid_rem.add_theme_constant_override("v_separation", 4)
+	v_aj.add_child(grid_rem)
+
+	for item_r in ControlesValle.ACCIONES_REMAPEABLES:
+		var aid: String = str(item_r["id"])
+		var anom: String = str(item_r["nombre"])
+		var br := _boton("%s: [%s]" % [anom, ControlesValle.etiqueta_tecla(aid)])
+		br.name = "BtnRemap_" + aid
+		br.custom_minimum_size = Vector2(126.0, 28.0)
+		br.add_theme_font_size_override("font_size", 11)
+		br.pressed.connect(_iniciar_escucha_tecla.bind(aid))
+		grid_rem.add_child(br)
+		btns_remap[aid] = br
+
+	btn_restaurar_controles = _boton(IdiomaValle.t("MENU_RESTAURAR_CONTROLES", "Restaurar controles"))
+	btn_restaurar_controles.name = "BtnRestaurarControles"
+	btn_restaurar_controles.custom_minimum_size = Vector2(126.0, 28.0)
+	btn_restaurar_controles.add_theme_font_size_override("font_size", 11)
+	btn_restaurar_controles.pressed.connect(_restaurar_controles_defecto)
+	grid_rem.add_child(btn_restaurar_controles)
 
 	lbl_gamepad = Label.new()
 	lbl_gamepad.name = "LblGamepadHint"
@@ -262,10 +350,24 @@ func alternar_vista_menu() -> bool:
 	return modo_chacra_viva
 
 
-func sincronizar_ajustes(escala: float, mov: bool, vol: int, idioma: String = "") -> void:
+func sincronizar_ajustes(
+	escala: float,
+	mov: bool,
+	vol: int,
+	idioma: String = "",
+	vol_mus: int = -1,
+	vol_amb: int = -1,
+	vol_sfx: int = -1
+) -> void:
 	escala_ui = clampf(escala, 1.0, 1.5)
 	movimiento_reducido = mov
 	volumen_pct = clampi(vol, 0, 100)
+	if vol_mus >= 0:
+		volumen_musica_pct = clampi(vol_mus, 0, 100)
+	if vol_amb >= 0:
+		volumen_ambiente_pct = clampi(vol_amb, 0, 100)
+	if vol_sfx >= 0:
+		volumen_sfx_pct = clampi(vol_sfx, 0, 100)
 	if not idioma.is_empty():
 		idioma_actual = "en" if idioma.to_lower().begins_with("en") else "es"
 	aplicar_idioma()
@@ -286,16 +388,27 @@ func aplicar_idioma() -> void:
 		btn_mov.text = IdiomaValle.t("MENU_MOV_SI", "Movimiento reducido: Sí") if movimiento_reducido else IdiomaValle.t("MENU_MOV_NO", "Movimiento reducido: No")
 	if btn_vol:
 		btn_vol.text = IdiomaValle.t("MENU_AUDIO_SILENCIO", "Audio: Silencio") if volumen_pct == 0 else (IdiomaValle.t("MENU_AUDIO", "Audio: %d%%") % volumen_pct)
+	if btn_vol_musica:
+		btn_vol_musica.text = IdiomaValle.t("MENU_VOL_MUSICA", "Música: %d%%") % volumen_musica_pct
+	if btn_vol_ambiente:
+		btn_vol_ambiente.text = IdiomaValle.t("MENU_VOL_AMBIENTE", "Ambiente: %d%%") % volumen_ambiente_pct
+	if btn_vol_sfx:
+		btn_vol_sfx.text = IdiomaValle.t("MENU_VOL_SFX", "Efectos: %d%%") % volumen_sfx_pct
 	if btn_idioma:
 		btn_idioma.text = IdiomaValle.t("MENU_IDIOMA", "Idioma: Español (AR)")
 	if btn_restaurar and not _confirmando_restaurar:
 		btn_restaurar.text = IdiomaValle.t("MENU_RESTAURAR", "Restaurar respaldo (.bak)")
+	if lbl_controles_tit:
+		lbl_controles_tit.text = IdiomaValle.t("MENU_CONTROLES_TIT", "ATAJOS DE TECLADO (clic para remapear)")
+	if btn_restaurar_controles:
+		btn_restaurar_controles.text = IdiomaValle.t("MENU_RESTAURAR_CONTROLES", "Restaurar controles")
+	_refrescar_botones_remapeo()
 	if btn_vista_menu:
 		btn_vista_menu.text = IdiomaValle.t("MENU_VER_PORTADA", "Ver portada ilustrada") if modo_chacra_viva else IdiomaValle.t("MENU_VER_CHACRA", "Ver chacra viva")
 	if lbl_gamepad:
 		lbl_gamepad.text = IdiomaValle.t("MENU_GAMEPAD_HINT", "Teclado/Mouse y Gamepad (Steam Deck) activos · Stick izq: cámara · LB/RB: girar")
 	if lbl_aviso and not _confirmando_nueva and not _confirmando_restaurar:
-		lbl_aviso.text = IdiomaValle.t("APP_SUBTITULO", "La Vuelta · Río Negro · Edición 4.9 Blindaje Comercial")
+		lbl_aviso.text = IdiomaValle.t("APP_SUBTITULO", "La Vuelta · Río Negro · Edición 5.0 · 2.5D HD & PBR")
 
 
 func _alternar_idioma() -> void:
@@ -369,6 +482,73 @@ func _ciclar_volumen() -> void:
 		volumen_pct = 70
 	btn_vol.text = IdiomaValle.t("MENU_AUDIO_SILENCIO", "Audio: Silencio") if volumen_pct == 0 else (IdiomaValle.t("MENU_AUDIO", "Audio: %d%%") % volumen_pct)
 	ajustes_cambiados.emit(escala_ui, movimiento_reducido, volumen_pct)
+
+
+func _siguiente_paso_canal(actual: int) -> int:
+	if actual >= 100:
+		return 65
+	if actual >= 65:
+		return 30
+	if actual > 0:
+		return 0
+	return 100
+
+
+func _ciclar_vol_musica() -> void:
+	volumen_musica_pct = _siguiente_paso_canal(volumen_musica_pct)
+	aplicar_idioma()
+	volumenes_canales_cambiados.emit(volumen_musica_pct, volumen_ambiente_pct, volumen_sfx_pct)
+
+
+func _ciclar_vol_ambiente() -> void:
+	volumen_ambiente_pct = _siguiente_paso_canal(volumen_ambiente_pct)
+	aplicar_idioma()
+	volumenes_canales_cambiados.emit(volumen_musica_pct, volumen_ambiente_pct, volumen_sfx_pct)
+
+
+func _ciclar_vol_sfx() -> void:
+	volumen_sfx_pct = _siguiente_paso_canal(volumen_sfx_pct)
+	aplicar_idioma()
+	volumenes_canales_cambiados.emit(volumen_musica_pct, volumen_ambiente_pct, volumen_sfx_pct)
+
+
+func _iniciar_escucha_tecla(accion_id: String) -> void:
+	_accion_escuchando = accion_id
+	_refrescar_botones_remapeo()
+
+
+func _refrescar_botones_remapeo() -> void:
+	for item_r in ControlesValle.ACCIONES_REMAPEABLES:
+		var aid: String = str(item_r["id"])
+		var anom: String = str(item_r["nombre"])
+		if btns_remap.has(aid):
+			var b: Button = btns_remap[aid]
+			if _accion_escuchando == aid:
+				b.text = "%s: [Pulsá tecla...]" % anom
+			else:
+				b.text = "%s: [%s]" % [anom, ControlesValle.etiqueta_tecla(aid)]
+
+
+func _restaurar_controles_defecto() -> void:
+	_accion_escuchando = ""
+	ControlesValle.restaurar_defecto()
+	_refrescar_botones_remapeo()
+	controles_cambiados.emit()
+
+
+func _input(event: InputEvent) -> void:
+	if not visible or _accion_escuchando.is_empty():
+		return
+	if event is InputEventKey and event.pressed and not event.echo:
+		var kc: int = int(event.keycode)
+		if kc == KEY_ESCAPE:
+			_accion_escuchando = ""
+			_refrescar_botones_remapeo()
+		elif ControlesValle.remapear_tecla(_accion_escuchando, kc):
+			_accion_escuchando = ""
+			_refrescar_botones_remapeo()
+			controles_cambiados.emit()
+		get_viewport().set_input_as_handled()
 
 
 func _boton(texto: String) -> Button:

@@ -7,8 +7,8 @@
       "en": "ENTRE ACEQUIAS"
     },
     "APP_SUBTITULO": {
-      "es": "La Vuelta · Río Negro · Edición 4.9 Blindaje Comercial",
-      "en": "La Vuelta · Río Negro, Argentina · v4.9 Hardened Edition"
+      "es": "La Vuelta · Río Negro · Edición 5.0 · 2.5D HD & PBR",
+      "en": "La Vuelta · Río Negro, Argentina · v5.0 2.5D HD & PBR"
     },
     "MENU_CONTINUAR": {
       "es": "Continuar",
@@ -52,7 +52,27 @@
     },
     "MENU_IDIOMA": {
       "es": "Idioma: Español (AR)",
-      "en": "Language: English"
+      "en": "Language: English (Beta · Menu/HUD)"
+    },
+    "MENU_VOL_MUSICA": {
+      "es": "Música: %d%%",
+      "en": "Music: %d%%"
+    },
+    "MENU_VOL_AMBIENTE": {
+      "es": "Ambiente: %d%%",
+      "en": "Ambient: %d%%"
+    },
+    "MENU_VOL_SFX": {
+      "es": "Efectos: %d%%",
+      "en": "SFX: %d%%"
+    },
+    "MENU_CONTROLES_TIT": {
+      "es": "ATAJOS DE TECLADO (clic para remapear)",
+      "en": "KEY BINDINGS (click to remap)"
+    },
+    "MENU_RESTAURAR_CONTROLES": {
+      "es": "Restaurar controles",
+      "en": "Reset key bindings"
     },
     "MENU_RESTAURAR": {
       "es": "Restaurar respaldo (.bak)",

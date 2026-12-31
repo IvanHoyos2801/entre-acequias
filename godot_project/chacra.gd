@@ -62,6 +62,12 @@ var pan_agua_req: int
 var pan_seg: int
 var pan_salida: int
 
+var costo_cisterna_18: int = COSTO_CISTERNA_18
+var agua_max_ampliada: int = AGUA_MAX_AMPLIADA
+var costo_goteo: int = COSTO_GOTEO
+var costo_galpon_plus: int = COSTO_GALPON_PLUS
+var capacidad_galpon_plus: int = CAPACIDAD_GALPON_PLUS
+var costo_cola: int = COSTO_COLA
 var d: Dictionary = {}
 var _espejos_previos: Dictionary = {}
 
@@ -111,6 +117,13 @@ func _init(cat: Catalogo = null) -> void:
 	pan_agua_req = int(rec_pan["water"])
 	pan_seg = int(rec_pan["seconds"])
 	pan_salida = int(rec_pan["outputs"]["pan"])
+	var mej_cfg: Dictionary = SistemaRelatos.obtener_mejoras_chacra()
+	costo_cisterna_18 = int(mej_cfg.get("costo_cisterna_18", COSTO_CISTERNA_18))
+	agua_max_ampliada = int(mej_cfg.get("agua_max_ampliada", AGUA_MAX_AMPLIADA))
+	costo_goteo = int(mej_cfg.get("costo_goteo", COSTO_GOTEO))
+	costo_galpon_plus = int(mej_cfg.get("costo_galpon_plus", COSTO_GALPON_PLUS))
+	capacidad_galpon_plus = int(mej_cfg.get("capacidad_galpon_plus", CAPACIDAD_GALPON_PLUS))
+	costo_cola = int(mej_cfg.get("costo_cola", COSTO_COLA))
 
 	var inv_inicial: Dictionary = {}
 	for prod in PRODUCTOS_INVENTARIO:
@@ -210,12 +223,12 @@ static func _crear_mejoras_iniciales() -> Dictionary:
 
 func agua_max_actual() -> int:
 	_asegurar_estructura()
-	return AGUA_MAX_AMPLIADA if bool(d["mejoras"].get("cisterna_ampliada", false)) else agua_max
+	return agua_max_ampliada if bool(d["mejoras"].get("cisterna_ampliada", false)) else agua_max
 
 
 func capacidad_actual() -> int:
 	_asegurar_estructura()
-	return capacidad + CAPACIDAD_GALPON_PLUS * int(d["mejoras"].get("galpon_ampliaciones", 0))
+	return capacidad + capacidad_galpon_plus * int(d["mejoras"].get("galpon_ampliaciones", 0))
 
 
 func _guardar_espejos_previos() -> void:
@@ -964,11 +977,11 @@ func iniciar_horno(t: int) -> bool:
 
 func ampliar_cisterna(t: int) -> bool:
 	avanzar(t)
-	if bool(d["mejoras"]["cisterna_ampliada"]) or disponible() < COSTO_CISTERNA_18:
+	if bool(d["mejoras"]["cisterna_ampliada"]) or disponible() < costo_cisterna_18:
 		return false
-	d["pesos"] = int(d["pesos"]) - COSTO_CISTERNA_18
+	d["pesos"] = int(d["pesos"]) - costo_cisterna_18
 	d["mejoras"]["cisterna_ampliada"] = true
-	if int(d["agua"]) < AGUA_MAX_AMPLIADA and int(d["recarga"]) == 0:
+	if int(d["agua"]) < agua_max_ampliada and int(d["recarga"]) == 0:
 		d["recarga"] = int(d["ultimo"]) + seg_recarga
 	_sincronizar_hacia_espejos()
 	return true
@@ -979,9 +992,9 @@ func instalar_goteo(parcela_idx: int, t: int) -> bool:
 	if parcela_idx < 0 or parcela_idx >= d["parcelas"].size():
 		return false
 	var id_p: String = str(d["parcelas"][parcela_idx]["id"])
-	if bool(d["mejoras"]["goteo_parcelas"].get(id_p, false)) or disponible() < COSTO_GOTEO:
+	if bool(d["mejoras"]["goteo_parcelas"].get(id_p, false)) or disponible() < costo_goteo:
 		return false
-	d["pesos"] = int(d["pesos"]) - COSTO_GOTEO
+	d["pesos"] = int(d["pesos"]) - costo_goteo
 	d["mejoras"]["goteo_parcelas"][id_p] = true
 	_sincronizar_hacia_espejos()
 	return true
@@ -989,9 +1002,9 @@ func instalar_goteo(parcela_idx: int, t: int) -> bool:
 
 func ampliar_galpon(t: int) -> bool:
 	avanzar(t)
-	if disponible() < COSTO_GALPON_PLUS:
+	if disponible() < costo_galpon_plus:
 		return false
-	d["pesos"] = int(d["pesos"]) - COSTO_GALPON_PLUS
+	d["pesos"] = int(d["pesos"]) - costo_galpon_plus
 	d["mejoras"]["galpon_ampliaciones"] = int(d["mejoras"]["galpon_ampliaciones"]) + 1
 	_sincronizar_hacia_espejos()
 	return true
@@ -1001,9 +1014,9 @@ func comprar_cola(estacion_id: String, t: int) -> bool:
 	avanzar(t)
 	if not ["molino", "horno", "gallinero"].has(estacion_id):
 		return false
-	if bool(d["mejoras"]["colas"].get(estacion_id, false)) or disponible() < COSTO_COLA:
+	if bool(d["mejoras"]["colas"].get(estacion_id, false)) or disponible() < costo_cola:
 		return false
-	d["pesos"] = int(d["pesos"]) - COSTO_COLA
+	d["pesos"] = int(d["pesos"]) - costo_cola
 	d["mejoras"]["colas"][estacion_id] = true
 	_sincronizar_hacia_espejos()
 	return true
@@ -1578,11 +1591,11 @@ func validar_construccion(edificio_id: String, cx: int, cy: int, rotacion: int =
 	_sincronizar_desde_espejos()
 	var def_ed: Dictionary = catalogo.obtener("buildings", edificio_id)
 	if edificio_id == "dulceria":
-		def_ed = {"id": "dulceria", "name": "Dulcería del Valle", "width": SistemaRelatos.DULCERIA_ANCHO, "height": SistemaRelatos.DULCERIA_ALTO, "cost": SistemaRelatos.COSTO_DULCERIA}
+		def_ed = {"id": "dulceria", "name": "Dulcería del Valle", "width": SistemaRelatos.DULCERIA_ANCHO, "height": SistemaRelatos.DULCERIA_ALTO, "cost": SistemaRelatos.costo_estacion_expansion("dulceria")}
 	elif edificio_id == "bodega":
-		def_ed = {"id": "bodega", "name": "Bodega y Secadero Regional", "width": SistemaRelatos.BODEGA_ANCHO, "height": SistemaRelatos.BODEGA_ALTO, "cost": SistemaRelatos.COSTO_BODEGA}
+		def_ed = {"id": "bodega", "name": "Bodega y Secadero Regional", "width": SistemaRelatos.BODEGA_ANCHO, "height": SistemaRelatos.BODEGA_ALTO, "cost": SistemaRelatos.costo_estacion_expansion("bodega")}
 	elif SistemaRelatos.es_decoracion(edificio_id):
-		var dec_def: Dictionary = SistemaRelatos.DECORACIONES_CATALOGO[edificio_id]
+		var dec_def: Dictionary = SistemaRelatos.catalogo_decoraciones()[edificio_id]
 		def_ed = {"id": edificio_id, "name": str(dec_def["nombre"]), "width": 1, "height": 1, "cost": int(dec_def["costo"])}
 	if def_ed.is_empty() or def_ed.get("width", null) == null or def_ed.get("height", null) == null:
 		return {"ok": false, "motivo": "Edificio no habilitado", "celdas": [], "celdas_bloqueadas": [], "costo": 0, "saldo_restante": disponible()}
@@ -2177,8 +2190,9 @@ func moler_receta(receta_id: String, t: int) -> bool:
 
 
 func precio_venta_producto(producto_id: String) -> int:
-	if SistemaRelatos.PRECIOS_ARTESANALES.has(producto_id):
-		return int(SistemaRelatos.PRECIOS_ARTESANALES[producto_id])
+	var p_art: int = SistemaRelatos.precio_artesanal(producto_id)
+	if p_art > 0:
+		return p_art
 	var prod: Dictionary = catalogo.obtener("products", producto_id)
 	if prod.is_empty() or prod.get("price", null) == null:
 		return 0

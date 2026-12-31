@@ -77,9 +77,10 @@ func _probar() -> void:
 	assert(recibido.size() == 1 and str(recibido[0].get("codigo", "")) == "RATE_LIMIT" and int(recibido[0].get("http_status", 0)) == 429)
 	cli.free()
 
-	# 6. UI-03 & I18N-02: Voseo correcto "Molé" y subtítulo 4.9
+	# 6. UI-03 & I18N-02: Voseo correcto "Molé" y subtítulo actualizado (>= 4.9)
 	assert(IdiomaValle.t("GUIA_PASO_2", "").contains("Molé"), "Guía paso 2 debe usar voseo argentino 'Molé'")
-	assert(IdiomaValle.t("APP_SUBTITULO", "").contains("4.9"), "Subtítulo del menú debe reflejar versión 4.9")
+	var sub_v: String = IdiomaValle.t("APP_SUBTITULO", "")
+	assert(sub_v.contains("4.9") or sub_v.contains("5."), "Subtítulo del menú debe reflejar versión >= 4.9: " + sub_v)
 
 	# 7. AUD-01: aplicar_volumen(>0) tras silenciar no deja reproductores secundarios activos
 	escena.audio_valle.aplicar_volumen(0)

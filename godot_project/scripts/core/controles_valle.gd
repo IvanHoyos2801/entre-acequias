@@ -15,6 +15,7 @@ const ACCIONES_DEFECTO: Dictionary = {
 	"ea_girar_der": {"teclas": [KEY_G], "joy_btn": JOY_BUTTON_RIGHT_SHOULDER},
 	"ea_parcela_1": {"teclas": [KEY_1], "joy_btn": JOY_BUTTON_DPAD_LEFT},
 	"ea_parcela_2": {"teclas": [KEY_2], "joy_btn": JOY_BUTTON_DPAD_RIGHT},
+	"ea_parcela_3": {"teclas": [KEY_3]},
 	"ea_taller": {"teclas": [KEY_T], "joy_btn": JOY_BUTTON_Y},
 	"ea_mapa": {"teclas": [KEY_M], "joy_btn": JOY_BUTTON_X},
 	"ea_eventos": {"teclas": [KEY_E], "joy_btn": JOY_BUTTON_DPAD_DOWN},
@@ -30,6 +31,14 @@ const ACCIONES_DEFECTO: Dictionary = {
 	"ea_confirmar": {"teclas": [KEY_ENTER, KEY_KP_ENTER], "joy_btn": JOY_BUTTON_A},
 	"ea_cancelar": {"teclas": [KEY_ESCAPE], "joy_btn": JOY_BUTTON_B},
 }
+
+const ACCIONES_REMAPEABLES: Array[Dictionary] = [
+	{"id": "ea_taller", "nombre": "Taller"},
+	{"id": "ea_mapa", "nombre": "Mapa"},
+	{"id": "ea_eventos", "nombre": "Eventos"},
+	{"id": "ea_luz", "nombre": "Luz día"},
+	{"id": "ea_mute", "nombre": "Silenciar"},
+]
 
 static var _remapeos_activos: Dictionary = {}
 
@@ -66,6 +75,14 @@ static func registrar_acciones(remapeos: Dictionary = {}) -> void:
 static func remapear_tecla(accion: String, nuevo_keycode: int) -> bool:
 	if not ACCIONES_DEFECTO.has(accion) or nuevo_keycode <= 0:
 		return false
+	if nuevo_keycode == KEY_ESCAPE:
+		return false
+	var previa: int = tecla_actual(accion)
+	var colision: String = accion_para_tecla(nuevo_keycode)
+	if not colision.is_empty() and colision != accion:
+		# v5.0.0 (CTRL-02): resolver colisión intercambiando la tecla previa para evitar duplicados silenciosos
+		if previa > 0 and previa != nuevo_keycode:
+			_remapeos_activos[colision] = previa
 	_remapeos_activos[accion] = nuevo_keycode
 	registrar_acciones(_remapeos_activos)
 	return true

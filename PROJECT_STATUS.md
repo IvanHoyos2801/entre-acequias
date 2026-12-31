@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 4.9.0 (Bloque A · Blindaje P0 de Estabilidad, Seguridad D2, UI 100%-150%, Colisiones de Patio/Equipo, Controles Remapeables, Audio Crossfade y Limpieza de Repo · 58 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 5.0.0 (Bloque B + Pipeline Gráfico 2.5D HD & PBR · Procedural Instancing GPU, DirectionalLight2D/PointLight2D, 19 CanvasTexture PBR Normal+Specular, Reflejos Planares en Acequia, Emissive Bloom + Volumetric Light + Color Grading Fílmico, Y-Sort Real, Retrato Coherente, 3 Canales de Audio, Remapeo UI de Teclas y Datos Comerciales Unificados · 59 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

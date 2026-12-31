@@ -20,6 +20,9 @@ const DURACION_CROSSFADE_MUSICA: float = 1.45
 const DURACION_CROSSFADE_AMB: float = 1.60
 
 var volumen_pct: int = 70
+var volumen_musica_pct: int = 100
+var volumen_ambiente_pct: int = 100
+var volumen_sfx_pct: int = 100
 var estacion_actual: String = "primavera"
 var clima_actual: String = "despejado"
 var franja_actual: String = "mediodia"
@@ -162,9 +165,9 @@ func _es_headless() -> bool:
 
 
 func _db_musica_objetivo() -> float:
-	if volumen_pct <= 0:
+	if volumen_pct <= 0 or volumen_musica_pct <= 0:
 		return -80.0
-	var lin: float = float(volumen_pct) / 100.0
+	var lin: float = (float(volumen_pct) / 100.0) * (float(volumen_musica_pct) / 100.0)
 	var base_db: float = linear_to_db(lin * 0.46)
 	if en_dialogo:
 		base_db -= 4.5
@@ -172,17 +175,17 @@ func _db_musica_objetivo() -> float:
 
 
 func _db_ambiente_objetivo() -> float:
-	if volumen_pct <= 0:
+	if volumen_pct <= 0 or volumen_ambiente_pct <= 0:
 		return -80.0
-	var lin: float = float(volumen_pct) / 100.0
+	var lin: float = (float(volumen_pct) / 100.0) * (float(volumen_ambiente_pct) / 100.0)
 	var factor: float = 0.30 if ambiente_clave_actual == "lluvia" else (0.24 if ambiente_clave_actual == "valle_noche" else 0.22)
 	return linear_to_db(lin * factor)
 
 
 func _db_sfx_objetivo() -> float:
-	if volumen_pct <= 0:
+	if volumen_pct <= 0 or volumen_sfx_pct <= 0:
 		return -80.0
-	var lin: float = float(volumen_pct) / 100.0
+	var lin: float = (float(volumen_pct) / 100.0) * (float(volumen_sfx_pct) / 100.0)
 	return linear_to_db(lin * 0.80)
 
 
@@ -338,6 +341,13 @@ func establecer_ducking_dialogo(activo: bool) -> void:
 	_tween_duck.tween_property(_reproductor_musica, "volume_db", meta, 0.38).set_ease(Tween.EASE_OUT)
 
 
+func aplicar_volumenes_canales(musica_pct: int, ambiente_pct: int, sfx_pct: int) -> void:
+	volumen_musica_pct = clampi(musica_pct, 0, 100)
+	volumen_ambiente_pct = clampi(ambiente_pct, 0, 100)
+	volumen_sfx_pct = clampi(sfx_pct, 0, 100)
+	aplicar_volumen(volumen_pct)
+
+
 func aplicar_volumen(porcentaje: int) -> void:
 	volumen_pct = clampi(porcentaje, 0, 100)
 	if volumen_pct == 0:
@@ -353,7 +363,7 @@ func aplicar_volumen(porcentaje: int) -> void:
 			if ps:
 				ps.volume_db = -80.0
 	else:
-		# v4.9.0 (AUD-01): cancelar crossfades en curso para que no pisen el nuevo volumen/unmute
+		# v4.9.0 (AUD-01) + v5.0.0 (AUD-02): cancelar crossfades y respetar canales independientes
 		for tw_act in [_tween_fade, _tween_amb, _tween_duck]:
 			if tw_act and tw_act.is_valid():
 				tw_act.kill()
@@ -365,11 +375,15 @@ func aplicar_volumen(porcentaje: int) -> void:
 			_reproductor_ambiente_b.volume_db = -80.0
 		if _reproductor_musica:
 			_reproductor_musica.volume_db = _db_musica_objetivo()
-			if not _es_headless() and _reproductor_musica.stream != null and not _reproductor_musica.playing:
+			if volumen_musica_pct <= 0:
+				_reproductor_musica.stop()
+			elif not _es_headless() and _reproductor_musica.stream != null and not _reproductor_musica.playing:
 				_reproductor_musica.play()
 		if _reproductor_ambiente:
 			_reproductor_ambiente.volume_db = _db_ambiente_objetivo()
-			if not _es_headless() and _reproductor_ambiente.stream != null and not _reproductor_ambiente.playing:
+			if volumen_ambiente_pct <= 0:
+				_reproductor_ambiente.stop()
+			elif not _es_headless() and _reproductor_ambiente.stream != null and not _reproductor_ambiente.playing:
 				_reproductor_ambiente.play()
 		var db_s: float = _db_sfx_objetivo()
 		for ps in _pool_sfx:
@@ -378,7 +392,7 @@ func aplicar_volumen(porcentaje: int) -> void:
 
 
 func reproducir_sfx(clave: String) -> void:
-	if _es_headless() or volumen_pct <= 0 or _pool_sfx.is_empty():
+	if _es_headless() or volumen_pct <= 0 or volumen_sfx_pct <= 0 or _pool_sfx.is_empty():
 		return
 	var st: AudioStream = _streams_sfx.get(clave, null)
 	if st == null:

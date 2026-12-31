@@ -1,12 +1,10 @@
-# Próximos pasos tras v4.9.0 (Bloque A · Blindaje P0 Completado)
+# Próximos pasos tras v5.0.0 (Bloque B + Pipeline Gráfico 2.5D HD & PBR Completado)
 
-**Entre Acequias v4.9.0** cierra el **Bloque A completo** de la auditoría integral: **0 solapamientos ni desbordes UI** en `100%/125%/150%`, protección real de colisiones para Pampa/Visitante/Tractor/Equipo/props, **Servidor D2 endurecido** (sin tokens demo en producción, permisos y *escrow* real en remates/contratistas, `eliminar_cuenta` sin crash, rate limit con purga), `ClienteHttpD2` con manejo real de `429/4xx`, `ea_mute`/`ea_rotar_obra` en `ControlesValle`, fix de volumen en crossfade y repo limpio (**58 suites Godot en verde**).
+**Entre Acequias v5.0.0** cierra por completo el **Bloque B** y eleva el apartado visual a un **Pipeline Gráfico 2.5D HD & PBR Web-Safe**:
+- **Gráficos 2.5D HD**: `MultiMeshInstance2D` (420 instancias GPU), `DirectionalLight2D` + `PointLight2D`, 19 `CanvasTexture` PBR 2D (normal + specular), reflejos planares en la acequia, Y-Sort real en `CapaPrimerPlano`, y Post-Process fílmico en `CapaPostProceso` (`layer = 5`, Emissive Bloom + Volumetric Light + Color Grading sin afectar el HUD).
+- **Pulido Comercial Bloque B**: `portrait_granjero_hd.png` 100% coherente con el protagonista, `comercial_v4.json` como fuente real única, 3 canales independientes de audio (Música / Ambiente / SFX), `ea_parcela_3` + remapeo anti-colisión + UI de remapeo en Ajustes + foco automático en modales, y etiqueta `English (Beta · Menu/HUD)`.
+- **Verificación**: **59/59 suites Godot en verde** (`BLOQUE_B_25D_PBR_V50 OK`).
 
-Próximos pasos por bloque:
-1. **Bloque B (Pulido Comercial Jugable)**:
-   - Unificar `portrait_granjero_hd.png` con el sprite joven del protagonista (`ART-01`).
-   - Implementar **Y-sort real** en `Terreno` para que el protagonista pase detrás/delante de edificios, árboles y equipo (`VIS-01`).
-   - Navegación completa con Gamepad (`grab_focus()`, `ea_parcela_3`, acción principal), UI de remapeo de teclas en Ajustes (`CTRL-02`/`03`) y 3 sliders independientes de audio (Música / Ambiente / SFX, `AUD-02`).
-   - Conectar `data/comercial_v4.json` como fuente real única de datos (`DATA-01`/`02`).
-2. **Bloque C (Lanzamiento Público Real)**:
-   - Decisión y cierre de localización ES/EN (`I18N-01`) y actualización de `README.md`, `docs/index.html`, `docs/LANZAMIENTO_ITCHIO.md` y `PROJECT_STATUS.md` (`REPO-02`).
+Próximo paso — **Bloque C (Lanzamiento Público Real)**:
+1. Sincronizar `README.md`, `docs/index.html`, `docs/LANZAMIENTO_ITCHIO.md` y galería pública con los números, capturas (`23-pipeline-25d-pbr-v50.png`, `24-atardecer-volumetric-bloom-v50.png`) y prestaciones reales de `v5.0.0` (`REPO-02`).
+2. Publicar el release `v5.0.0` en itch.io / GitHub Pages y ejecutar la ronda de pruebas humanas del Hito 6 (`documentation/06-Guia-Prueba-Jugadores.md`).

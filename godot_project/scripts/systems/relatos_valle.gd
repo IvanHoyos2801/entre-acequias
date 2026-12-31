@@ -700,36 +700,127 @@ static func contar_visitas_pendientes(d: Dictionary) -> int:
 	return n
 
 
+static var _cache_comercial: Dictionary = {}
+
+
 static func cargar_datos_comerciales() -> Dictionary:
 	var ruta: String = "res://data/comercial_v4.json"
 	if not FileAccess.file_exists(ruta):
 		return {}
 	var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(ruta))
-	return parsed if parsed is Dictionary else {}
+	if parsed is Dictionary:
+		_cache_comercial = parsed
+		return parsed
+	return {}
+
+
+static func _datos_comerciales() -> Dictionary:
+	if _cache_comercial.is_empty():
+		cargar_datos_comerciales()
+	return _cache_comercial
+
+
+static func obtener_mejoras_chacra() -> Dictionary:
+	var com: Dictionary = _datos_comerciales()
+	var mej: Dictionary = com.get("mejoras_chacra", {})
+	return {
+		"costo_cisterna_18": int(mej.get("costo_cisterna_18", 60)),
+		"agua_max_ampliada": int(mej.get("agua_max_ampliada", 18)),
+		"costo_goteo": int(mej.get("costo_goteo", 60)),
+		"costo_galpon_plus": int(mej.get("costo_galpon_plus", 50)),
+		"capacidad_galpon_plus": int(mej.get("capacidad_galpon_plus", 20)),
+		"costo_cola": int(mej.get("costo_cola", 40)),
+	}
+
+
+static func costo_estacion_expansion(estacion_id: String) -> int:
+	var com: Dictionary = _datos_comerciales()
+	for est in com.get("estaciones_expansion", []):
+		if str((est as Dictionary).get("id", "")) == estacion_id:
+			return int((est as Dictionary).get("costo", COSTO_DULCERIA if estacion_id == "dulceria" else COSTO_BODEGA))
+	return COSTO_DULCERIA if estacion_id == "dulceria" else COSTO_BODEGA
+
+
+static func precio_artesanal(producto_id: String) -> int:
+	var com: Dictionary = _datos_comerciales()
+	for est in com.get("estaciones_expansion", []):
+		for rec in (est as Dictionary).get("recetas", []):
+			if str((rec as Dictionary).get("producto", "")) == producto_id:
+				return int((rec as Dictionary).get("precio", PRECIOS_ARTESANALES.get(producto_id, 0)))
+	return int(PRECIOS_ARTESANALES.get(producto_id, 0))
+
+
+static func catalogo_decoraciones() -> Dictionary:
+	var out: Dictionary = DECORACIONES_CATALOGO.duplicate(true)
+	var com: Dictionary = _datos_comerciales()
+	for item in com.get("adornos_plaza", []):
+		var d_it: Dictionary = item
+		var did: String = str(d_it.get("id", ""))
+		if did.is_empty():
+			continue
+		var base: Dictionary = out.get(did, {"id": did, "sprite": did, "desc": ""}).duplicate(true)
+		base["nombre"] = str(d_it.get("nombre", base.get("nombre", did)))
+		base["costo"] = int(d_it.get("costo", base.get("costo", 15)))
+		base["belleza"] = int(d_it.get("belleza", base.get("belleza", 2)))
+		if d_it.has("sprite"):
+			base["sprite"] = str(d_it["sprite"])
+		if d_it.has("desc"):
+			base["desc"] = str(d_it["desc"])
+		out[did] = base
+	return out
+
+
+static func pedidos_feria() -> Array[Dictionary]:
+	var com: Dictionary = _datos_comerciales()
+	var raw: Array = com.get("feria_puestos", [])
+	if raw.is_empty():
+		return FERIA_PEDIDOS.duplicate(true)
+	var fallback_por_id: Dictionary = {}
+	for fp in FERIA_PEDIDOS:
+		fallback_por_id[str(fp["id"])] = fp
+	var out: Array[Dictionary] = []
+	for item in raw:
+		var it: Dictionary = item
+		var pid: String = str(it.get("id", ""))
+		var fb: Dictionary = fallback_por_id.get(pid, {})
+		var inp_raw: Dictionary = it.get("inputs", fb.get("inputs", {}))
+		var inp_int: Dictionary = {}
+		for k in inp_raw:
+			inp_int[str(k)] = int(inp_raw[k])
+		out.append({
+			"id": pid,
+			"titulo": str(it.get("titulo", fb.get("titulo", pid))),
+			"inputs": inp_int,
+			"premio": int(it.get("premio", fb.get("premio", 30))),
+			"etiqueta": str(it.get("etiqueta", fb.get("etiqueta", ""))),
+		})
+	return out
 
 
 static func es_decoracion(item_id: String) -> bool:
-	return DECORACIONES_CATALOGO.has(item_id)
+	return catalogo_decoraciones().has(item_id)
 
 
 static func puntos_belleza(d: Dictionary) -> int:
+	var cat: Dictionary = catalogo_decoraciones()
 	var total: int = 0
 	for dec in d.get("relatos", {}).get("decoraciones", []):
-		var def_d: Dictionary = DECORACIONES_CATALOGO.get(str((dec as Dictionary).get("id", "")), {})
+		var def_d: Dictionary = cat.get(str((dec as Dictionary).get("id", "")), {})
 		total += int(def_d.get("belleza", 0))
 	return total
 
 
 static func valor_decoraciones(d: Dictionary) -> int:
+	var cat: Dictionary = catalogo_decoraciones()
 	var total: int = 0
 	for dec in d.get("relatos", {}).get("decoraciones", []):
-		var def_d: Dictionary = DECORACIONES_CATALOGO.get(str((dec as Dictionary).get("id", "")), {})
+		var def_d: Dictionary = cat.get(str((dec as Dictionary).get("id", "")), {})
 		total += int(def_d.get("costo", 0))
 	return total
 
 
 static func obtener_pedido_feria(pedido_id: String) -> Dictionary:
-	for p in FERIA_PEDIDOS:
+	for p in pedidos_feria():
 		if str(p["id"]) == pedido_id:
 			return p
 	return {}

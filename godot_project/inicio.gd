@@ -11,6 +11,7 @@ var lbl_hud_galpon: Label = Label.new()
 var btn_luz_hud: Button = null
 var ico_estacion_hud: TextureRect = null
 var retrato_hud: TextureRect = null
+var capa_postproceso: CanvasLayer = null
 var capa_atmosfera: ColorRect = null
 var scrim_modales: ColorRect = null
 var _iconos_hud: Dictionary = {}
@@ -82,6 +83,9 @@ var contenedor_hud_principal: Control
 var escala_ui_actual: float = 1.0
 var movimiento_reducido_actual: bool = false
 var volumen_audio_actual: int = 70
+var volumen_musica_actual: int = 100
+var volumen_ambiente_actual: int = 100
+var volumen_sfx_actual: int = 100
 var audio_silenciado: bool = false
 var _volumen_previo_mute: int = 70
 var camara_guardada_pos: Vector2 = CamaraChacra.POSICION_INICIAL
@@ -152,8 +156,21 @@ func _ready() -> void:
 	var aj: Dictionary = AjustesUsuario.cargar()
 	IdiomaValle.inicializar(str(aj.get("idioma", "es")))
 	ControlesValle.registrar_acciones(aj.get("remapeos", {}))
+	volumen_musica_actual = int(aj.get("volumen_musica_pct", 100))
+	volumen_ambiente_actual = int(aj.get("volumen_ambiente_pct", 100))
+	volumen_sfx_actual = int(aj.get("volumen_sfx_pct", 100))
+	if audio_valle:
+		audio_valle.aplicar_volumenes_canales(volumen_musica_actual, volumen_ambiente_actual, volumen_sfx_actual)
 	if menu_inicio:
-		menu_inicio.sincronizar_ajustes(float(aj["escala_ui"]), bool(aj["movimiento_reducido"]), int(aj["volumen_pct"]), str(aj.get("idioma", "es")))
+		menu_inicio.sincronizar_ajustes(
+			float(aj["escala_ui"]),
+			bool(aj["movimiento_reducido"]),
+			int(aj["volumen_pct"]),
+			str(aj.get("idioma", "es")),
+			volumen_musica_actual,
+			volumen_ambiente_actual,
+			volumen_sfx_actual
+		)
 	aplicar_ajustes(float(aj["escala_ui"]), bool(aj["movimiento_reducido"]), int(aj["volumen_pct"]), false)
 	cambiar_idioma(str(aj.get("idioma", "es")), false)
 	_logros_previos = SistemaLogros.evaluar(modelo.d)["cumplidos"].duplicate(true)
@@ -170,17 +187,23 @@ func _construir_interfaz() -> void:
 	interfaz.add_child(hud)
 	contenedor_hud_principal = hud
 
-	# Nivel 4/5: Capa atmosferica 2D con shader GLSL Web-safe (god-rays + vineta calida, debajo del HUD)
+	# v5.0.0: Capa Post-Process 2.5D en CanvasLayer (layer = 5, debajo de Interfaz layer = 10)
+	# para aplicar Emissive Bloom + Volumetric Light + Color Grading filmico solo al mundo sin alterar el HUD.
+	capa_postproceso = CanvasLayer.new()
+	capa_postproceso.name = "CapaPostProceso"
+	capa_postproceso.layer = 5
+	add_child(capa_postproceso)
+
 	capa_atmosfera = ColorRect.new()
 	capa_atmosfera.name = "CapaAtmosfera"
 	capa_atmosfera.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	capa_atmosfera.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	capa_atmosfera.color = Color(1.0, 1.0, 1.0, 0.0)
+	capa_atmosfera.color = Color(1.0, 1.0, 1.0, 1.0)
 	if ResourceLoader.exists("res://assets/shaders/luz_valle.gdshader"):
 		var mat_atm := ShaderMaterial.new()
 		mat_atm.shader = load("res://assets/shaders/luz_valle.gdshader")
 		capa_atmosfera.material = mat_atm
-	hud.add_child(capa_atmosfera)
+	capa_postproceso.add_child(capa_atmosfera)
 
 	# Barra superior
 	var barra_sup := PanelContainer.new()
@@ -964,6 +987,8 @@ func _construir_interfaz() -> void:
 	menu_inicio.nueva_partida_pulsado.connect(_iniciar_nueva_partida_desde_menu)
 	menu_inicio.restaurar_respaldo_pulsado.connect(_restaurar_respaldo_desde_menu)
 	menu_inicio.ajustes_cambiados.connect(aplicar_ajustes)
+	menu_inicio.volumenes_canales_cambiados.connect(aplicar_volumenes_canales)
+	menu_inicio.controles_cambiados.connect(_al_cambiar_controles)
 	menu_inicio.idioma_cambiado.connect(func(idm: String) -> void: cambiar_idioma(idm, true))
 	interfaz.add_child(menu_inicio)
 
@@ -1503,6 +1528,18 @@ func _hud_visibilidad_para_menu(menu_activo: bool) -> void:
 				hijo.remove_meta("_vis_prev_menu")
 
 
+func _enfocar_primer_control(nodo: Node) -> bool:
+	if nodo == null:
+		return false
+	for hijo in nodo.get_children():
+		if hijo is BaseButton and (hijo as BaseButton).visible and not (hijo as BaseButton).disabled and (hijo as BaseButton).focus_mode != Control.FOCUS_NONE:
+			(hijo as BaseButton).grab_focus()
+			return true
+		if _enfocar_primer_control(hijo):
+			return true
+	return false
+
+
 func _animar_panel_modal(panel: Control, mostrar: bool) -> void:
 	if panel == null:
 		return
@@ -1513,6 +1550,8 @@ func _animar_panel_modal(panel: Control, mostrar: bool) -> void:
 		return
 	if estaba_oculto and panel != panel_toast and audio_valle:
 		audio_valle.reproducir_sfx("pagina")
+	if panel != panel_toast and panel != panel_cartel:
+		_enfocar_primer_control(panel)
 	if movimiento_reducido_actual or not is_inside_tree():
 		panel.modulate.a = 1.0
 		return
@@ -1632,7 +1671,17 @@ func texto_guia_interactiva() -> String:
 func cambiar_idioma(nuevo_idioma: String, guardar_disco: bool = true) -> void:
 	var loc: String = IdiomaValle.establecer_idioma(nuevo_idioma)
 	if guardar_disco:
-		AjustesUsuario.guardar(escala_ui_actual, movimiento_reducido_actual, volumen_audio_actual, AjustesUsuario.RUTA_AJUSTES, loc, ControlesValle.obtener_remapeos())
+		AjustesUsuario.guardar(
+			escala_ui_actual,
+			movimiento_reducido_actual,
+			volumen_audio_actual,
+			AjustesUsuario.RUTA_AJUSTES,
+			loc,
+			ControlesValle.obtener_remapeos(),
+			volumen_musica_actual,
+			volumen_ambiente_actual,
+			volumen_sfx_actual
+		)
 	if menu_inicio:
 		menu_inicio.idioma_actual = loc
 		menu_inicio.aplicar_idioma()
@@ -1654,18 +1703,63 @@ func cambiar_idioma(nuevo_idioma: String, guardar_disco: bool = true) -> void:
 	actualizar()
 
 
+func aplicar_volumenes_canales(mus_pct: int, amb_pct: int, sfx_pct: int, guardar_disco: bool = true) -> void:
+	volumen_musica_actual = clampi(mus_pct, 0, 100)
+	volumen_ambiente_actual = clampi(amb_pct, 0, 100)
+	volumen_sfx_actual = clampi(sfx_pct, 0, 100)
+	if audio_valle:
+		audio_valle.aplicar_volumenes_canales(volumen_musica_actual, volumen_ambiente_actual, volumen_sfx_actual)
+	if guardar_disco:
+		AjustesUsuario.guardar(
+			escala_ui_actual,
+			movimiento_reducido_actual,
+			volumen_audio_actual,
+			AjustesUsuario.RUTA_AJUSTES,
+			IdiomaValle.obtener_idioma(),
+			ControlesValle.obtener_remapeos(),
+			volumen_musica_actual,
+			volumen_ambiente_actual,
+			volumen_sfx_actual
+		)
+
+
+func _al_cambiar_controles() -> void:
+	AjustesUsuario.guardar(
+		escala_ui_actual,
+		movimiento_reducido_actual,
+		volumen_audio_actual,
+		AjustesUsuario.RUTA_AJUSTES,
+		IdiomaValle.obtener_idioma(),
+		ControlesValle.obtener_remapeos(),
+		volumen_musica_actual,
+		volumen_ambiente_actual,
+		volumen_sfx_actual,
+		true
+	)
+
+
 func aplicar_ajustes(escala_ui: float, mov_reducido: bool, volumen_pct: int = 70, guardar_disco: bool = true) -> void:
 	escala_ui_actual = clampf(escala_ui, 1.0, 1.5)
 	movimiento_reducido_actual = mov_reducido
 	volumen_audio_actual = clampi(volumen_pct, 0, 100)
 	if guardar_disco:
-		AjustesUsuario.guardar(escala_ui_actual, movimiento_reducido_actual, volumen_audio_actual)
+		AjustesUsuario.guardar(
+			escala_ui_actual,
+			movimiento_reducido_actual,
+			volumen_audio_actual,
+			AjustesUsuario.RUTA_AJUSTES,
+			IdiomaValle.obtener_idioma(),
+			ControlesValle.obtener_remapeos(),
+			volumen_musica_actual,
+			volumen_ambiente_actual,
+			volumen_sfx_actual
+		)
 	if audio_valle:
 		audio_valle.aplicar_volumen(volumen_audio_actual)
 	audio_silenciado = (volumen_audio_actual == 0)
 	_actualizar_boton_mute_hud()
 	if mundo:
-		mundo.movimiento_reducido = mov_reducido
+		mundo.configurar_movimiento_reducido(mov_reducido)
 		if mundo.protagonista:
 			mundo.protagonista.movimiento_reducido = mov_reducido
 		if mundo.camara:
@@ -1954,27 +2048,74 @@ func _sincronizar_atmosfera_shader() -> void:
 	var mat: ShaderMaterial = capa_atmosfera.material
 	var vel: float = 0.0 if movimiento_reducido_actual else 0.35
 	mat.set_shader_parameter("velocidad_anim", vel)
+
+	var est_s: String = mundo.estacion_actual
+	var clima_s: String = mundo.clima_actual
+	var temp_est: float = 0.03 if est_s == "primavera" else (0.07 if est_s == "verano" else (0.11 if est_s == "otono" else -0.09))
+	var sat_clima: float = 0.88 if clima_s == "lluvia" else (0.94 if clima_s == "helada" else 1.06)
+	var factor_rayo_clima: float = 0.25 if clima_s == "lluvia" else 1.0
+
 	match mundo.franja_horaria:
 		"manana":
+			mat.set_shader_parameter("sol_uv", Vector2(0.16, 0.14))
 			mat.set_shader_parameter("color_rayo", Color(1.0, 0.94, 0.78, 1.0))
-			mat.set_shader_parameter("intensidad_rayo", 0.14)
-			mat.set_shader_parameter("fuerza_vineta", 0.16)
-			mat.set_shader_parameter("color_vineta", Color(0.10, 0.12, 0.14, 1.0))
+			mat.set_shader_parameter("intensidad_rayo", 0.13 * factor_rayo_clima)
+			mat.set_shader_parameter("bloom_umbral", 0.78)
+			mat.set_shader_parameter("bloom_intensidad", 0.24)
+			mat.set_shader_parameter("bloom_radio", 0.0052)
+			mat.set_shader_parameter("bloom_tinte", Color(1.0, 0.96, 0.85, 1.0))
+			mat.set_shader_parameter("temperatura", clampf(0.05 + temp_est, -0.30, 0.30))
+			mat.set_shader_parameter("saturacion", sat_clima)
+			mat.set_shader_parameter("contraste", 1.03)
+			mat.set_shader_parameter("color_sombras", Color(0.96, 0.98, 1.04, 1.0))
+			mat.set_shader_parameter("color_luces", Color(1.04, 1.01, 0.95, 1.0))
+			mat.set_shader_parameter("fuerza_vineta", 0.14)
+			mat.set_shader_parameter("color_vineta", Color(0.10, 0.12, 0.15, 1.0))
 		"atardecer":
-			mat.set_shader_parameter("color_rayo", Color(1.0, 0.74, 0.34, 1.0))
-			mat.set_shader_parameter("intensidad_rayo", 0.22)
-			mat.set_shader_parameter("fuerza_vineta", 0.24)
-			mat.set_shader_parameter("color_vineta", Color(0.16, 0.08, 0.10, 1.0))
+			mat.set_shader_parameter("sol_uv", Vector2(0.24, 0.12))
+			mat.set_shader_parameter("color_rayo", Color(1.0, 0.72, 0.30, 1.0))
+			mat.set_shader_parameter("intensidad_rayo", 0.22 * factor_rayo_clima)
+			mat.set_shader_parameter("bloom_umbral", 0.68)
+			mat.set_shader_parameter("bloom_intensidad", 0.38)
+			mat.set_shader_parameter("bloom_radio", 0.0068)
+			mat.set_shader_parameter("bloom_tinte", Color(1.0, 0.84, 0.56, 1.0))
+			mat.set_shader_parameter("temperatura", clampf(0.16 + temp_est * 0.5, -0.30, 0.32))
+			mat.set_shader_parameter("saturacion", sat_clima * 1.05)
+			mat.set_shader_parameter("contraste", 1.07)
+			mat.set_shader_parameter("color_sombras", Color(0.94, 0.92, 1.06, 1.0))
+			mat.set_shader_parameter("color_luces", Color(1.08, 0.98, 0.86, 1.0))
+			mat.set_shader_parameter("fuerza_vineta", 0.22)
+			mat.set_shader_parameter("color_vineta", Color(0.16, 0.08, 0.11, 1.0))
 		"noche":
-			mat.set_shader_parameter("color_rayo", Color(0.58, 0.76, 1.0, 1.0))
-			mat.set_shader_parameter("intensidad_rayo", 0.05)
-			mat.set_shader_parameter("fuerza_vineta", 0.34)
+			mat.set_shader_parameter("sol_uv", Vector2(0.76, 0.12))
+			mat.set_shader_parameter("color_rayo", Color(0.56, 0.74, 1.0, 1.0))
+			mat.set_shader_parameter("intensidad_rayo", 0.08 * factor_rayo_clima)
+			mat.set_shader_parameter("bloom_umbral", 0.56)
+			mat.set_shader_parameter("bloom_intensidad", 0.52)
+			mat.set_shader_parameter("bloom_radio", 0.0076)
+			mat.set_shader_parameter("bloom_tinte", Color(1.0, 0.90, 0.66, 1.0))
+			mat.set_shader_parameter("temperatura", -0.14)
+			mat.set_shader_parameter("saturacion", 0.94)
+			mat.set_shader_parameter("contraste", 1.09)
+			mat.set_shader_parameter("color_sombras", Color(0.88, 0.94, 1.12, 1.0))
+			mat.set_shader_parameter("color_luces", Color(1.06, 1.00, 0.90, 1.0))
+			mat.set_shader_parameter("fuerza_vineta", 0.30)
 			mat.set_shader_parameter("color_vineta", Color(0.03, 0.05, 0.12, 1.0))
 		_:
+			mat.set_shader_parameter("sol_uv", Vector2(0.18, 0.10))
 			mat.set_shader_parameter("color_rayo", Color(1.0, 0.97, 0.85, 1.0))
-			mat.set_shader_parameter("intensidad_rayo", 0.10)
-			mat.set_shader_parameter("fuerza_vineta", 0.15)
-			mat.set_shader_parameter("color_vineta", Color(0.08, 0.12, 0.10, 1.0))
+			mat.set_shader_parameter("intensidad_rayo", 0.08 * factor_rayo_clima)
+			mat.set_shader_parameter("bloom_umbral", 0.84)
+			mat.set_shader_parameter("bloom_intensidad", 0.18)
+			mat.set_shader_parameter("bloom_radio", 0.0048)
+			mat.set_shader_parameter("bloom_tinte", Color(1.0, 0.98, 0.90, 1.0))
+			mat.set_shader_parameter("temperatura", clampf(0.02 + temp_est, -0.30, 0.30))
+			mat.set_shader_parameter("saturacion", sat_clima * 0.98)
+			mat.set_shader_parameter("contraste", 1.03)
+			mat.set_shader_parameter("color_sombras", Color(0.96, 0.99, 1.03, 1.0))
+			mat.set_shader_parameter("color_luces", Color(1.02, 1.00, 0.96, 1.0))
+			mat.set_shader_parameter("fuerza_vineta", 0.13)
+			mat.set_shader_parameter("color_vineta", Color(0.07, 0.11, 0.10, 1.0))
 
 
 func _actualizar_boton_luz_hud() -> void:
@@ -2057,6 +2198,12 @@ func procesar_accion_control(accion: String) -> bool:
 			parcela_activa_idx = 1
 			actualizar()
 			return true
+		"ea_parcela_3":
+			if (modelo.d["parcelas"] as Array).size() >= 3:
+				parcela_activa_idx = 2
+				actualizar()
+				return true
+			return false
 		"ea_plan":
 			alternar_panel_planificador(not panel_planificador.visible)
 			return true
@@ -2103,6 +2250,20 @@ func procesar_accion_control(accion: String) -> bool:
 		"ea_confirmar":
 			if panel_dialogo and panel_dialogo.visible:
 				panel_dialogo.avanzar_o_cerrar()
+				return true
+			if construyendo:
+				return confirmar_construccion()
+			var hay_mod_c: bool = (
+				(panel_taller and panel_taller.visible)
+				or (panel_mapa and panel_mapa.visible)
+				or (panel_eventos and panel_eventos.visible)
+				or (panel_conectado and panel_conectado.visible)
+				or (panel_ayuda and panel_ayuda.visible)
+				or (panel_planificador and panel_planificador.visible)
+				or (panel_cartel and panel_cartel.visible)
+			)
+			if not hay_mod_c and botones.has("sembrar") and not (botones["sembrar"] as Button).disabled:
+				_pulsar_siembra_ui()
 				return true
 		"ea_centrar":
 			if panel_dialogo and panel_dialogo.visible:
@@ -2215,12 +2376,16 @@ func alternar_franja_escritorio(activar: bool) -> void:
 			contenedor_hud_principal.visible = false
 		if mundo:
 			mundo.visible = false
+		if capa_postproceso:
+			capa_postproceso.visible = false
 		if franja:
 			franja.visible = true
 			_sincronizar_franja()
 	else:
 		if franja:
 			franja.visible = false
+		if capa_postproceso:
+			capa_postproceso.visible = true
 		if mundo:
 			mundo.visible = true
 			if mundo.camara:

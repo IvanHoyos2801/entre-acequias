@@ -107,6 +107,12 @@ var modo_construccion: bool = false
 var preview_construccion: Dictionary = {}
 var _sprites: Dictionary = {}
 var _sprites_hd: Dictionary = {}
+var total_texturas_pbr: int = 0
+var sol_valle: DirectionalLight2D = null
+var luz_farol_valle: PointLight2D = null
+var instancias_prado: MultiMeshInstance2D = null
+var capa_primer_plano: CapaPrimerPlano = null
+var _mat_instancias: ShaderMaterial = null
 var textos_flotantes: Array[Dictionary] = []
 var particulas_evento: Array[Dictionary] = []
 var rebotes_celda: Dictionary = {}
@@ -165,10 +171,19 @@ func _ready() -> void:
 		texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	if protagonista:
 		protagonista.configurar(CELDA_INICIAL_PROTAGONISTA, ORIGEN_GRILLA)
-		protagonista.paso_a_celda.connect(func(_c: Vector2i) -> void: queue_redraw())
-		protagonista.llego_a_destino.connect(func(_c: Vector2i) -> void: queue_redraw())
+		protagonista.paso_a_celda.connect(func(_c: Vector2i) -> void:
+			queue_redraw()
+			if capa_primer_plano:
+				capa_primer_plano.queue_redraw()
+		)
+		protagonista.llego_a_destino.connect(func(_c: Vector2i) -> void:
+			queue_redraw()
+			if capa_primer_plano:
+				capa_primer_plano.queue_redraw()
+		)
 		if protagonista.has_signal("paso_polvo") and not protagonista.paso_polvo.is_connected(lanzar_polvo_pisada):
 			protagonista.paso_polvo.connect(lanzar_polvo_pisada)
+	_inicializar_pipeline_25d()
 	queue_redraw()
 
 
@@ -210,10 +225,24 @@ func _cargar_sprites() -> void:
 		"tree_primavera_hd", "tree_verano_hd", "tree_otono_hd", "tree_invierno_hd",
 		"apple_tree_primavera_hd", "apple_tree_verano_hd", "apple_tree_otono_hd", "apple_tree_invierno_hd",
 	]
+	total_texturas_pbr = 0
 	for nhd in nombres_hd:
 		var rhd: String = "res://assets/sprites_hd/%s.png" % nhd
 		if ResourceLoader.exists(rhd):
-			_sprites_hd[nhd] = load(rhd)
+			var tex_dif: Texture2D = load(rhd)
+			var r_n: String = "res://assets/sprites_pbr/%s_n.png" % nhd
+			var r_s: String = "res://assets/sprites_pbr/%s_s.png" % nhd
+			if ResourceLoader.exists(r_n) and ResourceLoader.exists(r_s):
+				var ct := CanvasTexture.new()
+				ct.diffuse_texture = tex_dif
+				ct.normal_texture = load(r_n)
+				ct.specular_texture = load(r_s)
+				ct.specular_shininess = 0.72
+				ct.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
+				_sprites_hd[nhd] = ct
+				total_texturas_pbr += 1
+			else:
+				_sprites_hd[nhd] = tex_dif
 
 
 func _spr(nombre: String) -> Texture2D:
@@ -300,6 +329,8 @@ func _process(delta: float) -> void:
 		necesita_redibujo = true
 	if necesita_redibujo:
 		queue_redraw()
+		if capa_primer_plano:
+			capa_primer_plano.queue_redraw()
 
 
 func _cm(celda: Vector2i) -> Vector2:
@@ -318,6 +349,8 @@ func girar_vista(delta: int) -> int:
 	orientacion_vista = posmod(orientacion_vista + delta, 4)
 	if protagonista:
 		protagonista.sincronizar_orientacion(orientacion_vista)
+	_poblar_instancias_prado()
+	_sincronizar_pipeline_25d()
 	orientacion_cambiada.emit(orientacion_vista)
 	queue_redraw()
 	return orientacion_vista
@@ -647,6 +680,7 @@ func _unhandled_input(event: InputEvent) -> void:
 func configurar_estacion(estacion: String) -> void:
 	if ESTACIONES_VALIDAS.has(estacion):
 		estacion_actual = estacion
+		_sincronizar_pipeline_25d()
 		queue_redraw()
 
 
@@ -659,6 +693,7 @@ func configurar_clima(clima: String) -> void:
 			arcoiris_restante = 0.0
 		_clima_previo = clima
 		clima_actual = clima
+		_sincronizar_pipeline_25d()
 		queue_redraw()
 
 
@@ -670,12 +705,14 @@ func activar_arcoiris(duracion: float = 24.0) -> void:
 func configurar_franja_horaria(franja: String) -> void:
 	if FRANJAS_HORARIAS.has(franja):
 		franja_horaria = franja
+		_sincronizar_pipeline_25d()
 		queue_redraw()
 
 
 func ciclar_franja_horaria() -> String:
 	var idx: int = FRANJAS_HORARIAS.find(franja_horaria)
 	franja_horaria = FRANJAS_HORARIAS[(idx + 1) % FRANJAS_HORARIAS.size()] if idx >= 0 else "mediodia"
+	_sincronizar_pipeline_25d()
 	queue_redraw()
 	return franja_horaria
 
@@ -1492,6 +1529,7 @@ func _dibujar_grilla() -> void:
 			draw_texture(tex_agua, _cm(ca) - Vector2(32.0, 16.0))
 	for ca2 in celdas_agua:
 		_dibujar_reflejos_acequia(ca2, _rc(ca2), tex_agua != null)
+	_dibujar_reflejos_planares_acequia()
 	_dibujar_acequia_estacional(celdas_agua)
 	for c_p in celdas_puente:
 		_dibujar_puente(c_p)
@@ -2556,3 +2594,354 @@ func _cerrar_poligono(poly: PackedVector2Array) -> PackedVector2Array:
 	if poly.size() > 0:
 		cerrado.append(poly[0])
 	return cerrado
+
+
+# --- Pipeline Gráfico 2.5D HD (v5.0.0) ---
+# Incorpora: Procedural Instancing GPU (MultiMeshInstance2D), DirectionalLight2D + PointLight2D sobre
+# CanvasTexture PBR 2D (normal + specular), Reflejos Planares en acequia y Y-Sort real en CapaPrimerPlano.
+
+func configurar_movimiento_reducido(activo: bool) -> void:
+	movimiento_reducido = activo
+	_sincronizar_pipeline_25d()
+	queue_redraw()
+
+
+func _inicializar_pipeline_25d() -> void:
+	# 1. Luz direccional 2D (reactiva a los 19 mapas normal + specular PBR 2D)
+	if sol_valle == null:
+		sol_valle = DirectionalLight2D.new()
+		sol_valle.name = "SolValle"
+		sol_valle.blend_mode = Light2D.BLEND_MODE_ADD
+		sol_valle.color = Color(1.0, 0.96, 0.86, 1.0)
+		sol_valle.energy = 0.20
+		sol_valle.height = 0.52
+		sol_valle.rotation_degrees = -34.0
+		sol_valle.shadow_enabled = false
+		add_child(sol_valle)
+
+	# 2. Luz puntual cálida del farol junto al puente/casa para atardecer y noche
+	if luz_farol_valle == null:
+		luz_farol_valle = PointLight2D.new()
+		luz_farol_valle.name = "LuzFarolValle"
+		luz_farol_valle.blend_mode = Light2D.BLEND_MODE_ADD
+		var grad := Gradient.new()
+		grad.colors = PackedColorArray([Color(1.0, 0.86, 0.52, 1.0), Color(1.0, 0.68, 0.28, 0.45), Color(0.0, 0.0, 0.0, 0.0)])
+		grad.offsets = PackedFloat32Array([0.0, 0.42, 1.0])
+		var gtex := GradientTexture2D.new()
+		gtex.width = 160
+		gtex.height = 160
+		gtex.fill = GradientTexture2D.FILL_RADIAL
+		gtex.fill_from = Vector2(0.5, 0.5)
+		gtex.fill_to = Vector2(0.5, 0.0)
+		gtex.gradient = grad
+		luz_farol_valle.texture = gtex
+		luz_farol_valle.texture_scale = 2.6
+		luz_farol_valle.height = 0.42
+		luz_farol_valle.energy = 0.0
+		add_child(luz_farol_valle)
+
+	# 3. Procedural Instancing GPU: 420 ramilletes de pasto patagónico en 1 solo draw call
+	if instancias_prado == null:
+		instancias_prado = MultiMeshInstance2D.new()
+		instancias_prado.name = "InstanciasPrado"
+		instancias_prado.z_index = 1
+		var mesh_brizna := _crear_malla_ramillete_prado()
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_2D
+		mm.use_colors = true
+		mm.use_custom_data = true
+		mm.mesh = mesh_brizna
+		mm.instance_count = 420
+		instancias_prado.multimesh = mm
+		if ResourceLoader.exists("res://assets/shaders/instancing_prado.gdshader"):
+			_mat_instancias = ShaderMaterial.new()
+			_mat_instancias.shader = load("res://assets/shaders/instancing_prado.gdshader")
+			instancias_prado.material = _mat_instancias
+		add_child(instancias_prado)
+		_poblar_instancias_prado()
+
+	# 4. Capa de oclusión Y-Sort real frente al protagonista (z_index = 6 > Protagonista z_index = 5)
+	if capa_primer_plano == null:
+		capa_primer_plano = CapaPrimerPlano.new()
+		capa_primer_plano.name = "CapaPrimerPlano"
+		capa_primer_plano.terreno = self
+		capa_primer_plano.z_index = 6
+		add_child(capa_primer_plano)
+
+	_sincronizar_pipeline_25d()
+
+
+func _crear_malla_ramillete_prado() -> ArrayMesh:
+	var am := ArrayMesh.new()
+	var verts := PackedVector2Array([
+		# Brizna izquierda inclinada
+		Vector2(-3.2, 0.0), Vector2(-1.4, 0.0), Vector2(-4.2, -8.5),
+		# Brizna central alta
+		Vector2(-1.1, 0.0), Vector2(1.1, 0.0), Vector2(0.2, -11.0),
+		# Brizna derecha inclinada
+		Vector2(1.2, 0.0), Vector2(3.1, 0.0), Vector2(4.1, -7.8),
+	])
+	var uvs := PackedVector2Array([
+		Vector2(0.0, 1.0), Vector2(1.0, 1.0), Vector2(0.5, 0.0),
+		Vector2(0.0, 1.0), Vector2(1.0, 1.0), Vector2(0.5, 0.0),
+		Vector2(0.0, 1.0), Vector2(1.0, 1.0), Vector2(0.5, 0.0),
+	])
+	var cols := PackedColorArray([
+		Color(0.75, 0.85, 0.72, 0.88), Color(0.75, 0.85, 0.72, 0.88), Color(1.0, 1.0, 0.92, 0.92),
+		Color(0.78, 0.88, 0.74, 0.90), Color(0.78, 0.88, 0.74, 0.90), Color(1.0, 1.0, 0.95, 0.95),
+		Color(0.74, 0.84, 0.70, 0.88), Color(0.74, 0.84, 0.70, 0.88), Color(0.98, 0.99, 0.90, 0.90),
+	])
+	var arrays: Array = []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = verts
+	arrays[Mesh.ARRAY_TEX_UV] = uvs
+	arrays[Mesh.ARRAY_COLOR] = cols
+	am.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	return am
+
+
+func _poblar_instancias_prado() -> void:
+	if instancias_prado == null or instancias_prado.multimesh == null:
+		return
+	var mm: MultiMesh = instancias_prado.multimesh
+	var total: int = mm.instance_count
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20260500 + orientacion_vista * 97
+	var colocadas: int = 0
+	var intentos: int = 0
+	while colocadas < total and intentos < total * 8:
+		intentos += 1
+		var fx: float = rng.randf_range(-3.4, float(Grilla.ANCHO) + 2.6)
+		var fy: float = rng.randf_range(-2.2, float(Grilla.ALTO) + 2.8)
+		var cel := Vector2i(int(floor(fx)), int(floor(fy)))
+		if cel.x == ACEQUIA_COLUMNA:
+			continue
+		if Grilla.en_limites(cel):
+			if edificio_en_celda(cel) != "" or indice_parcela_en_celda(cel) >= 0 or CAMINO_LAJAS.has(cel):
+				continue
+			if cel == CARTEL_CELDA or cel == PAMPA_CELDA or cel == VISITANTE_CELDA or cel == Vector2i(4, 2) or cel == Vector2i(5, 2) or cel == Vector2i(5, 3):
+				continue
+			if cel.y <= 2 and cel.x >= 1 and cel.x <= 8:
+				continue
+		# Posición isométrica interpolada dentro de la celda
+		var base_c: Vector2 = _cm(cel)
+		var ox: float = rng.randf_range(-19.0, 19.0)
+		var oy: float = rng.randf_range(-8.5, 8.5)
+		var pos: Vector2 = base_c + Vector2(ox, oy)
+		var esc: float = rng.randf_range(0.68, 1.18)
+		var flip_x: float = -1.0 if rng.randf() < 0.5 else 1.0
+		var xform := Transform2D(0.0, Vector2(esc * flip_x, esc), 0.0, pos)
+		mm.set_instance_transform_2d(colocadas, xform)
+		var matiz: float = rng.randf_range(-0.07, 0.08)
+		var col_i := Color(0.36 + matiz, 0.62 + matiz * 1.1, 0.22 + matiz * 0.5, 0.78)
+		mm.set_instance_color(colocadas, col_i)
+		mm.set_instance_custom_data(colocadas, Color(rng.randf(), rng.randf_range(0.65, 1.35), 0.0, 1.0))
+		colocadas += 1
+
+
+func _sincronizar_pipeline_25d() -> void:
+	if sol_valle != null:
+		var factor_clima: float = 0.45 if clima_actual == "lluvia" else (0.78 if clima_actual == "helada" else 1.0)
+		match franja_horaria:
+			"manana":
+				sol_valle.color = Color(1.0, 0.93, 0.78, 1.0)
+				sol_valle.energy = 0.15 * factor_clima
+				sol_valle.height = 0.42
+				sol_valle.rotation_degrees = -52.0
+			"atardecer":
+				sol_valle.color = Color(1.0, 0.66, 0.32, 1.0)
+				sol_valle.energy = 0.24 * factor_clima
+				sol_valle.height = 0.28
+				sol_valle.rotation_degrees = 36.0
+			"noche":
+				sol_valle.color = Color(0.42, 0.60, 0.95, 1.0)
+				sol_valle.energy = 0.12
+				sol_valle.height = 0.58
+				sol_valle.rotation_degrees = 128.0
+			_:
+				sol_valle.color = Color(1.0, 0.97, 0.88, 1.0)
+				sol_valle.energy = 0.13 * factor_clima
+				sol_valle.height = 0.55
+				sol_valle.rotation_degrees = -28.0
+
+	if luz_farol_valle != null:
+		luz_farol_valle.position = _cm(PUENTE_CELDA) + Vector2(-12.0, -18.0)
+		match franja_horaria:
+			"noche":
+				luz_farol_valle.energy = 0.68
+				luz_farol_valle.color = Color(1.0, 0.84, 0.44, 1.0)
+			"atardecer":
+				luz_farol_valle.energy = 0.34
+				luz_farol_valle.color = Color(1.0, 0.76, 0.36, 1.0)
+			_:
+				luz_farol_valle.energy = 0.0
+
+	if _mat_instancias != null:
+		var tinte: Color = Color(1.0, 1.0, 1.0, 1.0)
+		match estacion_actual:
+			"verano":
+				tinte = Color(0.95, 1.04, 0.82, 1.0)
+			"otono":
+				tinte = Color(1.18, 0.92, 0.54, 1.0)
+			"invierno":
+				tinte = Color(0.76, 0.88, 0.92, 0.85)
+		if franja_horaria == "noche":
+			tinte = tinte * Color(0.55, 0.64, 0.86, 1.0)
+		elif franja_horaria == "atardecer":
+			tinte = tinte * Color(1.06, 0.86, 0.68, 1.0)
+		_mat_instancias.set_shader_parameter("tinte_estacion", tinte)
+		var f_viento: float = 0.0 if movimiento_reducido else (3.6 if clima_actual == "brisa" else (2.4 if clima_actual == "lluvia" else 1.5))
+		_mat_instancias.set_shader_parameter("fuerza_viento", f_viento)
+		_mat_instancias.set_shader_parameter("velocidad_viento", 0.0 if movimiento_reducido else (2.8 if clima_actual == "brisa" else 1.85))
+
+	if capa_primer_plano != null:
+		capa_primer_plano.queue_redraw()
+
+
+func _dibujar_reflejos_planares_acequia() -> void:
+	# Reflejos planares invertidos sobre la lamina de agua (col 9) con ondulacion horizontal
+	var t_r: float = 0.0 if movimiento_reducido else anim_tiempo
+	var alfa_base: float = 0.19 if franja_horaria == "noche" else (0.28 if franja_horaria == "atardecer" else 0.24)
+	var col_tinte: Color = Color(0.72, 0.84, 1.0, alfa_base) if franja_horaria == "noche" else (
+		Color(1.0, 0.84, 0.62, alfa_base) if franja_horaria == "atardecer" else Color(0.84, 0.96, 1.0, alfa_base)
+	)
+	var tex_arbol_hd := _spr_hd("tree_" + estacion_actual + "_hd")
+	var reflejos_alamos: Array[Vector2i] = [Vector2i(10, 0), Vector2i(11, 1), Vector2i(11, 3), Vector2i(11, 10)]
+	for cel_al in reflejos_alamos:
+		var cel_agua := Vector2i(ACEQUIA_COLUMNA, clampi(cel_al.y + 1, 0, Grilla.ALTO - 1))
+		if cel_agua == PUENTE_CELDA:
+			continue
+		var p_ag: Vector2 = _cm(cel_agua)
+		var ond: float = sin(t_r * 3.1 + float(cel_agua.y) * 1.6) * 2.2
+		if tex_arbol_hd:
+			draw_texture_rect(tex_arbol_hd, Rect2(p_ag.x - 13.0 + ond, p_ag.y + 24.0, 26.0, -34.0), false, col_tinte)
+		else:
+			draw_colored_polygon(PackedVector2Array([
+				p_ag + Vector2(-8.0 + ond, -3.0),
+				p_ag + Vector2(8.0 + ond, -3.0),
+				p_ag + Vector2(3.0 - ond, 14.0),
+				p_ag + Vector2(-3.0 - ond, 14.0),
+			]), col_tinte)
+
+	# Reflejo planar del molino y cisterna cercanos al canal (col 9, filas 1..3)
+	var tex_wm := _spr_hd("windmill_hd")
+	if tex_wm:
+		var p_wm: Vector2 = _cm(Vector2i(ACEQUIA_COLUMNA, 2))
+		var ond_m: float = sin(t_r * 2.6 + 0.9) * 1.8
+		draw_texture_rect(tex_wm, Rect2(p_wm.x - 16.0 + ond_m, p_wm.y + 28.0, 32.0, -44.0), false, Color(col_tinte.r, col_tinte.g, col_tinte.b, alfa_base * 0.85))
+
+	# Reflejo especular planar del cielo / farol nocturno a lo largo del canal
+	for y_r in range(Grilla.ALTO):
+		if y_r == PUENTE_CELDA.y:
+			continue
+		var pr: Vector2 = _cm(Vector2i(ACEQUIA_COLUMNA, y_r))
+		var w_ond: float = sin(t_r * 3.6 + float(y_r) * 1.1) * 2.5
+		if franja_horaria == "noche" or franja_horaria == "atardecer":
+			var dist_p: int = abs(y_r - PUENTE_CELDA.y)
+			if dist_p <= 2:
+				var int_f: float = (0.42 if franja_horaria == "noche" else 0.24) * (1.0 - float(dist_p) * 0.28)
+				draw_line(pr + Vector2(-9.0 + w_ond, 0.0), pr + Vector2(9.0 + w_ond, 0.0), Color(1.0, 0.86, 0.44, int_f), 2.4)
+				draw_line(pr + Vector2(-5.0 - w_ond, 4.0), pr + Vector2(6.0 - w_ond, 4.0), Color(1.0, 0.92, 0.60, int_f * 0.72), 1.5)
+		else:
+			draw_line(pr + Vector2(-11.0 + w_ond, -2.0), pr + Vector2(10.0 + w_ond, 2.0), Color(0.74, 0.94, 1.0, 0.16), 3.0)
+
+
+func dibujar_oclusion_frente_protagonista(canvas: CanvasItem) -> void:
+	# Y-Sort 2.5D real: redibuja sobre z_index=6 cualquier estructura u objeto cuyo pie Y sea mayor que el protagonista
+	if protagonista == null or canvas == null:
+		return
+	var py: float = protagonista.position.y
+	var px: float = protagonista.position.x
+
+	# 1. Edificios fijos (casa, galpon, molino, cisterna)
+	for ed in EDIFICIOS:
+		var ini: Vector2i = ed["inicio"]
+		var tam: Vector2i = ed["tam"]
+		var base: PackedVector2Array = _rr(ini, tam.x, tam.y)
+		var centro: Vector2 = (base[0] + base[2]) * 0.5
+		var pie_y: float = base[2].y - 6.0
+		if py < pie_y and absf(px - centro.x) < 118.0:
+			match str(ed["id"]):
+				"casa":
+					var tc := _spr_hd("house_hd")
+					if tc:
+						var alfa_c: float = 0.72 if techo_casa_atenuado() else 1.0
+						canvas.draw_texture_rect(tc, Rect2(centro - Vector2(96.0, 114.0), Vector2(192.0, 160.0)), false, Color(1.0, 1.0, 1.0, alfa_c))
+				"galpon":
+					var tg := _spr_hd("shed_hd")
+					if tg:
+						canvas.draw_texture_rect(tg, Rect2(centro - Vector2(88.0, 102.0), Vector2(176.0, 161.0)), false)
+				"molino":
+					var tm := _spr_hd("windmill_hd")
+					if tm:
+						canvas.draw_texture_rect(tm, Rect2(centro - Vector2(34.0, 144.0), Vector2(68.0, 176.0)), false)
+				"cisterna":
+					var tci := _spr_hd("cistern_hd")
+					if tci:
+						canvas.draw_texture_rect(tci, Rect2(centro - Vector2(36.0, 106.0), Vector2(72.0, 138.0)), false)
+
+	# 2. Edificios extra construibles (gallinero, horno, dulceria, bodega)
+	for ext in estado_vista.get("edificios_extra", []):
+		var id_ext: String = str(ext.get("id", ""))
+		var ini_e := Vector2i(int(ext["x"]), int(ext["y"]))
+		var w_e: int = int(ext["ancho"])
+		var h_e: int = int(ext["alto"])
+		var base_e: PackedVector2Array = _rr(ini_e, w_e, h_e)
+		var centro_e: Vector2 = (base_e[0] + base_e[2]) * 0.5
+		if py < base_e[2].y - 6.0 and absf(px - centro_e.x) < 92.0:
+			var clave_e := ""
+			var tam_e := Vector2(132.0, 128.0)
+			match id_ext:
+				"gallinero":
+					clave_e = "coop_hd"
+					tam_e = Vector2(132.0, 128.0)
+				"horno":
+					clave_e = "oven_lit_hd" if bool(estado_vista.get("horno_activo", false)) else "oven_hd"
+					tam_e = Vector2(124.0, 135.0)
+				"dulceria":
+					clave_e = "jam_house_hd"
+					tam_e = Vector2(134.0, 116.0)
+				"bodega":
+					clave_e = "winery_hd"
+					tam_e = Vector2(138.0, 130.0)
+			var tex_ex := _spr_hd(clave_e)
+			if tex_ex:
+				canvas.draw_texture_rect(tex_ex, Rect2(centro_e + Vector2(-tam_e.x * 0.5, 34.0 - tam_e.y), tam_e), false)
+
+	# 3. Álamos interiores cercanos frente al protagonista
+	var tex_al := _spr_hd("tree_" + estacion_actual + "_hd")
+	if tex_al:
+		var amp_v: float = 0.0 if movimiento_reducido else (2.4 if clima_actual == "brisa" else 0.75)
+		for cel_a in ALAMOS_BORDE:
+			if edificio_en_celda(cel_a) != "" or indice_parcela_en_celda(cel_a) >= 0:
+				continue
+			var ca: Vector2 = _cm(cel_a)
+			if py < ca.y - 3.0 and absf(px - ca.x) < 42.0:
+				var vaiv: float = sin(anim_tiempo * 2.1 + float(cel_a.x + cel_a.y)) * amp_v
+				var sc_i: float = 0.92 + float(posmod(cel_a.x * 11 + cel_a.y * 5, 5)) * 0.05
+				var tw2: float = 34.0 * sc_i
+				var th2: float = 96.0 * sc_i
+				canvas.draw_texture_rect(tex_al, Rect2(ca - Vector2(tw2 * 0.5 - vaiv, th2 - 6.0), Vector2(tw2, th2)), false)
+
+	# 4. Cartel de entrada y decoraciones frente al protagonista
+	var c_cart: Vector2 = _cm(CARTEL_CELDA)
+	if py < c_cart.y - 2.0 and absf(px - c_cart.x) < 44.0:
+		var t_sg := _spr_hd("sign_post_hd")
+		if t_sg:
+			canvas.draw_texture_rect(t_sg, Rect2(c_cart - Vector2(26.0, 48.0), Vector2(52.0, 56.0)), false)
+
+	for item_d in estado_vista.get("decoraciones", []):
+		var dec_d: Dictionary = item_d
+		var cel_d := Vector2i(int(dec_d.get("x", 0)), int(dec_d.get("y", 0)))
+		var cd: Vector2 = _cm(cel_d)
+		if py < cd.y - 2.0 and absf(px - cd.x) < 48.0:
+			var did: String = str(dec_d.get("id", ""))
+			var def_d: Dictionary = SistemaRelatos.catalogo_decoraciones().get(did, {})
+			var clv_d: String = str(def_d.get("sprite", did))
+			var tex_d_hd := _spr_hd(clv_d + "_hd")
+			var tex_d := tex_d_hd if tex_d_hd else _spr(clv_d)
+			if tex_d:
+				var fac_d: float = 0.5 if tex_d_hd else 1.0
+				var sz_d := tex_d.get_size() * fac_d
+				var off_yd: float = 14.0 if did == "decor_willow" else (12.0 if did == "decor_fountain" else (10.0 if did == "decor_pergola" else 8.0))
+				canvas.draw_texture_rect(tex_d, Rect2(cd + Vector2(-sz_d.x * 0.5, off_yd - sz_d.y), sz_d), false)
