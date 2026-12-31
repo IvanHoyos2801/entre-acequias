@@ -1,10 +1,10 @@
-# Próximos pasos tras v5.0.0 (Bloque B + Pipeline Gráfico 2.5D HD & PBR Completado)
+# Próximos pasos tras v5.1.0 (Bloques A, B y C Completados · Listo para Lanzamiento Público)
 
-**Entre Acequias v5.0.0** cierra por completo el **Bloque B** y eleva el apartado visual a un **Pipeline Gráfico 2.5D HD & PBR Web-Safe**:
-- **Gráficos 2.5D HD**: `MultiMeshInstance2D` (420 instancias GPU), `DirectionalLight2D` + `PointLight2D`, 19 `CanvasTexture` PBR 2D (normal + specular), reflejos planares en la acequia, Y-Sort real en `CapaPrimerPlano`, y Post-Process fílmico en `CapaPostProceso` (`layer = 5`, Emissive Bloom + Volumetric Light + Color Grading sin afectar el HUD).
-- **Pulido Comercial Bloque B**: `portrait_granjero_hd.png` 100% coherente con el protagonista, `comercial_v4.json` como fuente real única, 3 canales independientes de audio (Música / Ambiente / SFX), `ea_parcela_3` + remapeo anti-colisión + UI de remapeo en Ajustes + foco automático en modales, y etiqueta `English (Beta · Menu/HUD)`.
-- **Verificación**: **59/59 suites Godot en verde** (`BLOQUE_B_25D_PBR_V50 OK`).
+**Entre Acequias v5.1.0** completa los **3 bloques de la Auditoría Integral** (**60/60 suites en verde**):
+- **Bloque A (`v4.9.0`)**: Blindaje P0 — 0 solapamientos/desbordes UI (`100%/125%/150%`), colisiones de patio/equipo/props, Servidor D2 endurecido (`ENABLE_DEMO_TOKENS=0`, permisos + *escrow* + rate limit + purga), `ClienteHttpD2` 429/4xx, `ea_mute`/`ea_rotar_obra` y repo limpio.
+- **Bloque B (`v5.0.0`)**: Pipeline Gráfico 2.5D HD & PBR (`MultiMeshInstance2D` 420 instancias, `DirectionalLight2D` + `PointLight2D`, 19 `CanvasTexture` PBR Normal+Specular, reflejos planares en acequia, Y-Sort real `CapaPrimerPlano`, Emissive Bloom + Volumetric Light + Color Grading en `CapaPostProceso` `layer = 5`), retrato coherente `ART-01`, `comercial_v4.json` como fuente única, 3 canales de audio independientes, UI de remapeo anti-colisión + `ea_parcela_3` + `grab_focus()` y etiqueta EN Beta.
+- **Bloque C (`v5.1.0`)**: Vidriera pública y kit de lanzamiento 100% sincronizados (`README.md`, `docs/index.html`, `docs/LANZAMIENTO_ITCHIO.md`, `docs/KIT_TESTERS_HITO6.md`, `PROJECT_STATUS.md`, galería `23..26-*-v50.png`), validados automáticamente en `tests/verify.py` + Suite #60 (`BLOQUE_C_LANZAMIENTO_V51 OK`).
 
-Próximo paso — **Bloque C (Lanzamiento Público Real)**:
-1. Sincronizar `README.md`, `docs/index.html`, `docs/LANZAMIENTO_ITCHIO.md` y galería pública con los números, capturas (`23-pipeline-25d-pbr-v50.png`, `24-atardecer-volumetric-bloom-v50.png`) y prestaciones reales de `v5.0.0` (`REPO-02`).
-2. Publicar el release `v5.0.0` en itch.io / GitHub Pages y ejecutar la ronda de pruebas humanas del Hito 6 (`documentation/06-Guia-Prueba-Jugadores.md`).
+## Acciones externas recomendadas (humanas)
+1. **Subir a itch.io** siguiendo [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md) con `builds/EntreAcequias-v5.1.0-Web-itchio.zip` y `builds/EntreAcequias-v5.1.0-Windows.zip` (y los binarios Linux/macOS del GitHub Release `v5.1.0`).
+2. **Ronda de 5 testers (Hito 6)**: enviar el mensaje listo en [docs/KIT_TESTERS_HITO6.md](docs/KIT_TESTERS_HITO6.md) y recopilar los informes `hito6_sesion.json` para validar balance real en sesiones humanas.

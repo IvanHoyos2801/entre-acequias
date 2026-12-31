@@ -1,54 +1,44 @@
 # Entre Acequias
 
-![Menú Showcase de Entre Acequias](docs/media/01-menu-showcase.png)
+![Atardecer 2.5D HD con Volumetric Light, Emissive Bloom y PBR en Entre Acequias](docs/media/24-atardecer-volumetric-bloom-v50.png)
 
-**Entre Acequias** es un videojuego rural argentino de gestión agropecuaria en pixel art isométrico (`2:1`), ambientado en **La Vuelta** (Alto Valle de Río Negro) y expandido hacia las seis regiones productivas de Argentina. Desarrollado en **Godot 4.7.2** (GDScript) + **Python 3** estándar (simulaciones económicas, verificación automatizada y servidor D2 aislado con CORS y SQLite).
+**Entre Acequias** es un videojuego rural argentino de gestión agropecuaria isométrica (`2:1`) con **pipeline gráfico 2.5D HD & PBR Web-safe**, ambientado en **La Vuelta** (Alto Valle de Río Negro) y expandido hacia las seis regiones productivas de Argentina. Desarrollado en **Godot 4.7.2** (GDScript) + **Python 3** estándar (simulaciones económicas, verificación automatizada de **60 suites** y servidor cooperativo D2 endurecido con SQLite WAL, CORS y PBKDF2-SHA256).
 
-## Galería oficial (v3.4.0 · Compañero Pampa, Plaza Criolla y Sabores Regionales)
+## Galería oficial (v5.1.0 · Pipeline 2.5D HD & PBR + Lanzamiento Comercial)
 
-| Pampa, Sauce Llorón y Canteros (Zoom 2×) | Plaza Criolla al atardecer (faroles, fuente y pérgola) |
+| Mediodía 2.5D PBR + Instancing GPU + Reflejos en Acequia | Atardecer con Volumetric Light, Emissive Bloom y Color Grading |
 |---|---|
-| ![Pampa y Sauce](docs/media/11-pampa-sauce-v34.png) | ![Plaza Criolla](docs/media/10-plaza-criolla-atardecer-v33.png) |
+| ![Mediodía 2.5D PBR](docs/media/23-pipeline-25d-pbr-v50.png) | ![Atardecer Volumetric Bloom](docs/media/24-atardecer-volumetric-bloom-v50.png) |
 
-| Bodega Regional + Visita interactiva con decisiones | Diálogos ilustrados y Dulcería del Valle |
+| Noche con PointLight2D, Bloom en faroles y reflejos en agua | Menú Showcase + Ajustes (3 canales de audio y remapeo de teclas) |
 |---|---|
-| ![Bodega y Visitas](docs/media/09-bodega-visitas-v32.png) | ![Diálogo y Dulcería](docs/media/07-dialogo-dulceria-v31.png) |
+| ![Noche Bloom Faroles](docs/media/25-noche-bloom-faroles-v50.png) | ![Menú y Ajustes](docs/media/26-menu-ajustes-remapeo-v50.png) |
 
-| Mapa fiel de Argentina | Misiones de Estación del Valle |
+| Diálogos expresivos ilustrados y Acequia estacional viva | Fauna Patagónica HD articulada (5 especies) y Arcoíris |
 |---|---|
-| ![Mapa](docs/media/07-mapa-argentina.png) | ![Misiones](docs/media/08-misiones-estacion-v31.png) |
+| ![Diálogos expresivos](docs/media/22-dialogo-expresivo-acequia-v48.png) | ![Fauna HD y Arcoíris](docs/media/21-fauna-hd-arcoiris-v47.png) |
 
-## Características principales (v3.6.0 · Paisaje Sonoro Ambiental Estéreo Argentino + Contenido Completo)
+## Características principales (v5.1.0 · Bloques A, B y C Comerciales)
 
-- **Música Ambiental Estéreo Argentina y Mezcla Adaptativa (`v3.6.0`)**:
-  - **5 suites ambientales argentinas de `36.0 s` (`32 kHz` estéreo)** inspiradas en el folclore acústico minimalista (ronroco de cuerdas dobles estilo Santaolalla, felt piano cálido, cello drone en *Sides*, bandoneón lejano, quena con espacio negativo, efecto Haas, Mid/Side y reverb sedosa de `2–2.6 s`), con **crossfade suave (`1.45 s`)** entre Menú y Estaciones.
-  - **3 paisajes sonoros estéreo con micro-geografía** (`amb_valle_dia` con acequia a la derecha, brisa de álamos a la izquierda y **chingolo/hornero**; `amb_valle_noche` con **grillos patagónicos**; `amb_lluvia` con gotas sobre chapa y agua), **filtro `AudioEffectLowPassFilter` adaptativo** por hora/clima, **ducking automático (`-4.5 dB`)** en diálogos y **13 SFX multicapa** en pool de 6 canales.
-
-- **Compañero Pampa, Plaza Criolla, Libro Contable, Feria, Bodega y Decisiones (`v3.1.0` – `v3.4.0`)**:
-  - **Perro Ovejero Criollo «Pampa»**: compañero animado en el patio de La Vuelta con pañuelo celeste, clicable para acariciar (`♥ ¡Guau!`, rebote elástico y relato propio) + **Libro Contable acumulado** en `Diario [F1]` (ingresos totales `\$R`, ventas/entregas, cosechas y caricias).
-  - **Decoración libre de la chacra (`1×1`, 6 adornos, hasta 24 piezas, reembolso 100% al retirar)**: **Farol criollo** (luz cálida al atardecer/noche), **Banco de plaza**, **Pérgola con parra**, **Fuente de piedra**, **Sauce llorón con mate** y **Cantero floral**, sumando **Belleza ★N**.
-  - **Feria Artesanal de Temporada (`Taller → Plaza y Feria`)**: 3 puestos premium (`+31%..+35%`): *Mesa de Pan Casero* (`+\$R 32`), *Canasta de la Dulcería* (`+\$R 50`) y *Caja Regional Federal* (`+\$R 84`).
-  - **Diálogos ilustrados con opciones interactivas** (`PanelDialogo` + `SistemaRelatos`): 14 relatos únicos por hitos y estaciones, charlas contextuales a demanda con Luz, Malena, Ramiro y Nadia, y **5 Visitas del Vecindario con decisiones y regalos sin castigos** (`Visita ★` en HUD).
-  - **Bodega y Secadero Regional** (`2×2`, `\$R 140`, **Vino Malbec** `\$R 34` con `+1` bono Cuyo y **Yerba Mate** `\$R 28` con `+1` bono Litoral) y **Dulcería Artesanal** (`2×2`, `\$R 110`, **Dulce de Anco** `\$R 22` y **Galletas del Valle** `\$R 16`).
-  - **12 Misiones de Estación** (3 por estación, sin vencimiento punitivo), colección en el Diario (`F1`) y **Guardado v15**.
-
-- **Chacra en tiempo real con progreso offline exacto** (`EA-001` a `EA-021`):
-  - Grilla isométrica `12×12`, cámara con zoom entero (`1×/2×/3×`), **giro de vista en 90° (`Q`/`G` y `↶`/`↷`)**, seguimiento con doble clic, reubicación gratuita de edificios libres (**Mover**) y protagonista personalizable (nombre, camisa y sombrero) con navegación BFS.
-  - Dos/tres parcelas bajo un reloj único en segundos enteros, riego compartido con prioridad, galpón con reservas y venta parcial, 4 cultivos con rotación (`+1`) y trigo de recuperación gratis.
-  - Molino compartido (harina y aceite), horno de barro (pan), gallinero `2×2` con postura, delegación en Luz Ferreyra, colas de espera, cría, maquinaria con CV y mantenimiento, energía/investigación y automatización con reservas mínimas.
-  - **Franja lateral de escritorio** (`720×120`) con botón **Fijar** (`always_on_top`), **Planificador «¿Cuándo volvés?»** (`P`), **Pedidos rotativos cada 6 h** (`+15%..+30%`) y botón **Repetir** última siembra.
-- **El Equipo de la Chacra y Agricultura Avanzada (GDD §14–15 y §18)**:
-  - Energía (`4/4`) y descanso real (`30 min` o `20 min` con 1 Pan del horno), tablón con **Malena** (horticultora), **Ramiro** (molinero hornero) y **Nadia** (transportista), felicidad y foto del club.
-  - Suelos (`franco`, `arenoso`, `arcilloso`), **Compostera**, **Colmenar** (`+1 girasol`), **Vivero** (semilla seleccionada), ahorro por lluvia, salud vegetal, **Cartel personalizable** y **Libreta de Fauna Silvestre** (`tero`, `hornero`, `choique` sin captura).
-- **6 Regiones Productivas de Argentina y 4 Estaciones Australes**:
-  - Valle de los Sauces, Pampa húmeda (Tambo Holando en Colonia La Espiga), Patagonia (Puesto La Jarilla), Cuyo (Vista del Parral), Litoral (Puerto Lapacho) y Noroeste (Quebrada del Molle).
-  - Ciclo visual y sonoro de las 4 estaciones (`Primavera`, `Verano`, `Otoño`, `Invierno`) con **124 sprites pixel art artesanales con sel-out, hue-shifting y animaciones fluidas** (prado sereno de bajo ruido, camino continuo de tierra con lajas, alameda variada de álamos, monte frutal estacional, acequia y compuerta animadas, casa con parra/mate/bici, **Dulcería Artesanal**, **Bodega Regional**, **perro ovejero Pampa** y **6 adornos de Plaza Criolla**, leña, fardos, bebedero, protagonista y equipo animados con herramientas, fauna patagónica animada, **5 retratos pixel art** en HUD/Taller/Diálogos, **Mapa fiel de Argentina**, **Menú Showcase sobre la chacra viva**, scrim modal, squash & stretch, partículas de juice, transiciones `Tween` y **shaders 2D Web-safe**) y **21 pistas WAV estéreo 32 kHz** (5 suites ambientales de 36 s + 3 paisajes sonoros día/noche/lluvia + 13 SFX multicapa).
-- **Eventos del Valle, Clima Dinámico y Cuaderno de Logros**:
-  - **Fiesta de la Acequia** (`7 días`, 3 hitos únicos y medalla del valle), **Copa Nacional de Productores** (`24 h` con récord), selector de clima (`Despejado`, `Brisa`, `Lluvia mansa`, `Helada suave`) y **10 Logros del Valle**.
-  - **Guía Interactiva 1/5..5/5**, persistencia independiente de ajustes (`100%/125%/150%`, `movimiento_reducido`, volumen), **restauración segura de respaldo `.bak`** y registrador local offline del Hito 6.
-- **Economía Conectada D2 (100% aislada del saldo local · `EA-022` a `EA-026`)**:
-  - Bolsa con comisión `divmod/20` y **gráfico interactivo de precios (`24h/7d/28d`)**, fletes offline, **Embarque internacional de peras en Puerto Sauzal**, cooperativas por mayores restos, **Remate de hacienda de Puesto La Jarilla** (extensión anti-sniping `+2 min`), **Sede de Cooperativa con doble aprobación**, **Préstamo de maquinaria cooperativa**, **Contratistas rurales (Fletes El Hornero)**, visitas de solo lectura y feria aislada.
-  - Servidor Python puro [server/servidor_d2.py](server/servidor_d2.py) con **SQLite**, **CORS Web-ready**, registro/login **PBKDF2-SHA256**, `GET /salud` + botón **`Probar conexión`** en el juego, soporte **TLS/HTTPS**, [render.yaml](render.yaml) (deploy en 1 clic), [server/fly.toml](server/fly.toml) y [server/Dockerfile](server/Dockerfile).
+- **Pipeline Gráfico 2.5D HD & PBR Web-safe (`v5.0.0`)**:
+  - **50 sprites HD ilustrados** + **38 mapas PBR 2D** (`19` pares `*_n.png` normal tangente + `*_s.png` especular en `CanvasTexture`), iluminados por `SolValle` (`DirectionalLight2D`) y `LuzFarolValle` (`PointLight2D` al atardecer y noche).
+  - **Procedural Instancing GPU (`MultiMeshInstance2D`)**: `420` ramilletes de prado patagónico animados por `INSTANCE_CUSTOM` en 1 solo draw call.
+  - **Reflejos planares** invertidos y ondulantes en la acequia + **Y-Sort 2.5D real** (`CapaPrimerPlano`, `z_index = 6 > 5`) para oclusión natural detrás de edificios, álamos, cartel y adornos.
+  - **Post-Process fílmico en `CapaPostProceso` (`layer = 5`, debajo del HUD `layer = 10`)**: Emissive Bloom selectivo, Volumetric Light (god-rays radiales) y Color Grading (Lift-Gamma-Gain, temperatura, saturación, contraste y viñeta), 100% respetuoso de `movimiento_reducido`.
+  - **14 rigs esqueletales 2D articulados a 60 FPS (`94` capas PNG)** con Blend Tree suave y parpadeo real (`head_blink`): protagonista en 4 direcciones con retrato HUD 100% coherente, Luz, Malena, Ramiro, Nadia, Pampa y 5 especies de fauna patagónica (Tero, Hornero, Carpintero, Zorro gris y Choique).
+- **Paisaje Sonoro Ambiental Estéreo Argentino (`3 canales independientes`)**:
+  - **5 suites ambientales argentinas de `36.0 s` (`OGG Vorbis` estéreo)** inspiradas en el folclore acústico minimalista (ronroco de cuerdas dobles, felt piano, cello drone, bandoneón y quena) con crossfade suave (`1.45 s`).
+  - **3 paisajes sonoros estéreo** (`amb_valle_dia`, `amb_valle_noche` con grillos patagónicos y `amb_lluvia`), `AudioEffectLowPassFilter` adaptativo por hora/clima, ducking automático (`-4.5 dB`) en diálogos, **13 SFX multicapa WAV** y **3 canales independientes** (Música / Ambiente / Efectos) en Ajustes.
+- **Accesibilidad, Controles y Estándar Comercial (`v4.0.0` – `v5.0.0`)**:
+  - **UI sin solapamientos ni desbordes en `100%`, `125%` y `150%`** con `ScrollContainer` en todos los modales y foco automático (`grab_focus()`).
+  - **Teclado/Mouse + Gamepad (Steam Deck)** sobre `InputMap` (`23` acciones `ea_*`, incluyendo `1/2/3`, `N` silencio, `K` Modo Postal PNG, `R` rotar obra, `Q/G` girar cámara 90°), **UI de remapeo interactivo de teclas con resolución anti-colisión** y botón `Restaurar controles` en Ajustes.
+  - **Español (AR) 100%** + selector **English (`Beta · Menu/HUD`)** en vivo con persistencia independiente en `user://ajustes_usuario.cfg`.
+- **Chacra Viva, Relatos, 6 Regiones y Progreso Offline Exacto**:
+  - Reloj único en segundos enteros con progreso offline real sin castigos ni putrefacción, Planificador «¿Cuándo volvés?» (`P`), Franja lateral de escritorio `720×120` con `Fijar`, **Modo Postal PNG** (`K`) y ciclo de estaciones manual o automático (**Guardado v16** con respaldo `.bak`).
+  - 4 cultivos con rotación (`+1`), molino compartido, horno de barro, gallinero + cría, **Dulcería Artesanal** (`Dulce de Anco`, `Galletas`), **Bodega Regional** (`Vino Malbec +1 Cuyo`, `Yerba Mate +1 Litoral`), maquinaria con CV, agroecología (compostera, colmenar, vivero), **Plaza Criolla** (6 adornos `1×1` con reembolso 100%), **Feria Artesanal** (`+31%..+35%`), **Pampa**, **Libro Contable**, **10 Logros**, **14 relatos**, **5 visitas con decisiones** y **12 misiones de estación** alimentados desde `data/comercial_v4.json`.
+- **Economía Conectada D2 Endurecida (100% aislada del saldo local)**:
+  - Bolsa con comisión `divmod/20` y gráfico `24h/7d/28d`, Puerto Sauzal, Cooperativas, Remates con *escrow* real y anti-sniping `+2 min`, Contratistas rurales y botón GDPR `Eliminar cuenta D2`.
+  - [server/servidor_d2.py](server/servidor_d2.py) en Python estándar con SQLite `WAL`, PBKDF2-SHA256, rate limit `HTTP 429` con purga automática, `ENABLE_DEMO_TOKENS=0` + `TRUST_PROXY=1` en [render.yaml](render.yaml), CORS multi-origen y soporte TLS/Docker.
 
 ## Jugar ahora, descargas y kit de lanzamiento
 
@@ -56,7 +46,7 @@
 - **Servidor D2 público oficial (Bolsa / Remates / Cooperativa)**: https://entre-acequias-d2.onrender.com/salud *(preconfigurado por defecto en el juego)*
 - **Descargas de escritorio (Windows / Linux / macOS)**: https://github.com/IvanHoyos2801/entre-acequias/releases/latest
 - **Landing Showcase local/estática**: [docs/index.html](docs/index.html)
-- **Publicar en itch.io**: [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md) + `python3 tools/empaquetar_itchio.py --version 3.6.0`
+- **Publicar en itch.io**: [docs/LANZAMIENTO_ITCHIO.md](docs/LANZAMIENTO_ITCHIO.md) + `python3 tools/empaquetar_itchio.py --version 5.1.0`
 - **Kit para 5 testers (Hito 6)**: [docs/KIT_TESTERS_HITO6.md](docs/KIT_TESTERS_HITO6.md)
 - **Desplegar Servidor D2 en Render / Fly.io**: [server/README_DEPLOY.md](server/README_DEPLOY.md)
 
@@ -66,7 +56,7 @@
 python3 tests/verify.py
 ```
 
-Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite + HTTP + CORS + Auth PBKDF2 + Remates + Contratistas`) y las **46 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
+Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 4 simuladores económicos CSV, el servidor D2 (`SQLite WAL + HTTP + CORS + Auth PBKDF2 + Escrow/Permisos + Rate Limit`) y las **60 suites de pruebas en Godot 4.7.2** dentro de un perfil temporal sin modificar el proyecto.
 
 ## Servidor D2 y Empaquetado Release
 
@@ -75,7 +65,10 @@ Valida los 12 catálogos JSON (`66` registros), todos los enlaces Markdown, los 
 python3 server/servidor_d2.py --host 127.0.0.1 --port 8765 --db server/servidor_d2.sqlite
 
 # Empaquetar release Windows reproducible + checksum SHA-256
-python3 tools/empaquetar_release.py --version 2.2.0
+python3 tools/empaquetar_release.py --version 5.1.0
+
+# Empaquetar build Web HTML5 para itch.io + checksum SHA-256
+python3 tools/empaquetar_itchio.py --version 5.1.0
 ```
 
 ## Documentación clave

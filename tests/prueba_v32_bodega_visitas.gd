@@ -55,6 +55,7 @@ func probar() -> void:
 	assert(escena.mundo.edificio_en_celda(Vector2i(10, 4)) == "bodega")
 
 	# 4. Elaborar Vino Malbec base (sin Cuyo -> 2 botellas en 1080 s, $R 34 c/u)
+	t0 = maxi(t0, int(m.d["ultimo"]))
 	var r_m1: Dictionary = m.iniciar_bodega("vino_malbec", t0)
 	assert(bool(r_m1["ok"]) and int(r_m1["salida"]) == 2 and not bool(r_m1["bono_regional"]))
 	assert(not escena.iniciar_modo_movimiento("bodega"), "No puede moverse Bodega activa")
