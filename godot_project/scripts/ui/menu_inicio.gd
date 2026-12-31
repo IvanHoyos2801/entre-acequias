@@ -176,7 +176,7 @@ func _ready() -> void:
 	lbl_aviso.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lbl_aviso.add_theme_font_size_override("font_size", 13)
 	lbl_aviso.add_theme_color_override("font_color", COLOR_RESALTADO)
-	lbl_aviso.text = IdiomaValle.t("APP_SUBTITULO", "La Vuelta · Río Negro · Edición 4.0 Estándar Comercial")
+	lbl_aviso.text = IdiomaValle.t("APP_SUBTITULO", "La Vuelta · Río Negro · Edición 4.9 Blindaje Comercial")
 	vbox.add_child(lbl_aviso)
 
 	# Subpanel de Ajustes accesible antes de entrar a la chacra
@@ -295,7 +295,7 @@ func aplicar_idioma() -> void:
 	if lbl_gamepad:
 		lbl_gamepad.text = IdiomaValle.t("MENU_GAMEPAD_HINT", "Teclado/Mouse y Gamepad (Steam Deck) activos · Stick izq: cámara · LB/RB: girar")
 	if lbl_aviso and not _confirmando_nueva and not _confirmando_restaurar:
-		lbl_aviso.text = IdiomaValle.t("APP_SUBTITULO", "La Vuelta · Río Negro · Edición 4.0 Estándar Comercial")
+		lbl_aviso.text = IdiomaValle.t("APP_SUBTITULO", "La Vuelta · Río Negro · Edición 4.9 Blindaje Comercial")
 
 
 func _alternar_idioma() -> void:

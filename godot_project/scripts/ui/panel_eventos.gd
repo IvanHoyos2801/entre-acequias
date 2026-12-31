@@ -37,10 +37,11 @@ var _lbl_feedback: Label
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	clip_contents = true
 	add_theme_stylebox_override("panel", _estilo(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.97), COLOR_RESALTADO, 10))
 
 	var raiz := VBoxContainer.new()
-	raiz.add_theme_constant_override("separation", 8)
+	raiz.add_theme_constant_override("separation", 6)
 	add_child(raiz)
 
 	var cab := HBoxContainer.new()
@@ -50,23 +51,27 @@ func _ready() -> void:
 	var tit := Label.new()
 	tit.text = "EVENTOS DEL VALLE  ·  FIESTA DE LA ACEQUIA Y COPA NACIONAL"
 	tit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tit.clip_text = true
 	tit.add_theme_font_size_override("font_size", 14)
 	tit.add_theme_color_override("font_color", COLOR_RESALTADO)
 	cab.add_child(tit)
 
-	_btn_clima = _boton("Clima: Despejado", 148.0)
+	_btn_clima = _boton("Clima: Despejado", 132.0)
 	_btn_clima.size_flags_horizontal = 0
+	_btn_clima.clip_text = true
 	_btn_clima.pressed.connect(_ciclar_clima)
 	cab.add_child(_btn_clima)
 
-	_btn_luz = _boton("Luz: Mediodía", 118.0)
+	_btn_luz = _boton("Luz: Mediodía", 108.0)
 	_btn_luz.size_flags_horizontal = 0
+	_btn_luz.clip_text = true
 	_btn_luz.pressed.connect(func() -> void: luz_ciclar_solicitada.emit())
 	cab.add_child(_btn_luz)
 
-	_btn_ciclo_est = _boton("Estaciones: Manual", 164.0)
+	_btn_ciclo_est = _boton("Estaciones: Manual", 146.0)
 	_btn_ciclo_est.name = "BtnCicloEstacional"
 	_btn_ciclo_est.size_flags_horizontal = 0
+	_btn_ciclo_est.clip_text = true
 	_btn_ciclo_est.tooltip_text = "Alterna cambio de estación manual o automático (cada 3 cosechas o cada 7 días)"
 	_btn_ciclo_est.pressed.connect(func() -> void:
 		if modelo == null:
@@ -78,91 +83,112 @@ func _ready() -> void:
 	)
 	cab.add_child(_btn_ciclo_est)
 
-	var btn_cerrar := _boton("Cerrar", 80.0)
+	var btn_cerrar := _boton("Cerrar", 74.0)
 	btn_cerrar.size_flags_horizontal = 0
 	btn_cerrar.pressed.connect(func() -> void: cerrar_solicitado.emit())
 	cab.add_child(btn_cerrar)
 
+	var scroll_ev := ScrollContainer.new()
+	scroll_ev.name = "ScrollEventos"
+	scroll_ev.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_ev.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_ev.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	raiz.add_child(scroll_ev)
+
+	var cuerpo := VBoxContainer.new()
+	cuerpo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cuerpo.add_theme_constant_override("separation", 6)
+	scroll_ev.add_child(cuerpo)
+
 	# Bloque 1: Fiesta de la Acequia (604800 s / 7 días)
 	_lbl_acequia = _etiqueta()
-	raiz.add_child(_lbl_acequia)
+	cuerpo.add_child(_lbl_acequia)
 
 	var fila_a := HBoxContainer.new()
 	fila_a.add_theme_constant_override("separation", 6)
-	raiz.add_child(fila_a)
+	cuerpo.add_child(fila_a)
 
-	_btn_iniciar_acequia = _boton("Iniciar Fiesta (7 días)", 175.0)
+	_btn_iniciar_acequia = _boton("Iniciar Fiesta (7 días)", 140.0)
+	_btn_iniciar_acequia.clip_text = true
 	_btn_iniciar_acequia.pressed.connect(func() -> void:
 		_ejecutar(modelo.iniciar_fiesta_acequia(_ahora()), "Fiesta de la Acequia abierta por 7 días.", "La Fiesta de la Acequia ya está en curso.")
 	)
 	fila_a.add_child(_btn_iniciar_acequia)
 
-	_btn_h_harina = _boton("2 harinas (+25 pts · +$R 18)", 190.0)
+	_btn_h_harina = _boton("2 harinas (+25 pts · +$R 18)", 140.0)
+	_btn_h_harina.clip_text = true
 	_btn_h_harina.pressed.connect(func() -> void:
 		_ejecutar(modelo.entregar_hito_acequia("hito_harina", _ahora()), "Hito Empanadas cumplido (+25 pts · +$R 18).", "Requiere Fiesta activa, hito pendiente y 2 harinas libres.")
 	)
 	fila_a.add_child(_btn_h_harina)
 
-	_btn_h_huevo = _boton("3 huevos (+30 pts · +$R 15)", 190.0)
+	_btn_h_huevo = _boton("3 huevos (+30 pts · +$R 15)", 140.0)
+	_btn_h_huevo.clip_text = true
 	_btn_h_huevo.pressed.connect(func() -> void:
 		_ejecutar(modelo.entregar_hito_acequia("hito_huevo", _ahora()), "Hito Torta cumplido (+30 pts · +$R 15).", "Requiere Fiesta activa, hito pendiente y 3 huevos libres.")
 	)
 	fila_a.add_child(_btn_h_huevo)
 
-	_btn_h_pan = _boton("3 panes (+45 pts · +$R 30)", 190.0)
+	_btn_h_pan = _boton("3 panes (+45 pts · +$R 30)", 140.0)
+	_btn_h_pan.clip_text = true
 	_btn_h_pan.pressed.connect(func() -> void:
 		_ejecutar(modelo.entregar_hito_acequia("hito_pan", _ahora()), "Hito Mesa larga cumplido (+45 pts · +$R 30).", "Requiere Fiesta activa, hito pendiente y 3 panes libres.")
 	)
 	fila_a.add_child(_btn_h_pan)
 
-	raiz.add_child(HSeparator.new())
+	cuerpo.add_child(HSeparator.new())
 
 	# Bloque 2: Copa Nacional de Productores (86400 s / 24 h)
 	_lbl_copa = _etiqueta()
-	raiz.add_child(_lbl_copa)
+	cuerpo.add_child(_lbl_copa)
 
 	var fila_c := HBoxContainer.new()
 	fila_c.add_theme_constant_override("separation", 6)
-	raiz.add_child(fila_c)
+	cuerpo.add_child(fila_c)
 
-	_btn_iniciar_copa = _boton("Iniciar Copa (24 h)", 175.0)
+	_btn_iniciar_copa = _boton("Iniciar Copa (24 h)", 140.0)
+	_btn_iniciar_copa.clip_text = true
 	_btn_iniciar_copa.pressed.connect(func() -> void:
 		_ejecutar(modelo.iniciar_copa_nacional(_ahora()), "Copa Nacional de Productores iniciada (ronda de 24 h).", "Ya hay una ronda de Copa en curso.")
 	)
 	fila_c.add_child(_btn_iniciar_copa)
 
-	_btn_c_harina = _boton("Aportar 1 harina (+10 pts)", 190.0)
+	_btn_c_harina = _boton("Aportar 1 harina (+10 pts)", 140.0)
+	_btn_c_harina.clip_text = true
 	_btn_c_harina.pressed.connect(func() -> void:
 		_ejecutar(modelo.aportar_copa_nacional("harina", _ahora()), "Aporte registrado en la Copa (+10 pts).", "Requiere Copa activa y 1 harina libre.")
 	)
 	fila_c.add_child(_btn_c_harina)
 
-	_btn_c_huevo = _boton("Aportar 1 huevo (+5 pts)", 190.0)
+	_btn_c_huevo = _boton("Aportar 1 huevo (+5 pts)", 140.0)
+	_btn_c_huevo.clip_text = true
 	_btn_c_huevo.pressed.connect(func() -> void:
 		_ejecutar(modelo.aportar_copa_nacional("huevo", _ahora()), "Aporte registrado en la Copa (+5 pts).", "Requiere Copa activa y 1 huevo libre.")
 	)
 	fila_c.add_child(_btn_c_huevo)
 
-	_btn_c_leche = _boton("Aportar 1 leche (+15 pts)", 190.0)
+	_btn_c_leche = _boton("Aportar 1 leche (+15 pts)", 140.0)
+	_btn_c_leche.clip_text = true
 	_btn_c_leche.pressed.connect(func() -> void:
 		_ejecutar(modelo.aportar_copa_nacional("leche", _ahora()), "Aporte registrado en la Copa (+15 pts).", "Requiere Copa activa y 1 leche libre.")
 	)
 	fila_c.add_child(_btn_c_leche)
 
-	raiz.add_child(HSeparator.new())
+	cuerpo.add_child(HSeparator.new())
 
 	# Bloque 3 (v3.1.0): Misiones de Estación del Valle (3 metas sin vencimiento punitivo)
 	_lbl_misiones_tit = Label.new()
 	_lbl_misiones_tit.text = "MISIONES DE LA ESTACIÓN  ·  Sin vencimiento ni castigos"
 	_lbl_misiones_tit.add_theme_font_size_override("font_size", 13)
 	_lbl_misiones_tit.add_theme_color_override("font_color", COLOR_RESALTADO)
-	raiz.add_child(_lbl_misiones_tit)
+	cuerpo.add_child(_lbl_misiones_tit)
 
 	var fila_m := HBoxContainer.new()
 	fila_m.add_theme_constant_override("separation", 6)
-	raiz.add_child(fila_m)
+	cuerpo.add_child(fila_m)
 	for mi in range(3):
-		var bm := _boton("Misión %d" % (mi + 1), 210.0)
+		var bm := _boton("Misión %d" % (mi + 1), 160.0)
+		bm.clip_text = true
 		bm.name = "BtnMisionEst_%d" % mi
 		var idx_loc := mi
 		bm.pressed.connect(func() -> void: _pulsar_mision(idx_loc))
@@ -171,9 +197,10 @@ func _ready() -> void:
 
 	_lbl_feedback = Label.new()
 	_lbl_feedback.text = "Eventos oficiales del calendario (events.json). La Copa suma puntaje y récord sin alterar tu saldo."
+	_lbl_feedback.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_feedback.add_theme_font_size_override("font_size", 13)
 	_lbl_feedback.add_theme_color_override("font_color", Color("d7e8c5"))
-	raiz.add_child(_lbl_feedback)
+	cuerpo.add_child(_lbl_feedback)
 
 
 func _ciclar_clima() -> void:

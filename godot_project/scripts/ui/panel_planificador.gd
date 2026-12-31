@@ -25,10 +25,11 @@ var _ultima_recomendada: Dictionary = {}
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	clip_contents = true
 	add_theme_stylebox_override("panel", _estilo(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.97), COLOR_RESALTADO, 10))
 
 	var raiz := VBoxContainer.new()
-	raiz.add_theme_constant_override("separation", 8)
+	raiz.add_theme_constant_override("separation", 6)
 	add_child(raiz)
 
 	var cab := HBoxContainer.new()
@@ -37,6 +38,7 @@ func _ready() -> void:
 	var tit := Label.new()
 	tit.text = "¿CUÁNDO VOLVÉS?  ·  PLANIFICADOR DE LA PRÓXIMA VISITA"
 	tit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tit.clip_text = true
 	tit.add_theme_font_size_override("font_size", 14)
 	tit.add_theme_color_override("font_color", COLOR_RESALTADO)
 	cab.add_child(tit)
@@ -46,16 +48,28 @@ func _ready() -> void:
 	btn_cerrar.pressed.connect(func() -> void: cerrar_solicitado.emit())
 	cab.add_child(btn_cerrar)
 
+	var scroll_p := ScrollContainer.new()
+	scroll_p.name = "ScrollPlanificador"
+	scroll_p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_p.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_p.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	raiz.add_child(scroll_p)
+
+	var cuerpo := VBoxContainer.new()
+	cuerpo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cuerpo.add_theme_constant_override("separation", 6)
+	scroll_p.add_child(cuerpo)
+
 	var nota := Label.new()
 	nota.text = "Elegí tu próximo horario de regreso. La chacra compara margen directo y agua sobrante sin activar alarmas."
 	nota.add_theme_font_size_override("font_size", 12)
 	nota.add_theme_color_override("font_color", Color("d4ccb8"))
 	nota.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	raiz.add_child(nota)
+	cuerpo.add_child(nota)
 
 	var fila_h := HBoxContainer.new()
 	fila_h.add_theme_constant_override("separation", 8)
-	raiz.add_child(fila_h)
+	cuerpo.add_child(fila_h)
 
 	for h in SistemaPlanificador.HORIZONTES:
 		var hid: String = str(h["id"])
@@ -69,25 +83,25 @@ func _ready() -> void:
 		fila_h.add_child(b)
 		_botones_horizonte[hid] = b
 
-	raiz.add_child(HSeparator.new())
+	cuerpo.add_child(HSeparator.new())
 
 	_lbl_resumen = Label.new()
 	_lbl_resumen.add_theme_font_size_override("font_size", 14)
 	_lbl_resumen.add_theme_color_override("font_color", Color("7dffb8"))
 	_lbl_resumen.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	raiz.add_child(_lbl_resumen)
+	cuerpo.add_child(_lbl_resumen)
 
 	_lbl_aviso_pedido = Label.new()
 	_lbl_aviso_pedido.add_theme_font_size_override("font_size", 12)
 	_lbl_aviso_pedido.add_theme_color_override("font_color", COLOR_RESALTADO)
 	_lbl_aviso_pedido.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	raiz.add_child(_lbl_aviso_pedido)
+	cuerpo.add_child(_lbl_aviso_pedido)
 
 	_lbl_tabla = Label.new()
 	_lbl_tabla.add_theme_font_size_override("font_size", 12)
 	_lbl_tabla.add_theme_color_override("font_color", COLOR_CREMA)
 	_lbl_tabla.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	raiz.add_child(_lbl_tabla)
+	cuerpo.add_child(_lbl_tabla)
 
 	var pie := HBoxContainer.new()
 	pie.add_theme_constant_override("separation", 8)

@@ -510,6 +510,10 @@ func es_celda_transitable(celda: Vector2i) -> bool:
 		return false
 	if celda == CARTEL_CELDA:
 		return false
+	if celda == Vector2i(4, 2) or celda == Vector2i(5, 3):
+		return false
+	if int(estado_vista.get("maquinaria_cantidad", 0)) > 0 and celda == Vector2i(5, 2):
+		return false
 	if bool(estado_vista.get("agro_compostera", false)) and celda == Vector2i(1, 4):
 		return false
 	if bool(estado_vista.get("agro_colmenar", false)) and celda == Vector2i(6, 7):
@@ -605,7 +609,7 @@ func procesar_clic_pantalla(pos_pantalla: Vector2) -> Vector2i:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if modo_construccion and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R:
+	if modo_construccion and (event.is_action_pressed("ea_rotar_obra") or (event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_R)):
 		construccion_rotar_solicitada.emit()
 		return
 	if event is InputEventMouseMotion:

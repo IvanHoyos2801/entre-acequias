@@ -7,8 +7,8 @@
       "en": "ENTRE ACEQUIAS"
     },
     "APP_SUBTITULO": {
-      "es": "La Vuelta · Río Negro · Edición 4.0 Estándar Comercial",
-      "en": "La Vuelta · Río Negro, Argentina · v4.0 Commercial Edition"
+      "es": "La Vuelta · Río Negro · Edición 4.9 Blindaje Comercial",
+      "en": "La Vuelta · Río Negro, Argentina · v4.9 Hardened Edition"
     },
     "MENU_CONTINUAR": {
       "es": "Continuar",
@@ -187,7 +187,7 @@
       "en": "Guide 1/5 · Sow your first wheat in Plot 1 (fast 30s tutorial harvest)."
     },
     "GUIA_PASO_2": {
-      "es": "Guía 2/5 · Muele 4 trigos en el Molino compartido para obtener 2 harinas.",
+      "es": "Guía 2/5 · Molé 4 trigos en el Molino compartido para obtener 2 harinas.",
       "en": "Guide 2/5 · Mill 4 wheat at the shared Mill to produce 2 flour."
     },
     "GUIA_PASO_3": {

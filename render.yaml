@@ -27,3 +27,7 @@ services:
         value: "15"
       - key: TOKEN_TTL_SEC
         value: "604800"
+      - key: ENABLE_DEMO_TOKENS
+        value: "0"
+      - key: TRUST_PROXY
+        value: "1"

@@ -1,6 +1,6 @@
 # Estado de entrega
 
-Paquete 1.1 · Diseño 1.0 · Código **Versión 4.8.0 (Edición Expresiones en Diálogos, Acequia Estacional Viva y Transiciones Cinematográficas · 4 Estados Emocionales con Retrato Animado y Badge en `PanelDialogo`, Acequia Estacional con Pétalos/Destellos/Hojas/Hielo, Placa Poética de Estación y Cortinilla de Transición Suave · 57 suites Godot)**.
+Paquete 1.1 · Diseño 1.0 · Código **Versión 4.9.0 (Bloque A · Blindaje P0 de Estabilidad, Seguridad D2, UI 100%-150%, Colisiones de Patio/Equipo, Controles Remapeables, Audio Crossfade y Limpieza de Repo · 58 suites Godot)**.
 
 ## Alcance completado en v1.5.0
 

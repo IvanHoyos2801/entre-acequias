@@ -353,6 +353,16 @@ func aplicar_volumen(porcentaje: int) -> void:
 			if ps:
 				ps.volume_db = -80.0
 	else:
+		# v4.9.0 (AUD-01): cancelar crossfades en curso para que no pisen el nuevo volumen/unmute
+		for tw_act in [_tween_fade, _tween_amb, _tween_duck]:
+			if tw_act and tw_act.is_valid():
+				tw_act.kill()
+		if _reproductor_musica_b:
+			_reproductor_musica_b.stop()
+			_reproductor_musica_b.volume_db = -80.0
+		if _reproductor_ambiente_b:
+			_reproductor_ambiente_b.stop()
+			_reproductor_ambiente_b.volume_db = -80.0
 		if _reproductor_musica:
 			_reproductor_musica.volume_db = _db_musica_objetivo()
 			if not _es_headless() and _reproductor_musica.stream != null and not _reproductor_musica.playing:

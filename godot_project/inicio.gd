@@ -246,30 +246,32 @@ func _construir_interfaz() -> void:
 	panel_obra.anchor_bottom = 0.0
 	panel_obra.offset_left = 14.0
 	panel_obra.offset_top = 64.0
-	panel_obra.offset_right = 884.0
+	panel_obra.offset_right = 846.0
 	panel_obra.offset_bottom = 106.0
+	panel_obra.clip_contents = true
 	panel_obra.mouse_filter = Control.MOUSE_FILTER_STOP
 	panel_obra.add_theme_stylebox_override("panel", _crear_estilo_panel(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.90), COLOR_RESALTADO, 8))
 	hud.add_child(panel_obra)
 
 	var hbox_obra := HBoxContainer.new()
-	hbox_obra.add_theme_constant_override("separation", 6)
+	hbox_obra.add_theme_constant_override("separation", 4)
 	panel_obra.add_child(hbox_obra)
 
-	var btn_menu := _crear_boton("Btn_menu", "Menú", 58.0, 28.0)
+	var btn_menu := _crear_boton("Btn_menu", "Menú", 52.0, 28.0)
 	btn_menu.size_flags_horizontal = 0
 	btn_menu.pressed.connect(mostrar_menu_inicio)
 	hbox_obra.add_child(btn_menu)
 	botones["menu"] = btn_menu
 
-	var btn_gallinero := _crear_boton("Btn_gallinero", "Construir gallinero ($R 70)", 192.0, 28.0)
+	var btn_gallinero := _crear_boton("Btn_gallinero", "Construir gallinero ($R 70)", 170.0, 28.0)
 	btn_gallinero.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	btn_gallinero.icon = _cargar_icono_hud("icon_hammer")
+	btn_gallinero.clip_text = true
 	btn_gallinero.pressed.connect(_pulsar_boton_gallinero)
 	hbox_obra.add_child(btn_gallinero)
 	botones["gallinero"] = btn_gallinero
 
-	var btn_plan := _crear_boton("Btn_planificador", "Plan", 68.0, 28.0)
+	var btn_plan := _crear_boton("Btn_planificador", "Plan", 62.0, 28.0)
 	btn_plan.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	btn_plan.icon = _cargar_icono_hud("icon_clock")
 	btn_plan.tooltip_text = "¿Cuándo volvés? Planificador de ausencia (P)"
@@ -277,7 +279,7 @@ func _construir_interfaz() -> void:
 	hbox_obra.add_child(btn_plan)
 	botones["planificador"] = btn_plan
 
-	var btn_taller := _crear_boton("Btn_taller", "Taller", 76.0, 28.0)
+	var btn_taller := _crear_boton("Btn_taller", "Taller", 68.0, 28.0)
 	btn_taller.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	btn_taller.icon = _cargar_icono_hud("icon_wrench")
 	btn_taller.tooltip_text = "Taller: Horno, Equipo, Agro, Pedidos 6h y Perfil (T)"
@@ -285,7 +287,7 @@ func _construir_interfaz() -> void:
 	hbox_obra.add_child(btn_taller)
 	botones["taller"] = btn_taller
 
-	var btn_mapa := _crear_boton("Btn_mapa", "Mapa", 72.0, 28.0)
+	var btn_mapa := _crear_boton("Btn_mapa", "Mapa", 64.0, 28.0)
 	btn_mapa.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	btn_mapa.icon = _cargar_icono_hud("icon_map")
 	btn_mapa.tooltip_text = "Mapa de las 6 Regiones de Argentina (M)"
@@ -293,13 +295,13 @@ func _construir_interfaz() -> void:
 	hbox_obra.add_child(btn_mapa)
 	botones["mapa"] = btn_mapa
 
-	var btn_eventos := _crear_boton("Btn_eventos", "Eventos", 68.0, 28.0)
+	var btn_eventos := _crear_boton("Btn_eventos", "Eventos", 64.0, 28.0)
 	btn_eventos.tooltip_text = "Eventos del Valle, Clima y Estación"
 	btn_eventos.pressed.connect(func() -> void: alternar_panel_eventos(not panel_eventos.visible))
 	hbox_obra.add_child(btn_eventos)
 	botones["eventos"] = btn_eventos
 
-	var btn_d2 := _crear_boton("Btn_conectado", "Bolsa", 74.0, 28.0)
+	var btn_d2 := _crear_boton("Btn_conectado", "Bolsa", 68.0, 28.0)
 	btn_d2.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	btn_d2.icon = _cargar_icono_hud("icon_market")
 	btn_d2.tooltip_text = "Bolsa D2, Remates y Cooperativa (B)"
@@ -307,7 +309,7 @@ func _construir_interfaz() -> void:
 	hbox_obra.add_child(btn_d2)
 	botones["conectado"] = btn_d2
 
-	var btn_cartel := _crear_boton("Btn_cartel", "Cartel", 58.0, 28.0)
+	var btn_cartel := _crear_boton("Btn_cartel", "Cartel", 54.0, 28.0)
 	btn_cartel.tooltip_text = "Pintar y renombrar el cartel de entrada de la chacra"
 	btn_cartel.pressed.connect(func() -> void: alternar_panel_cartel(not panel_cartel.visible))
 	hbox_obra.add_child(btn_cartel)
@@ -2081,6 +2083,14 @@ func procesar_accion_control(accion: String) -> bool:
 		"ea_postal":
 			alternar_modo_postal(not en_modo_postal)
 			return true
+		"ea_mute":
+			alternar_silencio_rapido()
+			return true
+		"ea_rotar_obra":
+			if construyendo:
+				rotar_preview_construccion()
+				return true
+			return false
 		"ea_bolsa":
 			alternar_panel_conectado(not panel_conectado.visible)
 			return true
@@ -2131,9 +2141,6 @@ func _actualizar_boton_mute_hud() -> void:
 
 
 func procesar_atajo_tecla(keycode: int) -> bool:
-	if keycode == KEY_N:
-		alternar_silencio_rapido()
-		return true
 	var accion: String = ControlesValle.accion_para_tecla(keycode)
 	if not accion.is_empty():
 		return procesar_accion_control(accion)

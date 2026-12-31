@@ -23,7 +23,7 @@ func probar() -> void:
 
 	# 1. Recursos y metadatos de release v1.0.0
 	assert(FileAccess.file_exists("res://assets/icon.png"))
-	assert(FileAccess.file_exists("res://assets/entre_acequias.ico"))
+	assert(FileAccess.file_exists("res://assets/icon.ico"))
 	var prj := FileAccess.get_file_as_string("res://project.godot")
 	assert(prj.find("config/icon=\"res://assets/icon.png\"") != -1)
 	var cfg := FileAccess.get_file_as_string("res://export_presets.cfg")

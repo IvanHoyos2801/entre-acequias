@@ -23,8 +23,8 @@ func _initialize() -> void:
 		var tex: Texture2D = load(ruta)
 		assert(tex != null and tex.get_size() == Vector2(esperados[k]), "Dimensión inesperada en " + k)
 
-	# 2. Verificar existencia y carga de ambos shaders Web-safe
-	for sh_ruta in ["res://assets/shaders/luz_valle.gdshader", "res://assets/shaders/brisa_foliaje.gdshader"]:
+	# 2. Verificar existencia y carga del shader atmosférico Web-safe activo
+	for sh_ruta in ["res://assets/shaders/luz_valle.gdshader"]:
 		assert(ResourceLoader.exists(sh_ruta), "Falta shader Nivel 4: " + sh_ruta)
 		var sh: Shader = load(sh_ruta)
 		assert(sh != null, "No se pudo cargar shader: " + sh_ruta)

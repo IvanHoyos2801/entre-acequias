@@ -94,10 +94,11 @@ func _ready() -> void:
 	add_child(cliente_http)
 
 	mouse_filter = Control.MOUSE_FILTER_STOP
+	clip_contents = true
 	add_theme_stylebox_override("panel", _estilo(Color(COLOR_CARBON.r, COLOR_CARBON.g, COLOR_CARBON.b, 0.97), COLOR_RESALTADO, 10))
 
 	var raiz := VBoxContainer.new()
-	raiz.add_theme_constant_override("separation", 8)
+	raiz.add_theme_constant_override("separation", 6)
 	add_child(raiz)
 
 	var cab := HBoxContainer.new()
@@ -106,6 +107,7 @@ func _ready() -> void:
 	var titulo := Label.new()
 	titulo.text = "ECONOMÍA CONECTADA D2  ·  BOLSA, FLETES Y COOPERATIVA"
 	titulo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	titulo.clip_text = true
 	titulo.add_theme_font_size_override("font_size", 14)
 	titulo.add_theme_color_override("font_color", COLOR_RESALTADO)
 	cab.add_child(titulo)
@@ -126,9 +128,21 @@ func _ready() -> void:
 	btn_cerrar.pressed.connect(func() -> void: cerrar_solicitado.emit())
 	cab.add_child(btn_cerrar)
 
+	var scroll_cuerpo := ScrollContainer.new()
+	scroll_cuerpo.name = "ScrollCuerpoD2"
+	scroll_cuerpo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll_cuerpo.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	scroll_cuerpo.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	raiz.add_child(scroll_cuerpo)
+
+	var cuerpo := VBoxContainer.new()
+	cuerpo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	cuerpo.add_theme_constant_override("separation", 6)
+	scroll_cuerpo.add_child(cuerpo)
+
 	var fila_url := HBoxContainer.new()
 	fila_url.add_theme_constant_override("separation", 8)
-	raiz.add_child(fila_url)
+	cuerpo.add_child(fila_url)
 
 	_lbl_cabecera = _etiqueta()
 	_lbl_cabecera.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -157,7 +171,7 @@ func _ready() -> void:
 	_fila_auth = HBoxContainer.new()
 	_fila_auth.add_theme_constant_override("separation", 6)
 	_fila_auth.visible = false
-	raiz.add_child(_fila_auth)
+	cuerpo.add_child(_fila_auth)
 
 	_input_usuario = LineEdit.new()
 	_input_usuario.placeholder_text = "usuario (ej: chacra_sur)"
@@ -199,8 +213,10 @@ func _ready() -> void:
 	_fila_auth.add_child(btn_del)
 
 	var tabs := TabContainer.new()
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	raiz.add_child(tabs)
+	tabs.custom_minimum_size = Vector2(0.0, 230.0)
+	cuerpo.add_child(tabs)
 
 	_tab_bolsa(tabs)
 	_tab_fletes(tabs)
@@ -211,9 +227,10 @@ func _ready() -> void:
 
 	_lbl_log = Label.new()
 	_lbl_log.text = "Cuenta de prueba conectada: La Vuelta (nunca importa ni altera tu saldo local)."
+	_lbl_log.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_lbl_log.add_theme_font_size_override("font_size", 13)
 	_lbl_log.add_theme_color_override("font_color", Color("d7e8c5"))
-	raiz.add_child(_lbl_log)
+	cuerpo.add_child(_lbl_log)
 
 	refrescar()
 

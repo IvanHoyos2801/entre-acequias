@@ -27,12 +27,14 @@ from typing import Any
 VERSION_SERVIDOR = "1.2.0"
 PBKDF2_ITERACIONES = 100_000
 MAX_BODY_BYTES = 65_536
+MAX_COMPROBANTES = 4_000
+MAX_IPS_LIMITADOR = 4_096
 TOKEN_TTL_DEFAULT = 7 * 86_400
 TOKENS_DEMO_PERMANENTES = {"tok_vuelta", "tok_sauzal", "tok_espiga"}
 
 
 class LimitadorTasa:
-    """Rate limiter en memoria por IP (ventana deslizante de 60 s)."""
+    """Rate limiter en memoria por IP (ventana deslizante de 60 s con purga automática)."""
     def __init__(self, rpm_general: int = 120, rpm_auth: int = 20) -> None:
         self._lock = threading.Lock()
         self.rpm_general = max(10, int(rpm_general))
@@ -40,11 +42,21 @@ class LimitadorTasa:
         self._hits_gen: dict[str, list[float]] = {}
         self._hits_auth: dict[str, list[float]] = {}
 
+    def _purgar_si_crece(self, mapa: dict[str, list[float]], corte: float) -> None:
+        if len(mapa) < MAX_IPS_LIMITADOR:
+            return
+        muertas = [k for k, v in mapa.items() if not v or v[-1] <= corte]
+        for k in muertas:
+            mapa.pop(k, None)
+        while len(mapa) >= MAX_IPS_LIMITADOR:
+            mapa.pop(next(iter(mapa)))
+
     def permitir(self, ip: str, es_auth: bool = False) -> bool:
         ahora = time.monotonic()
         corte = ahora - 60.0
         with self._lock:
             mapa = self._hits_auth if es_auth else self._hits_gen
+            self._purgar_si_crece(mapa, corte)
             limite = self.rpm_auth if es_auth else self.rpm_general
             hist = [t for t in mapa.get(ip, []) if t > corte]
             if len(hist) >= limite:
@@ -60,10 +72,16 @@ def _hash_clave(clave: str, salt_hex: str) -> str:
 
 
 class EstadoServidorD2:
-    def __init__(self, db_path: str | None = None, token_ttl_sec: int = TOKEN_TTL_DEFAULT) -> None:
+    def __init__(
+        self,
+        db_path: str | None = None,
+        token_ttl_sec: int = TOKEN_TTL_DEFAULT,
+        habilitar_demo: bool = True,
+    ) -> None:
         self._lock = threading.Lock()
         self.db_path = db_path
         self.token_ttl_sec = max(60, int(token_ttl_sec))
+        self.habilitar_demo = bool(habilitar_demo)
         self.wal_activo = False
         self.seq = 0
         self.cuentas: dict[str, dict[str, Any]] = {}
@@ -78,9 +96,14 @@ class EstadoServidorD2:
         if db_path:
             self._init_db()
             if not self._cargar_db():
-                self._sembrar_cuentas_demo()
+                if self.habilitar_demo:
+                    self._sembrar_cuentas_demo()
                 self._guardar_db()
-        else:
+            elif not self.habilitar_demo:
+                for tk in list(TOKENS_DEMO_PERMANENTES):
+                    self.tokens.pop(tk, None)
+                    self.tokens_expira.pop(tk, None)
+        elif self.habilitar_demo:
             self._sembrar_cuentas_demo()
 
     def _sembrar_cuentas_demo(self) -> None:
@@ -160,8 +183,28 @@ class EstadoServidorD2:
         }
         self.tokens[token] = cid
 
+    def _purgar_estado_vencido(self, ahora_ts: int) -> None:
+        expirados = [
+            tk for tk, exp in list(self.tokens_expira.items())
+            if tk not in TOKENS_DEMO_PERMANENTES and exp > 0 and ahora_ts > exp
+        ]
+        for tk in expirados:
+            self.tokens.pop(tk, None)
+            self.tokens_expira.pop(tk, None)
+        while len(self.comprobantes) > MAX_COMPROBANTES:
+            self.comprobantes.pop(next(iter(self.comprobantes)))
+
+    def _registrar_comprobante(self, req_id: str, res: dict[str, Any]) -> None:
+        if not req_id:
+            return
+        self.comprobantes[req_id] = dict(res)
+        while len(self.comprobantes) > MAX_COMPROBANTES:
+            self.comprobantes.pop(next(iter(self.comprobantes)))
+
     def procesar(self, payload: dict[str, Any]) -> dict[str, Any]:
         with self._lock:
+            ahora_ts = int(time.time())
+            self._purgar_estado_vencido(ahora_ts)
             req_id = str(payload.get("request_id", ""))
             if req_id and req_id in self.comprobantes:
                 return dict(self.comprobantes[req_id])
@@ -194,8 +237,7 @@ class EstadoServidorD2:
                     "request_id": req_id,
                     "timestamp": ahora_ts,
                 }
-                if req_id:
-                    self.comprobantes[req_id] = dict(res_reg)
+                self._registrar_comprobante(req_id, res_reg)
                 self._guardar_db()
                 return res_reg
 
@@ -207,7 +249,12 @@ class EstadoServidorD2:
                     return {"ok": False, "codigo": "LOGIN_INVALIDO", "mensaje": "Usuario o contraseña incorrectos."}
                 token_nuevo = "tok_" + secrets.token_hex(16)
                 cid_u = str(rec["cuenta_id"])
-                ahora_ts = int(time.time())
+                # Mantener como máximo 3 sesiones activas por usuario (evita fuga de tokens)
+                tks_u = [k for k, v in self.tokens.items() if v == cid_u and k not in TOKENS_DEMO_PERMANENTES]
+                while len(tks_u) >= 3:
+                    viejo = tks_u.pop(0)
+                    self.tokens.pop(viejo, None)
+                    self.tokens_expira.pop(viejo, None)
                 self.tokens[token_nuevo] = cid_u
                 self.tokens_expira[token_nuevo] = ahora_ts + self.token_ttl_sec
                 self._guardar_db()
@@ -222,6 +269,8 @@ class EstadoServidorD2:
                 }
 
             token = str(payload.get("token", ""))
+            if token in TOKENS_DEMO_PERMANENTES and not self.habilitar_demo:
+                return {"ok": False, "codigo": "NO_AUTENTICADO"}
             cid = self.tokens.get(token)
             if not cid:
                 return {"ok": False, "codigo": "NO_AUTENTICADO"}
@@ -326,30 +375,46 @@ class EstadoServidorD2:
                     res = {"ok": False, "codigo": "AUTO_OFERTA"}
                 else:
                     minimo = rm["base"] if rm["oferta_actual"] == 0 else rm["oferta_actual"] + 1
-                    if monto < minimo or cuenta["pesos"] < monto + rm["flete"]:
+                    total_nuevo = monto + int(rm["flete"])
+                    prev_postor = str(rm.get("postor", ""))
+                    prev_retenido = (int(rm["oferta_actual"]) + int(rm["flete"])) if (prev_postor and int(rm["oferta_actual"]) > 0) else 0
+                    # Si el mismo postor mejora su propia oferta, solo necesita cubrir la diferencia
+                    costo_adicional = (total_nuevo - prev_retenido) if prev_postor == cid else total_nuevo
+                    if monto < minimo or cuenta["pesos"] < costo_adicional:
                         res = {"ok": False, "codigo": "OFERTA_INVALIDA"}
                     else:
+                        if prev_postor and prev_retenido > 0 and prev_postor != cid and prev_postor in self.cuentas:
+                            self.cuentas[prev_postor]["pesos"] += prev_retenido
+                            self.cuentas[prev_postor]["revision"] += 1
+                        cuenta["pesos"] -= costo_adicional
                         rm["oferta_actual"] = monto
                         rm["postor"] = cid
+                        rm["escrow"] = total_nuevo
                         res = {"ok": True, "remate_id": rid, "oferta_actual": monto, "postor": cid}
             elif accion == "cerrar_remate":
                 rid = str(args.get("remate_id", ""))
                 rm = self.remates.get(rid)
                 if not rm:
                     res = {"ok": False, "codigo": "NO_ENCONTRADO"}
+                elif rm["vendedor"] != cid:
+                    res = {"ok": False, "codigo": "NO_AUTORIZADO", "mensaje": "Solo el vendedor puede cerrar su remate."}
                 elif rm["cerrado"]:
                     res = {"ok": True, "remate_id": rid, "ya_cerrado": True}
                 else:
                     rm["cerrado"] = True
-                    ganador = rm["postor"]
+                    ganador = str(rm.get("postor", ""))
                     oferta = int(rm["oferta_actual"])
+                    escrow = int(rm.get("escrow", 0))
                     if ganador and oferta > 0:
-                        pago = oferta + int(rm["flete"])
-                        self.cuentas[ganador]["pesos"] -= pago
-                        vend = self.cuentas[rm["vendedor"]]
-                        com, resto = divmod(vend["comision_resto"] + oferta, 20)
-                        vend["pesos"] += oferta - com
-                        vend["comision_resto"] = resto
+                        pago = escrow if escrow > 0 else (oferta + int(rm["flete"]))
+                        if escrow <= 0 and ganador in self.cuentas:
+                            self.cuentas[ganador]["pesos"] = max(0, self.cuentas[ganador]["pesos"] - pago)
+                        vend = self.cuentas.get(rm["vendedor"])
+                        com, resto = divmod((vend["comision_resto"] if vend else 0) + oferta, 20)
+                        if vend:
+                            vend["pesos"] += oferta - com
+                            vend["comision_resto"] = resto
+                        rm["escrow"] = 0
                         res = {"ok": True, "remate_id": rid, "ganador": ganador, "pago_ganador": pago, "neto_vendedor": oferta - com, "comision": com}
                     else:
                         res = {"ok": True, "remate_id": rid, "ganador": "", "pago_ganador": 0}
@@ -363,7 +428,7 @@ class EstadoServidorD2:
                     self.contratistas[sid] = {
                         "id": sid, "proveedor": cid,
                         "ruta": str(args.get("ruta", "La Barda -> Los Álamos")),
-                        "precio": precio, "estado": "ofrecido", "cliente": "",
+                        "precio": precio, "estado": "ofrecido", "cliente": "", "escrow": 0,
                     }
                     res = {"ok": True, "servicio_id": sid}
             elif accion == "reservar_contratista":
@@ -374,25 +439,64 @@ class EstadoServidorD2:
                 elif serv["proveedor"] == cid or cuenta["pesos"] < int(serv["precio"]):
                     res = {"ok": False, "codigo": "RESERVA_INVALIDA"}
                 else:
+                    precio = int(serv["precio"])
+                    cuenta["pesos"] -= precio
                     serv["estado"] = "reservado"
                     serv["cliente"] = cid
+                    serv["escrow"] = precio
                     res = {"ok": True, "servicio_id": sid, "estado": "reservado"}
             elif accion == "entregar_contratista":
                 sid = str(args.get("servicio_id", ""))
                 serv = self.contratistas.get(sid)
                 if not serv or serv["estado"] not in ("reservado", "en_viaje"):
                     res = {"ok": False, "codigo": "ESTADO_INVALIDO"}
+                elif cid not in (serv["proveedor"], serv["cliente"]):
+                    res = {"ok": False, "codigo": "NO_AUTORIZADO", "mensaje": "Solo el proveedor o el cliente pueden confirmar la entrega."}
                 else:
-                    precio = int(serv["precio"])
-                    self.cuentas[serv["cliente"]]["pesos"] -= precio
-                    self.cuentas[serv["proveedor"]]["pesos"] += precio
+                    precio = int(serv.get("escrow", 0)) or int(serv["precio"])
+                    if int(serv.get("escrow", 0)) <= 0 and serv["cliente"] in self.cuentas:
+                        self.cuentas[serv["cliente"]]["pesos"] = max(0, self.cuentas[serv["cliente"]]["pesos"] - precio)
+                    if serv["proveedor"] in self.cuentas:
+                        self.cuentas[serv["proveedor"]]["pesos"] += precio
+                        if serv["proveedor"] != cid:
+                            self.cuentas[serv["proveedor"]]["revision"] += 1
+                    serv["escrow"] = 0
                     serv["estado"] = "devuelto"
                     res = {"ok": True, "servicio_id": sid, "estado": "devuelto", "pagado": precio}
             elif accion == "eliminar_cuenta":
-                # Estándar comercial de privacidad: permite al jugador eliminar su cuenta D2.
+                # Estándar comercial de privacidad: cancela y devuelve escrows pendientes antes de eliminar la cuenta.
                 if cid in ("la_vuelta", "el_sauzal", "la_espiga"):
                     res = {"ok": False, "codigo": "CUENTA_DEMO_PROTEGIDA"}
                 else:
+                    for rm in self.remates.values():
+                        if rm.get("cerrado"):
+                            continue
+                        if rm.get("vendedor") == cid:
+                            postor_rm = str(rm.get("postor", ""))
+                            esc_rm = int(rm.get("escrow", 0))
+                            if postor_rm and esc_rm > 0 and postor_rm != cid and postor_rm in self.cuentas:
+                                self.cuentas[postor_rm]["pesos"] += esc_rm
+                                self.cuentas[postor_rm]["revision"] += 1
+                            rm["escrow"] = 0
+                            rm["cerrado"] = True
+                        elif rm.get("postor") == cid:
+                            rm["postor"] = ""
+                            rm["oferta_actual"] = 0
+                            rm["escrow"] = 0
+                    for sv in self.contratistas.values():
+                        if sv.get("estado") in ("ofrecido", "reservado", "en_viaje"):
+                            if sv.get("proveedor") == cid:
+                                cli_sv = str(sv.get("cliente", ""))
+                                esc_sv = int(sv.get("escrow", 0))
+                                if cli_sv and esc_sv > 0 and cli_sv != cid and cli_sv in self.cuentas:
+                                    self.cuentas[cli_sv]["pesos"] += esc_sv
+                                    self.cuentas[cli_sv]["revision"] += 1
+                                sv["escrow"] = 0
+                                sv["estado"] = "cancelado"
+                            elif sv.get("cliente") == cid:
+                                sv["cliente"] = ""
+                                sv["escrow"] = 0
+                                sv["estado"] = "ofrecido"
                     for tk in [k for k, v in self.tokens.items() if v == cid]:
                         self.tokens.pop(tk, None)
                         self.tokens_expira.pop(tk, None)
@@ -402,7 +506,7 @@ class EstadoServidorD2:
                         if pub.get("vendedor") == cid:
                             pub["activa"] = False
                     self._guardar_db()
-                    return {"ok": True, "eliminada": cid, "request_id": req_id, "timestamp": int(time.time())}
+                    return {"ok": True, "eliminada": cid, "request_id": req_id, "timestamp": ahora_ts}
             else:
                 res = {"ok": False, "codigo": "ACCION_DESCONOCIDA"}
 
@@ -410,9 +514,8 @@ class EstadoServidorD2:
                 cuenta["revision"] += 1
             res["revision"] = cuenta["revision"]
             res["request_id"] = req_id
-            res["timestamp"] = int(time.time())
-            if req_id:
-                self.comprobantes[req_id] = dict(res)
+            res["timestamp"] = ahora_ts
+            self._registrar_comprobante(req_id, res)
             self._guardar_db()
             return res
 
@@ -422,6 +525,7 @@ def crear_handler(
     tls_activo: bool = False,
     cors_origin: str = "*",
     limitador: LimitadorTasa | None = None,
+    trust_proxy: bool = False,
 ):
     origenes_permitidos = [o.strip() for o in str(cors_origin or "*").split(",") if o.strip()]
     limiter = limitador or LimitadorTasa()
@@ -443,9 +547,10 @@ def crear_handler(
             self.send_header("Vary", "Origin")
 
         def _ip_cliente(self) -> str:
-            xff = str(self.headers.get("X-Forwarded-For", "")).split(",")[0].strip()
-            if xff:
-                return xff
+            if trust_proxy:
+                partes = [p.strip() for p in str(self.headers.get("X-Forwarded-For", "")).split(",") if p.strip()]
+                if partes:
+                    return partes[-1]
             return str(self.client_address[0]) if self.client_address else "unknown"
 
         def do_OPTIONS(self) -> None:
@@ -455,6 +560,17 @@ def crear_handler(
             self.end_headers()
 
         def do_GET(self) -> None:
+            ip = self._ip_cliente()
+            if not limiter.permitir(ip, es_auth=False):
+                cuerpo_429 = json.dumps({"ok": False, "codigo": "RATE_LIMIT", "mensaje": "Demasiadas solicitudes. Esperá un momento."}).encode("utf-8")
+                self.send_response(429)
+                self._enviar_cors()
+                self.send_header("Content-Type", "application/json; charset=utf-8")
+                self.send_header("Retry-After", "15")
+                self.send_header("Content-Length", str(len(cuerpo_429)))
+                self.end_headers()
+                self.wfile.write(cuerpo_429)
+                return
             if self.path == "/":
                 cuerpo = json.dumps({
                     "ok": True,
@@ -474,6 +590,8 @@ def crear_handler(
                         "cors": True,
                         "wal": estado.wal_activo,
                         "rate_limit": True,
+                        "escrow": True,
+                        "demo_tokens": estado.habilitar_demo,
                         "token_ttl": estado.token_ttl_sec,
                     }).encode("utf-8")
             else:
@@ -554,11 +672,15 @@ def main() -> None:
     parser.add_argument("--token-ttl", type=int, default=int(os.environ.get("TOKEN_TTL_SEC", str(TOKEN_TTL_DEFAULT))), help="TTL de tokens de sesión en segundos")
     parser.add_argument("--cert", default=os.environ.get("TLS_CERT", ""), help="Certificado PEM opcional para activar HTTPS/TLS")
     parser.add_argument("--key", default=os.environ.get("TLS_KEY", ""), help="Clave privada PEM opcional para activar HTTPS/TLS")
+    parser.add_argument("--demo-tokens", default=os.environ.get("ENABLE_DEMO_TOKENS", "1"), help="1 para habilitar cuentas demo (0 en producción pública)")
+    parser.add_argument("--trust-proxy", default=os.environ.get("TRUST_PROXY", "0"), help="1 si corre detrás de reverse proxy confiable (ej. Render)")
     ns = parser.parse_args()
     tls_activo = bool(ns.cert and ns.key)
-    estado = EstadoServidorD2(ns.db or None, token_ttl_sec=ns.token_ttl)
+    habilitar_demo = str(ns.demo_tokens).strip().lower() not in ("0", "false", "no")
+    trust_proxy = str(ns.trust_proxy).strip().lower() in ("1", "true", "yes")
+    estado = EstadoServidorD2(ns.db or None, token_ttl_sec=ns.token_ttl, habilitar_demo=habilitar_demo)
     limiter = LimitadorTasa(rpm_general=ns.rpm, rpm_auth=ns.rpm_auth)
-    srv = ThreadingHTTPServer((ns.host, ns.port), crear_handler(estado, tls_activo, ns.cors, limiter))
+    srv = ThreadingHTTPServer((ns.host, ns.port), crear_handler(estado, tls_activo, ns.cors, limiter, trust_proxy=trust_proxy))
     if tls_activo:
         ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
         ctx.load_cert_chain(certfile=ns.cert, keyfile=ns.key)

@@ -1,8 +1,12 @@
-# Próximos pasos tras v4.8.0 (Edición Expresiones en Diálogos, Acequia Estacional Viva y Transiciones Cinematográficas)
+# Próximos pasos tras v4.9.0 (Bloque A · Blindaje P0 Completado)
 
-**Entre Acequias v4.8.0** aporta vida emocional a las conversaciones ilustradas (4 expresiones con badge, marco dinámico y retrato animado al hablar), convierte la acequia en protagonista de cada estación (pétalos en primavera, destellos en verano, hojas doradas en otoño, placas de hielo en invierno) y suma cortinillas suaves + placa poética de cambio de estación (**14 rigs / 94 capas PNG**, **50 sprites HD**, **144 sprites base**, **57 suites Godot en verde**).
+**Entre Acequias v4.9.0** cierra el **Bloque A completo** de la auditoría integral: **0 solapamientos ni desbordes UI** en `100%/125%/150%`, protección real de colisiones para Pampa/Visitante/Tractor/Equipo/props, **Servidor D2 endurecido** (sin tokens demo en producción, permisos y *escrow* real en remates/contratistas, `eliminar_cuenta` sin crash, rate limit con purga), `ClienteHttpD2` con manejo real de `429/4xx`, `ea_mute`/`ea_rotar_obra` en `ControlesValle`, fix de volumen en crossfade y repo limpio (**58 suites Godot en verde**).
 
-Próximas acciones recomendadas:
-1. Probar en vivo `build/windows/EntreAcequias.exe` y subir `builds/EntreAcequias-v4.8.0-Web-itchio.zip` + `builds/EntreAcequias-v4.8.0-Windows.zip` a **itch.io**.
-2. Realizar la prueba observada con 5 jugadores reales ([docs/KIT_TESTERS_HITO6.md](docs/KIT_TESTERS_HITO6.md)).
-3. Siguiente etapa sugerida (`v4.9.0`): sonidos de voces suaves estilo *cozy gibberish* / clicks cálidos por personaje al tipear en `PanelDialogo`, destellos de cosecha/feria y pulido final del Álbum de Postales dentro del Diario (`F1`).
+Próximos pasos por bloque:
+1. **Bloque B (Pulido Comercial Jugable)**:
+   - Unificar `portrait_granjero_hd.png` con el sprite joven del protagonista (`ART-01`).
+   - Implementar **Y-sort real** en `Terreno` para que el protagonista pase detrás/delante de edificios, árboles y equipo (`VIS-01`).
+   - Navegación completa con Gamepad (`grab_focus()`, `ea_parcela_3`, acción principal), UI de remapeo de teclas en Ajustes (`CTRL-02`/`03`) y 3 sliders independientes de audio (Música / Ambiente / SFX, `AUD-02`).
+   - Conectar `data/comercial_v4.json` como fuente real única de datos (`DATA-01`/`02`).
+2. **Bloque C (Lanzamiento Público Real)**:
+   - Decisión y cierre de localización ES/EN (`I18N-01`) y actualización de `README.md`, `docs/index.html`, `docs/LANZAMIENTO_ITCHIO.md` y `PROJECT_STATUS.md` (`REPO-02`).

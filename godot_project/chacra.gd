@@ -740,7 +740,8 @@ func _indice_prioridad_agua() -> int:
 
 func _procesar_inicios_pendientes(t_actual: int) -> void:
 	var max_agua: int = agua_max_actual()
-	while true:
+	var limite_iter: int = maxi(4, (d["parcelas"] as Array).size() + 1)
+	for _step in range(limite_iter):
 		var idx: int = _indice_prioridad_agua()
 		if idx < 0:
 			return
@@ -1639,6 +1640,22 @@ func _causa_bloqueo_celda_construccion(c: Vector2i, ignorar_edificio_id: String)
 		return "Invade la acequia o el puente."
 	if c == Vector2i(2, 7):
 		return "Superposición con el cartel de entrada."
+	if c == Vector2i(2, 2):
+		return "Espacio reservado para la galería y visitas del vecindario."
+	if c == Vector2i(3, 2):
+		return "Espacio de descanso de Pampa."
+	if c == Vector2i(4, 2):
+		return "Superposición con el leñero del patio."
+	if c == Vector2i(5, 2):
+		return "Espacio reservado frente al galpón (Tractor Surco 65)."
+	if c == Vector2i(5, 3):
+		return "Superposición con los fardos de heno del patio."
+	var trabs_eq: Dictionary = d.get("equipo", {}).get("trabajadores", {})
+	var puestos_eq: Dictionary = {"malena": Vector2i(4, 7), "ramiro": Vector2i(6, 3), "nadia": Vector2i(3, 3)}
+	for tid_eq in puestos_eq.keys():
+		var tv_eq: Dictionary = trabs_eq.get(tid_eq, {})
+		if (int(tv_eq.get("servicios_totales", 0)) > 0 or int(tv_eq.get("descanso_fin", 0)) > 0) and c == puestos_eq[tid_eq]:
+			return "Puesto de trabajo de %s." % str(tid_eq).capitalize()
 	if bool(d.get("agro", {}).get("compostera", false)) and c == Vector2i(1, 4):
 		return "Superposición con la compostera."
 	if bool(d.get("agro", {}).get("colmenar", false)) and c == Vector2i(6, 7):

@@ -6,4 +6,7 @@ __pycache__/
 *.tmp
 server/*.sqlite
 server/*.sqlite-journal
+server/*.sqlite-wal
+server/*.sqlite-shm
+build/
 builds/
